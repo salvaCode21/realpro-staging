@@ -12,6 +12,8 @@ class DatabaseSeeder extends Seeder
             DbQuestionsSeeder::class,
             OptionsSeeder::class,
             KrTextsSeeder::class,
+            OptionValueMapSeeder::class,
+            MlSeedDataSeeder::class,
         ]);
     }
 }
