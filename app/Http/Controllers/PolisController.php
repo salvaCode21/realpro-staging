@@ -12,104 +12,125 @@ class PolisController extends Controller
     public function show($groupId)
     {
         $user = Auth::user();
-
-        $member = DB::table('group_members')
-            ->where('group_id', $groupId)
-            ->where('user_id', $user->id)
-            ->first();
+        $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
         if (!$member) abort(403);
 
-        $group = DB::table('groups')->where('id', $groupId)->first();
-        $totalMembers = DB::table('group_members')
-            ->where('group_id', $groupId)
-            ->where('status', 'active')
-            ->count();
+        $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
 
-        // Get questions with vote distributions
         $questions = DB::table('db_questions')
             ->whereIn('code', ['DB1', 'DB2', 'DB3'])
             ->orderBy('sequence')
             ->get()
             ->map(function($q) use ($groupId, $totalMembers) {
-
-                $options = DB::table('options')
-                    ->where('question_id', $q->id)
-                    ->orderBy('sequence')
-                    ->get();
-
+                $options = DB::table('options')->where('question_id', $q->id)->orderBy('sequence')->get();
                 $optionVotes = $options->map(function($opt) use ($groupId, $totalMembers) {
-                    $count = DB::table('votes')
-                        ->where('group_id', $groupId)
-                        ->where('option_id', $opt->id)
-                        ->where('round', 1)
-                        ->where('is_current', true)
-                        ->count();
-
-                    return [
-                        'code'         => $opt->code,
-                        'display_name' => $opt->display_name,
-                        'is_anchor'    => (bool)$opt->is_anchor,
-                        'count'        => $count,
-                        'pct'          => $totalMembers > 0 ? round(($count / $totalMembers) * 100) : 0,
-                    ];
+                    $count = DB::table('votes')->where('group_id', $groupId)->where('option_id', $opt->id)->where('round', 1)->where('is_current', true)->count();
+                    return ['code' => $opt->code, 'display_name' => $opt->display_name, 'is_anchor' => (bool)$opt->is_anchor, 'count' => $count, 'pct' => $totalMembers > 0 ? round(($count / $totalMembers) * 100) : 0];
                 })->filter(fn($o) => $o['count'] > 0 || $o['is_anchor'])->values();
 
-                // Calculate alignment
                 $maxCount = $optionVotes->max('count') ?? 0;
                 $alignmentPct = $totalMembers > 0 ? round(($maxCount / $totalMembers) * 100) : 0;
-                $resolved = $alignmentPct >= $q->consensus_threshold;
 
-                return [
-                    'code'          => $q->code,
-                    'label'         => $q->label,
-                    'optionVotes'   => $optionVotes,
-                    'alignmentPct'  => $alignmentPct,
-                    'resolved'      => $resolved,
-                ];
+                return ['code' => $q->code, 'label' => $q->label, 'optionVotes' => $optionVotes, 'alignmentPct' => $alignmentPct, 'resolved' => $alignmentPct >= $q->consensus_threshold];
             });
 
-        // Calculate deviance score
         $totalDeviance = 0;
-        $questionCount = 0;
-        foreach ($questions as $q) {
-            $totalDeviance += (100 - $q['alignmentPct']);
-            $questionCount++;
-        }
-        $deviance = $questionCount > 0 ? round(($totalDeviance / $questionCount) * 0.9) : 0;
-
-        // Get shared values
-        $sharedValues = $this->getSharedValues($groupId, $totalMembers);
+        foreach ($questions as $q) { $totalDeviance += (100 - $q['alignmentPct']); }
+        $deviance = count($questions) > 0 ? round(($totalDeviance / count($questions)) * 0.9) : 0;
 
         return Inertia::render('PolisReveal', [
             'groupId'      => $groupId,
             'deviance'     => $deviance,
             'totalMembers' => $totalMembers,
             'questions'    => $questions,
-            'sharedValues' => $sharedValues,
+            'sharedValues' => $this->getSharedValues($groupId, $totalMembers),
         ]);
     }
 
     public function markSeen(Request $request, $groupId)
     {
-        DB::table('groups')->where('id', $groupId)->update([
-            'status'     => 'polis_shown',
-            'updated_at' => now(),
-        ]);
-
+        DB::table('groups')->where('id', $groupId)->update(['status' => 'polis_shown', 'updated_at' => now()]);
         return redirect()->route('position.map', $groupId);
+    }
+
+    public function showPositionMap($groupId)
+    {
+        $user = Auth::user();
+        $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
+        if (!$member) abort(403);
+
+        // Generate positions from votes
+        $members = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $questions = DB::table('db_questions')->whereIn('code', ['DB1', 'DB2'])->orderBy('sequence')->get();
+
+        $dots = [];
+        $colors = ['#00f5d4', '#00f5d4', '#00f5d4', '#f59e0b', '#7c3aed'];
+        $colorIdx = 0;
+
+        foreach ($members as $m) {
+            $votes = DB::table('votes')
+                ->where('group_id', $groupId)
+                ->where('member_id', $m->id)
+                ->where('round', 1)
+                ->where('is_current', true)
+                ->get()
+                ->keyBy('question_id');
+
+            $xScore = 50; $yScore = 50;
+
+            if ($questions->count() >= 2) {
+                $q1vote = $votes[$questions[0]->id] ?? null;
+                $q2vote = $votes[$questions[1]->id] ?? null;
+
+                if ($q1vote) {
+                    $opt = DB::table('options')->where('id', $q1vote->option_id)->first();
+                    $xScore = $opt ? min(90, max(10, 50 + ($opt->deviance_score * 12))) : 50;
+                }
+                if ($q2vote) {
+                    $opt = DB::table('options')->where('id', $q2vote->option_id)->first();
+                    $yScore = $opt ? min(90, max(10, 50 + ($opt->deviance_score * 12))) : 50;
+                }
+            }
+
+            // Add small random jitter so dots don't overlap
+            $xScore += rand(-5, 5);
+            $yScore += rand(-5, 5);
+
+            $color = $colors[min($colorIdx, count($colors) - 1)];
+            $colorIdx++;
+
+            $dots[] = [
+                'label'   => $m->anonymous_label,
+                'x'       => $xScore,
+                'y'       => 100 - $yScore,
+                'color'   => $color,
+                'cluster' => $color === '#00f5d4',
+                'is_you'  => $m->user_id === $user->id,
+            ];
+        }
+
+        return Inertia::render('PositionMap', [
+            'groupId'         => $groupId,
+            'memberPositions' => $dots,
+            'xLabel'          => 'Exit Period Preference',
+            'yLabel'          => 'Decision Threshold',
+            'xHighLabel'      => 'Long',
+            'xLowLabel'       => 'Short',
+            'yHighLabel'      => 'Strict',
+            'yLowLabel'       => 'Open',
+        ]);
+    }
+
+    public function markPositionMapSeen(Request $request, $groupId)
+    {
+        DB::table('groups')->where('id', $groupId)->update(['status' => 'doodle_shown', 'updated_at' => now()]);
+        return redirect()->route('window.show', $groupId);
     }
 
     private function getSharedValues($groupId, $totalMembers)
     {
-        // Get all voted options for this group
-        $votedOptionIds = DB::table('votes')
-            ->where('group_id', $groupId)
-            ->where('round', 1)
-            ->where('is_current', true)
-            ->pluck('option_id');
-
-        // Get values mapped to these options
-        $valueCounts = DB::table('option_value_map')
+        $votedOptionIds = DB::table('votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->pluck('option_id');
+        return DB::table('option_value_map')
             ->join('option_values', 'option_value_map.value_id', '=', 'option_values.id')
             ->whereIn('option_value_map.option_id', $votedOptionIds)
             ->select('option_values.code', 'option_values.name', DB::raw('count(*) as count'))
@@ -118,15 +139,7 @@ class PolisController extends Controller
             ->limit(8)
             ->get()
             ->map(function($v) use ($totalMembers) {
-                $strength = $v->count >= $totalMembers ? 'high' : ($v->count >= ceil($totalMembers / 2) ? 'medium' : 'low');
-                return [
-                    'code'     => $v->code,
-                    'name'     => $v->name,
-                    'count'    => $v->count,
-                    'strength' => $strength,
-                ];
+                return ['code' => $v->code, 'name' => $v->name, 'count' => $v->count, 'strength' => $v->count >= $totalMembers ? 'high' : ($v->count >= ceil($totalMembers / 2) ? 'medium' : 'low')];
             });
-
-        return $valueCounts;
     }
 }

@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+
+class WindowController extends Controller
+{
+    public function show($groupId)
+    {
+        $user = Auth::user();
+        $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
+        if (!$member) abort(403);
+
+        $group = DB::table('groups')->where('id', $groupId)->first();
+
+        // Get questions with spread — only show questions needing revision
+        $questions = DB::table('db_questions')
+            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->orderBy('sequence')
+            ->get()
+            ->map(function($q) use ($groupId, $member) {
+
+                $options = DB::table('options')
+                    ->where('question_id', $q->id)
+                    ->orderBy('sequence')
+                    ->get();
+
+                // Member's current vote
+                $myVote = DB::table('votes')
+                    ->where('group_id', $groupId)
+                    ->where('member_id', $member->id)
+                    ->where('question_id', $q->id)
+                    ->where('round', 1)
+                    ->where('is_current', true)
+                    ->first();
+
+                // Group majority option
+                $majorityOption = DB::table('votes')
+                    ->where('group_id', $groupId)
+                    ->where('question_id', $q->id)
+                    ->where('round', 1)
+                    ->where('is_current', true)
+                    ->select('option_id', DB::raw('count(*) as cnt'))
+                    ->groupBy('option_id')
+                    ->orderByDesc('cnt')
+                    ->first();
+
+                $majorityOpt = $majorityOption ? DB::table('options')->where('id', $majorityOption->option_id)->first() : null;
+                $myOpt = $myVote ? DB::table('options')->where('id', $myVote->option_id)->first() : null;
+
+                return [
+                    'id'            => $q->id,
+                    'code'          => $q->code,
+                    'label'         => $q->label,
+                    'question_text' => $q->question_text,
+                    'options'       => $options->map(fn($o) => [
+                        'id'           => $o->id,
+                        'code'         => $o->code,
+                        'display_name' => $o->display_name,
+                        'is_anchor'    => (bool)$o->is_anchor,
+                        'deviance_score' => $o->deviance_score,
+                    ]),
+                    'my_vote_id'         => $myVote?->option_id,
+                    'my_vote_code'       => $myOpt?->code,
+                    'my_vote_name'       => $myOpt?->display_name,
+                    'majority_option_id' => $majorityOption?->option_id,
+                    'majority_code'      => $majorityOpt?->code,
+                    'majority_name'      => $majorityOpt?->display_name,
+                    'has_spread'         => $myVote && $majorityOption && $myVote->option_id !== $majorityOption->option_id,
+                ];
+            });
+
+        // Window deadline — 48 hours from now if not set
+        $windowDeadline = now()->addHours(48)->toIso8601String();
+
+        // Update group status
+        DB::table('groups')->where('id', $groupId)->update([
+            'status'     => 'window_open',
+            'updated_at' => now(),
+        ]);
+
+        return Inertia::render('SelfCorrectionWindow', [
+            'groupId'        => $groupId,
+            'memberId'       => $member->id,
+            'questions'      => $questions,
+            'windowDeadline' => $windowDeadline,
+        ]);
+    }
+
+    public function submit(Request $request, $groupId)
+    {
+        $user = Auth::user();
+        $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
+        if (!$member) abort(403);
+
+        // Save revised votes as round 2
+        if ($request->revisions) {
+            foreach ($request->revisions as $questionId => $optionId) {
+                // Mark previous round 2 votes as not current
+                DB::table('votes')
+                    ->where('group_id', $groupId)
+                    ->where('member_id', $member->id)
+                    ->where('question_id', $questionId)
+                    ->where('round', 2)
+                    ->update(['is_current' => false]);
+
+                $option = DB::table('options')->where('id', $optionId)->first();
+
+                DB::table('votes')->insert([
+                    'id'            => Str::uuid()->toString(),
+                    'group_id'      => $groupId,
+                    'member_id'     => $member->id,
+                    'question_id'   => $questionId,
+                    'round'         => 2,
+                    'option_id'     => $optionId,
+                    'is_current'    => true,
+                    'deviance_score'=> $option?->deviance_score,
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+            }
+        }
+
+        // Add XP
+        DB::table('users')->where('id', $user->id)->update([
+            'consensus_score' => DB::raw('consensus_score + 100'),
+            'updated_at'      => now(),
+        ]);
+
+        // Update group status
+        DB::table('groups')->where('id', $groupId)->update([
+            'status'     => 'window_closed',
+            'updated_at' => now(),
+        ]);
+
+        return redirect()->route('groups.show', $groupId)
+            ->with('status', 'Self-correction submitted. GOAL Engine will analyse shortly.');
+    }
+}
