@@ -14,16 +14,16 @@ return new class extends Migration
             $table->string('phone', 15)->unique();
             $table->string('email', 150)->unique()->nullable();
             $table->string('city', 50)->nullable();
-            $table->smallInteger('liquidity_tier')->default(1); // 1=<10L, 2=10-25L, 3=25-50L, 4=>50L
-            $table->smallInteger('joint_preference')->default(2); // 1=amenable, 2=not known, 3=flexible
-            $table->smallInteger('investment_interest')->default(3); // 1=growth, 2=recurring, 3=both
+            $table->smallInteger('liquidity_tier')->default(1);
+            $table->smallInteger('joint_preference')->default(2);
+            $table->smallInteger('investment_interest')->default(3);
             $table->boolean('pan_verified')->default(false);
             $table->boolean('kyc_complete')->default(false);
+            $table->boolean('is_admin')->default(false);
             $table->string('otp', 10)->nullable();
             $table->timestamp('otp_expires_at')->nullable();
             $table->decimal('consensus_score', 5, 2)->default(0);
             $table->smallInteger('rounds_completed')->default(0);
-            $table->boolean('is_admin')->default(false);
             $table->rememberToken();
             $table->timestamps();
         });
@@ -36,7 +36,7 @@ return new class extends Migration
 
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
-            $table->foreignId('user_id')->nullable()->index();
+            $table->uuid('user_id')->nullable()->index();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');

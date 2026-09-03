@@ -2,31 +2,29 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
+    protected $keyType = 'string';
+    public $incrementing = false;
+
+    protected $fillable = [
+        'name', 'phone', 'email', 'city',
+        'liquidity_tier', 'joint_preference', 'investment_interest',
+        'pan_verified', 'kyc_complete',
+    ];
+
+    protected $hidden = [
+        'otp', 'otp_expires_at', 'remember_token',
+    ];
+
+    protected $casts = [
+        'pan_verified'  => 'boolean',
+        'kyc_complete'  => 'boolean',
+        'is_admin'      => 'boolean',
+    ];
 }

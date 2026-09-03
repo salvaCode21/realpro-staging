@@ -1,0 +1,224 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="glow1"></div>
+      <div class="glow2"></div>
+
+      <div class="inner">
+        <div class="title">Create your<br><em>account</em></div>
+        <div class="sub">Join India's co-ownership platform</div>
+
+        <form @submit.prevent="submit">
+          <div class="field-wrap">
+            <input
+              v-model="form.name"
+              type="text"
+              placeholder="Your full name"
+              :class="['field', { active: focused === 'name', filled: form.name }]"
+              @focus="focused = 'name'"
+              @blur="focused = ''"
+              autocomplete="name"
+            />
+            <div v-if="form.errors.name" class="err">{{ form.errors.name }}</div>
+          </div>
+
+          <div class="field-wrap">
+            <div :class="['field phone-field', { active: focused === 'phone', filled: form.phone }]">
+              <span class="prefix">+91</span>
+              <input
+                v-model="form.phone"
+                type="tel"
+                placeholder="Mobile number"
+                @focus="focused = 'phone'"
+                @blur="focused = ''"
+                maxlength="10"
+                autocomplete="tel"
+              />
+            </div>
+            <div v-if="form.errors.phone" class="err">{{ form.errors.phone }}</div>
+          </div>
+
+          <div class="field-wrap">
+            <input
+              v-model="form.city"
+              type="text"
+              placeholder="Your city"
+              :class="['field', { active: focused === 'city', filled: form.city }]"
+              @focus="focused = 'city'"
+              @blur="focused = ''"
+              autocomplete="address-level2"
+            />
+            <div v-if="form.errors.city" class="err">{{ form.errors.city }}</div>
+          </div>
+
+          <button type="submit" class="btn" :disabled="form.processing">
+            <span v-if="!form.processing">GET OTP →</span>
+            <span v-else>Sending OTP...</span>
+          </button>
+        </form>
+
+        <div class="note">OTP sent via <em>WhatsApp</em></div>
+
+        <div class="login-link">
+          Already have an account?
+          <a href="/login">Log in →</a>
+        </div>
+      </div>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { useForm } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+const focused = ref('')
+
+const form = useForm({
+  name: '',
+  phone: '',
+  city: '',
+})
+
+const submit = () => {
+  form.post('/register', {
+    onSuccess: () => form.reset(),
+  })
+}
+</script>
+
+<style scoped>
+.screen {
+  min-height: calc(100vh - 60px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  position: relative;
+  overflow: hidden;
+}
+.glow1 {
+  position: absolute;
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,245,212,.1), transparent 70%);
+  top: -80px; right: -80px;
+  pointer-events: none;
+}
+.glow2 {
+  position: absolute;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  bottom: -60px; left: -60px;
+  pointer-events: none;
+}
+.inner {
+  width: 100%;
+  max-width: 380px;
+  position: relative;
+}
+.title {
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+.title em {
+  font-style: normal;
+  color: #00f5d4;
+}
+.sub {
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 28px;
+}
+.field-wrap {
+  margin-bottom: 12px;
+}
+.field {
+  width: 100%;
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 10px;
+  padding: 13px 16px;
+  font-size: 14px;
+  color: #888;
+  outline: none;
+  transition: border-color .2s, color .2s;
+  box-sizing: border-box;
+}
+.field.active {
+  border-color: #00f5d4;
+  color: #fff;
+}
+.field.filled {
+  border-color: #1a3330;
+  color: #00f5d4;
+}
+.phone-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+}
+.phone-field input {
+  background: none;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: inherit;
+  flex: 1;
+  padding: 13px 0;
+}
+.prefix {
+  font-size: 14px;
+  color: #555;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.phone-field.active .prefix { color: #00f5d4; }
+.phone-field.filled .prefix { color: #00a898; }
+.btn {
+  width: 100%;
+  background: #00f5d4;
+  color: #0a0a0a;
+  border: none;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -.01em;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: opacity .2s;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:hover:not(:disabled) { opacity: .9; }
+.note {
+  font-size: 11px;
+  color: #333;
+  text-align: center;
+  margin-top: 12px;
+}
+.note em { font-style: normal; color: #00f5d4; }
+.err {
+  font-size: 11px;
+  color: #ef4444;
+  margin-top: 4px;
+  padding-left: 4px;
+}
+.login-link {
+  font-size: 12px;
+  color: #444;
+  text-align: center;
+  margin-top: 20px;
+}
+.login-link a {
+  color: #00f5d4;
+  text-decoration: none;
+}
+</style>
