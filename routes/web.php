@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\VoteController;
+use App\Http\Controllers\PolisController;
 use Inertia\Inertia;
 
 // Public routes
@@ -50,4 +51,13 @@ Route::middleware('auth')->group(function () {
     // Vote routes
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
     Route::post('/groups/{groupId}/votes', [VoteController::class, 'store'])->name('vote.store');
+
+    // Pol.is reveal
+    Route::get('/groups/{groupId}/polis', [PolisController::class, 'show'])->name('polis.show');
+    Route::post('/groups/{groupId}/polis-seen', [PolisController::class, 'markSeen'])->name('polis.seen');
+
+    // Position map (placeholder for now)
+    Route::get('/groups/{groupId}/position-map', function($groupId) {
+        return Inertia::render('PositionMap', ['groupId' => $groupId]);
+    })->name('position.map');
 });
