@@ -58,7 +58,7 @@
         <!-- Quick stats -->
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-num">{{ xp }}</div>
+            <div class="stat-num">{{ Math.round(xp) }}</div>
             <div class="stat-lbl">Total XP</div>
           </div>
           <div class="stat-card">

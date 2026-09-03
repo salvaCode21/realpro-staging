@@ -35,5 +35,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
 
+    Route::get('/discover', function () {
+        return Inertia::render('Discover');
+    })->name('discover');
+
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 });
