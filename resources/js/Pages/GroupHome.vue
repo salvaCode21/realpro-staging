@@ -1,0 +1,351 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="glow1"></div>
+
+      <!-- Group header -->
+      <div class="group-hdr">
+        <div class="back" @click="router.visit('/dashboard')">← Dashboard</div>
+        <div class="group-name">{{ group.name }}</div>
+        <div :class="['stage-badge', group.status]">{{ stageLabel }}</div>
+      </div>
+
+      <!-- Quest progress bar -->
+      <div class="quest-bar">
+        <div class="quest-label">CURRENT QUEST</div>
+        <div class="quest-steps">
+          <div v-for="(step, i) in questSteps" :key="i"
+            :class="['qstep', {
+              done: i < currentStepIndex,
+              active: i === currentStepIndex,
+            }]">
+            <div class="qstep-dot"></div>
+            <div class="qstep-lbl">{{ step.label }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Members panel -->
+      <div class="section-label">GROUP MEMBERS</div>
+      <div class="members-grid">
+        <div v-for="member in group.members" :key="member.id"
+          :class="['member-card', { you: member.is_you, waiting: member.status === 'waiting_list' }]">
+          <div class="member-avatar">{{ member.label }}</div>
+          <div class="member-info">
+            <div class="member-label">{{ member.label }}</div>
+            <div class="member-stake">{{ member.stake_pct }}% stake</div>
+          </div>
+          <div :class="['member-status', member.vote_status]">
+            {{ voteStatusLabel(member.vote_status) }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Property link -->
+      <div class="section-label" style="margin-top:20px">PROPERTY</div>
+      <div v-if="group.property_link" class="property-card">
+        <div class="prop-portal">{{ group.property_link.portal_name }}</div>
+        <div class="prop-title">{{ group.property_link.property_title }}</div>
+        <div class="prop-price" v-if="group.property_link.listed_price_inr">
+          ₹{{ formatINR(group.property_link.listed_price_inr) }}
+        </div>
+        <a :href="group.property_link.url" target="_blank" class="prop-link">View on portal →</a>
+      </div>
+      <div v-else class="empty-prop">
+        <div class="empty-prop-text">No property selected yet</div>
+        <button class="btn-outline" @click="router.visit('/discover')">Browse properties →</button>
+      </div>
+
+      <!-- Action button -->
+      <div class="action-area">
+        <button v-if="group.status === 'active'" class="btn-main" @click="router.visit(`/groups/${group.id}/vote`)">
+          Start Voting →
+        </button>
+        <button v-else-if="group.status === 'voting'" class="btn-main" @click="router.visit(`/groups/${group.id}/vote`)">
+          Continue Voting →
+        </button>
+        <div v-else class="status-msg">{{ actionMessage }}</div>
+      </div>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { router } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+const props = defineProps({
+  group: Object,
+})
+
+const questSteps = [
+  { label: 'Setup', status: 'forming' },
+  { label: 'KR1 Vote', status: 'voting' },
+  { label: 'Pol.is', status: 'polis_shown' },
+  { label: 'Position Map', status: 'doodle_shown' },
+  { label: '48hr Window', status: 'window_open' },
+  { label: 'GOAL', status: 'goal_fired' },
+  { label: 'BATNA', status: 'batna' },
+  { label: 'MAQ', status: 'maq' },
+  { label: 'Vote GO', status: 'purchase_vote' },
+  { label: 'Complete', status: 'complete' },
+]
+
+const currentStepIndex = computed(() => {
+  const idx = questSteps.findIndex(s => s.status === props.group.status)
+  return idx >= 0 ? idx : 0
+})
+
+const stageLabel = computed(() => {
+  const map = {
+    forming: 'Forming',
+    active: 'Ready to Vote',
+    voting: 'KR1 Voting',
+    polis_shown: 'Pol.is Reveal',
+    doodle_shown: 'Position Map',
+    window_open: '48hr Window',
+    goal_fired: 'GOAL Guidance',
+    batna: 'BATNA',
+    maq: 'MAQ',
+    purchase_vote: 'Purchase Vote',
+    seller_discussion: 'Seller Discussion',
+    complete: 'Complete',
+  }
+  return map[props.group.status] || props.group.status
+})
+
+const actionMessage = computed(() => {
+  const map = {
+    forming: 'Waiting for admin to permit group',
+    polis_shown: 'Review your values reveal',
+    doodle_shown: 'Review your position map',
+    window_open: '48hr self-correction window is open',
+    goal_fired: 'GOAL guidance has been sent — check WhatsApp',
+    batna: 'BATNA negotiation in progress',
+    maq: 'MAQ vote required',
+    purchase_vote: 'Cast your purchase vote',
+    complete: 'Group journey complete',
+  }
+  return map[props.group.status] || 'Next step coming soon'
+})
+
+function voteStatusLabel(status) {
+  const map = {
+    voted: '✓ Voted',
+    pending: 'Pending',
+    waiting: 'Waiting',
+  }
+  return map[status] || status
+}
+
+function formatINR(amount) {
+  return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount)
+}
+</script>
+
+<style scoped>
+.screen {
+  min-height: calc(100vh - 60px);
+  padding: 16px 20px 60px;
+  position: relative;
+}
+.glow1 {
+  position: absolute;
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  top: -80px; right: -80px;
+  pointer-events: none;
+}
+.group-hdr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.back {
+  font-size: 12px;
+  color: #444;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.back:hover { color: #00f5d4; }
+.group-name {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+  flex: 1;
+  letter-spacing: -.02em;
+}
+.stage-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(0,245,212,.1);
+  color: #00f5d4;
+}
+
+.quest-bar {
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+}
+.quest-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #444;
+  letter-spacing: .1em;
+  margin-bottom: 12px;
+}
+.quest-steps {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quest-steps::-webkit-scrollbar { display: none; }
+.qstep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-width: 52px;
+  position: relative;
+}
+.qstep:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: #1e1e1e;
+}
+.qstep.done::after { background: #00a898; }
+.qstep-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: #1e1e1e;
+  border: 2px solid #333;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+.qstep.done .qstep-dot { background: #00a898; border-color: #00a898; }
+.qstep.active .qstep-dot { background: #00f5d4; border-color: #00f5d4; box-shadow: 0 0 8px #00f5d4; }
+.qstep-lbl { font-size: 8px; color: #333; text-align: center; }
+.qstep.done .qstep-lbl { color: #00a898; }
+.qstep.active .qstep-lbl { color: #00f5d4; font-weight: 700; }
+
+.section-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #333;
+  letter-spacing: .1em;
+  margin-bottom: 10px;
+}
+
+.members-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.member-card {
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.member-card.you { border-color: rgba(0,245,212,.3); }
+.member-card.waiting { opacity: .5; }
+.member-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: rgba(0,245,212,.1);
+  border: 1px solid rgba(0,245,212,.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #00f5d4;
+  flex-shrink: 0;
+}
+.member-info { flex: 1; }
+.member-label { font-size: 13px; font-weight: 700; color: #fff; }
+.member-stake { font-size: 10px; color: #444; }
+.member-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.member-status.voted { background: rgba(0,245,212,.1); color: #00f5d4; }
+.member-status.pending { background: rgba(245,158,11,.1); color: #f59e0b; }
+.member-status.waiting { background: rgba(239,68,68,.1); color: #ef4444; }
+
+.property-card {
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+}
+.prop-portal { font-size: 9px; color: #444; margin-bottom: 4px; }
+.prop-title { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.prop-price { font-size: 13px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; }
+.prop-link { font-size: 12px; color: #00f5d4; text-decoration: none; }
+
+.empty-prop {
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.empty-prop-text { font-size: 13px; color: #444; margin-bottom: 10px; }
+.btn-outline {
+  background: transparent;
+  border: 1px solid #00f5d4;
+  color: #00f5d4;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action-area { margin-top: 8px; }
+.btn-main {
+  width: 100%;
+  background: #00f5d4;
+  color: #0a0a0a;
+  border: none;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  letter-spacing: -.01em;
+}
+.status-msg {
+  font-size: 12px;
+  color: #444;
+  text-align: center;
+  padding: 14px;
+  background: #111;
+  border-radius: 10px;
+  border: 1px solid #1e1e1e;
+}
+</style>

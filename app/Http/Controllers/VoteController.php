@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+
+class VoteController extends Controller
+{
+    public function show($groupId)
+    {
+        $user = Auth::user();
+
+        $member = DB::table('group_members')
+            ->where('group_id', $groupId)
+            ->where('user_id', $user->id)
+            ->first();
+        if (!$member) abort(403);
+
+        // Get DB questions with options (exclude PUR — that comes later)
+        $questions = DB::table('db_questions')
+            ->where('is_active', true)
+            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->orderBy('sequence')
+            ->get()
+            ->map(function($q) {
+                $options = DB::table('options')
+                    ->where('question_id', $q->id)
+                    ->orderBy('sequence')
+                    ->get()
+                    ->map(fn($o) => [
+                        'id'               => $o->id,
+                        'code'             => $o->code,
+                        'display_name'     => $o->display_name,
+                        'description'      => $o->description,
+                        'deviance_score'   => $o->deviance_score,
+                        'is_anchor'        => (bool)$o->is_anchor,
+                        'is_anchor_compatible' => (bool)$o->is_anchor_compatible,
+                    ]);
+
+                return [
+                    'id'            => $q->id,
+                    'code'          => $q->code,
+                    'label'         => $q->label,
+                    'question_text' => $q->question_text,
+                    'anchor_option_code' => $q->anchor_option_code,
+                    'options'       => $options,
+                ];
+            });
+
+        return Inertia::render('Vote', [
+            'groupId'  => $groupId,
+            'memberId' => $member->id,
+            'questions' => $questions,
+        ]);
+    }
+
+    public function store(Request $request, $groupId)
+    {
+        $user = Auth::user();
+
+        $member = DB::table('group_members')
+            ->where('group_id', $groupId)
+            ->where('user_id', $user->id)
+            ->first();
+        if (!$member) abort(403);
+
+        $request->validate([
+            'votes'                  => 'required|array',
+            'votes.*.question_id'    => 'required|uuid',
+            'votes.*.option_id'      => 'required|uuid',
+            'votes.*.round'          => 'required|integer',
+        ]);
+
+        DB::transaction(function() use ($request, $groupId, $member) {
+            foreach ($request->votes as $vote) {
+                // Mark previous votes for this Q as not current
+                DB::table('votes')
+                    ->where('group_id', $groupId)
+                    ->where('member_id', $member->id)
+                    ->where('question_id', $vote['question_id'])
+                    ->where('round', $vote['round'])
+                    ->update(['is_current' => false]);
+
+                // Get option deviance score
+                $option = DB::table('options')->where('id', $vote['option_id'])->first();
+
+                // Insert new vote
+                DB::table('votes')->insert([
+                    'id'               => Str::uuid()->toString(),
+                    'group_id'         => $groupId,
+                    'member_id'        => $member->id,
+                    'question_id'      => $vote['question_id'],
+                    'round'            => $vote['round'],
+                    'option_id'        => $vote['option_id'],
+                    'concern_chip_ids' => json_encode($vote['concern_chip_ids'] ?? []),
+                    'concern_text'     => $vote['concern_text'] ?? null,
+                    'is_current'       => true,
+                    'deviance_score'   => $option?->deviance_score,
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]);
+            }
+
+            // Update group status to voting
+            DB::table('groups')->where('id', $groupId)->update([
+                'status'     => 'voting',
+                'updated_at' => now(),
+            ]);
+
+            // Add XP for voting
+            DB::table('users')->where('id', auth()->id())->update([
+                'consensus_score' => DB::raw('consensus_score + 150'),
+                'updated_at'      => now(),
+            ]);
+        });
+
+        return redirect()->route('groups.show', $groupId)
+            ->with('status', 'KR1 votes submitted successfully!');
+    }
+}
