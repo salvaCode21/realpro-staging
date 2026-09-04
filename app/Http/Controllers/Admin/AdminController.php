@@ -1,0 +1,285 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+
+class AdminController extends Controller
+{
+    private function requireAdmin()
+    {
+        $user = Auth::user();
+        if (!$user || !$user->is_admin) abort(403, 'Admin access required');
+        return $user;
+    }
+
+    public function dashboard()
+    {
+        $this->requireAdmin();
+        $groups = DB::table('groups')->orderByDesc('created_at')->get()->map(function($g) {
+            $memberCount = DB::table('group_members')->where('group_id',$g->id)->where('status','active')->count();
+            $votedCount  = DB::table('votes')->where('group_id',$g->id)->where('round',1)->where('is_current',true)->distinct('member_id')->count('member_id');
+            $property    = DB::table('property_links')->where('group_id',$g->id)->where('is_selected',true)->first();
+            return [
+                'id'=>$g->id,'name'=>$g->name,'status'=>$g->status,
+                'property_cost'=>$g->property_cost,'member_count'=>$memberCount,
+                'voted_count'=>$votedCount,'permitted'=>$g->creation_permitted,
+                'created_at'=>$g->created_at,'property'=>$property?->property_title,
+                'portal'=>$property?->portal_name
+            ];
+        });
+        return Inertia::render('Admin/Dashboard', [
+            'groups' => $groups,
+            'stats'  => [
+                'total_groups'  => $groups->count(),
+                'active_groups' => $groups->where('status','!=','complete')->where('status','!=','forming')->count(),
+                'forming'       => $groups->where('status','forming')->count(),
+                'complete'      => $groups->where('status','complete')->count(),
+                'total_users'   => DB::table('users')->where('is_admin',false)->count(),
+                'total_votes'   => DB::table('votes')->where('round',1)->where('is_current',true)->count(),
+                'kr_sent'       => DB::table('kr_texts')->where('send_count','>',0)->count(),
+            ],
+        ]);
+    }
+
+    public function groupDetail($id)
+    {
+        $this->requireAdmin();
+        $group = DB::table('groups')->where('id',$id)->first();
+        if (!$group) abort(404);
+        $members = DB::table('group_members')->where('group_id',$id)->get()->map(function($m) use ($id) {
+            $user  = DB::table('users')->where('id',$m->user_id)->first();
+            $votes = DB::table('votes')->where('group_id',$id)->where('member_id',$m->id)->where('is_current',true)->get()->map(function($v) {
+                $opt = DB::table('options')->where('id',$v->option_id)->first();
+                $q   = DB::table('db_questions')->where('id',$v->question_id)->first();
+                return ['question_code'=>$q?->code,'option_code'=>$opt?->code,'option_name'=>$opt?->display_name,'deviance'=>$v->deviance_score,'round'=>$v->round,'is_anchor'=>(bool)($opt?->is_anchor)];
+            });
+            return ['id'=>$m->id,'label'=>$m->anonymous_label,'stake_pct'=>$m->stake_pct,'status'=>$m->status,'user_name'=>$user?->name,'user_phone'=>$user?->phone,'votes'=>$votes,'maq_response'=>$m->maq_response ?? null];
+        });
+        $questions = DB::table('db_questions')->whereIn('code',['DB1','DB2','DB3'])->orderBy('sequence')->get()->map(function($q) use ($id) {
+            $options = DB::table('options')->where('question_id',$q->id)->orderBy('sequence')->get();
+            $voteCounts = DB::table('votes')->where('group_id',$id)->where('question_id',$q->id)->where('round',1)->where('is_current',true)->select('option_id',DB::raw('count(*) as cnt'))->groupBy('option_id')->get()->keyBy('option_id')->map(fn($v) => ['cnt' => $v->cnt])->toArray();
+            $totalMembers = DB::table('group_members')->where('group_id',$id)->where('status','active')->count();
+            $anchorVotes = 0;
+            foreach($options as $o) { if($o->is_anchor) $anchorVotes += ($voteCounts[$o->id]->cnt ?? 0); }
+            $anchorPct = $totalMembers > 0 ? round(($anchorVotes/$totalMembers)*100) : 0;
+            return ['id'=>$q->id,'code'=>$q->code,'label'=>$q->label,'question_text'=>$q->question_text,'options'=>$options,'vote_counts'=>$voteCounts,'anchor_pct'=>$anchorPct,'total_members'=>$totalMembers];
+        });
+        $krTexts = DB::table('kr_texts')->orderBy('goal_code')->get(['id','goal_code','title','template_text','send_count','move_count','admin_notes']);
+        $propertyLinks = DB::table('property_links')->whereNull('group_id')->orWhere('group_id',$id)->get();
+        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null]);
+    }
+
+    public function createGroup()
+    {
+        $this->requireAdmin();
+        $users = DB::table('users')->where('is_admin',false)->orderBy('name')->get(['id','name','phone','city']);
+        $properties = DB::table('property_links')->orderByDesc('created_at')->get();
+        return Inertia::render('Admin/CreateGroup', ['users'=>$users,'properties'=>$properties]);
+    }
+
+    public function storeGroup(Request $request)
+    {
+        $this->requireAdmin();
+        $request->validate(['name'=>'required|string','property_city'=>'required','property_type'=>'required','property_cost'=>'required|numeric','members'=>'required|array|min:2','members.*.user_id'=>'required','members.*.stake_pct'=>'required|numeric']);
+        $totalStake = collect($request->members)->sum('stake_pct');
+        if ($totalStake > 100) return back()->withErrors(['members'=>'Total stake cannot exceed 100%']);
+        $groupId = Str::uuid()->toString();
+        DB::transaction(function() use ($request,$groupId) {
+            DB::table('groups')->insert(['id'=>$groupId,'name'=>$request->name,'property_city'=>$request->property_city,'property_type'=>$request->property_type,'property_cost'=>$request->property_cost,'status'=>'forming','creation_permitted'=>false,'created_at'=>now(),'updated_at'=>now()]);
+            $labels = ['M1','M2','M3','M4','M5','M6','M7','M8','M9','M10'];
+            foreach ($request->members as $i => $m) {
+                DB::table('group_members')->insert(['id'=>Str::uuid()->toString(),'group_id'=>$groupId,'user_id'=>$m['user_id'],'stake_pct'=>$m['stake_pct'],'stake_inr'=>($m['stake_pct']/100)*$request->property_cost,'anonymous_label'=>$labels[$i] ?? 'M'.($i+1),'status'=>'active','joined_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+            }
+            if ($request->property_link_id) {
+                DB::table('property_links')->where('id',$request->property_link_id)->update(['group_id'=>$groupId,'is_selected'=>true,'updated_at'=>now()]);
+            }
+        });
+        return redirect()->route('admin.group.detail',$groupId)->with('status','Group created');
+    }
+
+    public function permitGroup($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'active','creation_permitted'=>true,'permitted_at'=>now(),'updated_at'=>now()]);
+        return back()->with('status','Group permitted — voting now active');
+    }
+
+    public function triggerPolis($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'polis_shown','updated_at'=>now()]);
+        return back()->with('status','Pol.is Values Reveal triggered');
+    }
+
+    public function triggerDoodle($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'doodle_shown','updated_at'=>now()]);
+        return back()->with('status','Doodle Position Map triggered');
+    }
+
+    public function triggerWindow($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'window_open','updated_at'=>now()]);
+        return back()->with('status','48hr window opened');
+    }
+
+    public function closeWindow($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'window_closed','updated_at'=>now()]);
+        return back()->with('status','Window closed');
+    }
+
+    public function sendKr(Request $request, $id)
+    {
+        $this->requireAdmin();
+        $member = DB::table('group_members')->where('id',$request->member_id)->first();
+        DB::table('kr_texts')->where('id',$request->kr_text_id)->update(['send_count'=>DB::raw('send_count + 1'),'updated_at'=>now()]);
+        return back()->with('status','KR text sent to '.$member->anonymous_label);
+    }
+
+    public function triggerKr2($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'kr2','updated_at'=>now()]);
+        return back()->with('status','KR2 triggered');
+    }
+
+    public function triggerBatna($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'batna','updated_at'=>now()]);
+        return back()->with('status','BATNA triggered');
+    }
+
+    public function sendMaq(Request $request, $id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'maq','updated_at'=>now()]);
+        return back()->with('status','MAQ dispatched');
+    }
+
+    public function recordMaqResponse(Request $request, $id)
+    {
+        $this->requireAdmin();
+        DB::table('group_members')->where('id',$request->member_id)->update(['maq_response'=>$request->response,'updated_at'=>now()]);
+        if ($request->response === 'no') {
+            DB::table('group_members')->where('id',$request->member_id)->update(['status'=>'reserve_list','updated_at'=>now()]);
+        }
+        return back()->with('status','MAQ response recorded');
+    }
+
+    public function triggerValuation($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'valuation','updated_at'=>now()]);
+        return back()->with('status','Valuation Q triggered');
+    }
+
+    public function triggerPurchaseVote($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'purchase_vote','updated_at'=>now()]);
+        return back()->with('status','Purchase Vote triggered');
+    }
+
+    public function recordGo($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'communications','updated_at'=>now()]);
+        return back()->with('status','GO decision recorded');
+    }
+
+    public function triggerLlp($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'llp_formation','updated_at'=>now()]);
+        return back()->with('status','LLP-SPV formation triggered');
+    }
+
+    public function activatePayment($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'agreement','updated_at'=>now()]);
+        return back()->with('status','Payment node activated');
+    }
+
+    public function markComplete($id)
+    {
+        $this->requireAdmin();
+        DB::table('groups')->where('id',$id)->update(['status'=>'complete','updated_at'=>now()]);
+        return back()->with('status','Group marked complete');
+    }
+
+    public function propertyLinks()
+    {
+        $this->requireAdmin();
+        $links = DB::table('property_links')->orderByDesc('created_at')->get()->map(function($l) {
+            $group = $l->group_id ? DB::table('groups')->where('id',$l->group_id)->first() : null;
+            return array_merge((array)$l,['group_name'=>$group?->name]);
+        });
+        return Inertia::render('Admin/PropertyLinks',['links'=>$links]);
+    }
+
+    public function storePropertyLink(Request $request)
+    {
+        $this->requireAdmin();
+        $request->validate(['portal_name'=>'required','property_title'=>'required','url'=>'required|url','city'=>'required','property_type'=>'required']);
+        DB::table('property_links')->insert(['id'=>Str::uuid()->toString(),'group_id'=>null,'portal_name'=>$request->portal_name,'property_title'=>$request->property_title,'url'=>$request->url,'city'=>$request->city,'property_type'=>$request->property_type,'listed_price_inr'=>$request->listed_price_inr,'admin_note'=>$request->admin_note,'is_active'=>true,'is_selected'=>false,'created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('status','Property link added');
+    }
+
+    public function deletePropertyLink($id)
+    {
+        $this->requireAdmin();
+        DB::table('property_links')->where('id',$id)->delete();
+        return back()->with('status','Property link deleted');
+    }
+
+    public function users()
+    {
+        $this->requireAdmin();
+        $users = DB::table('users')->orderByDesc('created_at')->get()->map(function($u) {
+            $groupCount = DB::table('group_members')->where('user_id',$u->id)->where('status','active')->count();
+            return ['id'=>$u->id,'name'=>$u->name,'phone'=>$u->phone,'city'=>$u->city,'xp'=>$u->consensus_score,'group_count'=>$groupCount,'created_at'=>$u->created_at,'is_admin'=>$u->is_admin];
+        });
+        return Inertia::render('Admin/Users',['users'=>$users]);
+    }
+
+    public function makeAdmin($userId)
+    {
+        $this->requireAdmin();
+        DB::table('users')->where('id',$userId)->update(['is_admin'=>true,'updated_at'=>now()]);
+        return back()->with('status','User promoted to admin');
+    }
+
+    public function krTexts()
+    {
+        $this->requireAdmin();
+        $texts = DB::table('kr_texts')->orderBy('goal_code')->get(['id','goal_code','title','template_text','send_count','move_count','admin_notes']);
+        return Inertia::render('Admin/KrTexts',['texts'=>$texts]);
+    }
+
+    public function updateKrText(Request $request, $id)
+    {
+        $this->requireAdmin();
+        DB::table('kr_texts')->where('id',$id)->update(['template_text'=>$request->template_text,'updated_at'=>now()]);
+        return back()->with('status','KR text updated');
+    }
+
+    public function analytics()
+    {
+        $this->requireAdmin();
+        $mlPredictions = DB::table('ml_predictions')->orderByDesc('created_at')->limit(10)->get();
+        $goalEffectiveness = DB::table('goal_assignments')->select('goal_code',DB::raw('count(*) as total'),DB::raw('sum(case when moved_after then 1 else 0 end) as moved'))->groupBy('goal_code')->get();
+        return Inertia::render('Admin/Analytics',['ml_predictions'=>$mlPredictions,'goal_effectiveness'=>$goalEffectiveness]);
+    }
+}

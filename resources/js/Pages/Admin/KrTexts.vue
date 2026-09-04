@@ -22,7 +22,7 @@
       <div v-for="kr in texts" :key="kr.id" class="kr-card">
         <div class="kr-top">
           <div class="kr-goal">GOAL-{{ kr.goal_code }}</div>
-          <div class="kr-label">{{ kr.label }}</div>
+          <div class="kr-label">{{ kr.title }}</div>
           <div class="kr-stats">
             <span>Sent: {{ kr.send_count || 0 }}</span>
             <span>Moved: {{ kr.move_count || 0 }}</span>
