@@ -172,7 +172,7 @@ function proceed() {
   gap: 12px;
   margin-bottom: 16px;
 }
-.back { font-size: 12px; color: #444; cursor: pointer; }
+.back { font-size: 12px; color: #aaa; cursor: pointer; }
 .back:hover { color: #00f5d4; }
 .hdr-title { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: -.02em; }
 .hdr-title em { font-style: normal; color: #00f5d4; }
@@ -211,7 +211,7 @@ function proceed() {
   transform: translateX(-50%);
   font-size: 10px;
   font-weight: 700;
-  color: #333;
+  color: #888;
   white-space: nowrap;
 }
 .axis-y {
@@ -221,7 +221,7 @@ function proceed() {
   transform: translateY(-50%) rotate(-90deg);
   font-size: 10px;
   font-weight: 700;
-  color: #333;
+  color: #888;
   white-space: nowrap;
 }
 .grid-h {
@@ -282,7 +282,7 @@ function proceed() {
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: #555;
+  color: #bbb;
 }
 .legend-dot {
   width: 10px; height: 10px;
@@ -318,7 +318,7 @@ function proceed() {
 .cluster .ac-label { color: #00f5d4; }
 .outlier .ac-label { color: #f59e0b; }
 .ac-count { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 4px; }
-.ac-note { font-size: 10px; color: #555; line-height: 1.4; }
+.ac-note { font-size: 10px; color: #bbb; line-height: 1.4; }
 
 .pre-window-card {
   background: rgba(124,58,237,.06);

@@ -201,7 +201,7 @@ function submitVotes() {
   gap: 10px;
   margin-bottom: 14px;
 }
-.back { font-size: 12px; color: #444; cursor: pointer; flex-shrink: 0; }
+.back { font-size: 12px; color: #aaa; cursor: pointer; flex-shrink: 0; }
 .back:hover { color: #00f5d4; }
 .vote-title {
   font-size: 18px;
@@ -211,7 +211,7 @@ function submitVotes() {
   letter-spacing: -.02em;
 }
 .vote-title em { font-style: normal; color: #00f5d4; }
-.q-counter { font-size: 12px; color: #444; font-family: monospace; }
+.q-counter { font-size: 12px; color: #aaa; font-family: monospace; }
 
 .q-progress {
   display: flex;
@@ -259,7 +259,7 @@ function submitVotes() {
   cursor: pointer;
   transition: border-color .2s, background .2s;
 }
-.opt-card:hover { border-color: #333; }
+.opt-card:hover { border-color: #888; }
 .opt-card.selected {
   border-color: #00f5d4;
   background: rgba(0,245,212,.06);
@@ -276,7 +276,7 @@ function submitVotes() {
 .opt-code {
   font-size: 10px;
   font-weight: 900;
-  color: #444;
+  color: #aaa;
   font-family: monospace;
   background: #1a1a1a;
   padding: 2px 7px;
@@ -308,17 +308,17 @@ function submitVotes() {
   margin-bottom: 3px;
 }
 .opt-card.selected .opt-name { color: #00f5d4; }
-.opt-desc { font-size: 11px; color: #444; line-height: 1.4; }
+.opt-desc { font-size: 11px; color: #aaa; line-height: 1.4; }
 
 .concern-section { margin-bottom: 16px; }
-.concern-label { font-size: 11px; color: #555; margin-bottom: 8px; }
+.concern-label { font-size: 11px; color: #bbb; margin-bottom: 8px; }
 .concern-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .concern-chip {
   font-size: 11px;
   padding: 4px 10px;
   border-radius: 20px;
   border: 1px solid #222;
-  color: #555;
+  color: #bbb;
   cursor: pointer;
   transition: all .15s;
 }
@@ -351,7 +351,7 @@ function submitVotes() {
 .btn-back {
   background: #111;
   border: 1px solid #1e1e1e;
-  color: #555;
+  color: #bbb;
   border-radius: 10px;
   padding: 13px 20px;
   font-size: 13px;
@@ -370,7 +370,7 @@ function submitVotes() {
   font-weight: 900;
   cursor: pointer;
 }
-.btn-next:disabled { opacity: .3; cursor: not-allowed; border-color: #1e1e1e; color: #444; }
+.btn-next:disabled { opacity: .3; cursor: not-allowed; border-color: #1e1e1e; color: #aaa; }
 .btn-submit {
   flex: 1;
   background: #00f5d4;
@@ -393,7 +393,7 @@ function submitVotes() {
 .summary-label {
   font-size: 9px;
   font-weight: 700;
-  color: #333;
+  color: #888;
   letter-spacing: .1em;
   margin-bottom: 10px;
 }

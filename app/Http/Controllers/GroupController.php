@@ -12,7 +12,6 @@ class GroupController extends Controller
     public function show($id)
     {
         $user = Auth::user();
-
         $group = DB::table('groups')->where('id', $id)->first();
         if (!$group) abort(404);
 
@@ -26,13 +25,11 @@ class GroupController extends Controller
             ->where('group_id', $id)
             ->get()
             ->map(function($m) use ($user, $id) {
-                // Check if member has voted in KR1
                 $voted = DB::table('votes')
                     ->where('group_id', $id)
                     ->where('member_id', $m->id)
                     ->where('round', 1)
                     ->exists();
-
                 return [
                     'id'          => $m->id,
                     'label'       => $m->anonymous_label,
@@ -48,6 +45,8 @@ class GroupController extends Controller
             ->where('is_selected', true)
             ->first();
 
+        $nextAction = $this->getNextAction($group->status, $id);
+
         return Inertia::render('GroupHome', [
             'group' => [
                 'id'            => $group->id,
@@ -56,7 +55,33 @@ class GroupController extends Controller
                 'property_cost' => $group->property_cost,
                 'members'       => $members,
                 'property_link' => $propertyLink,
+                'next_action'   => $nextAction,
             ],
         ]);
+    }
+
+    private function getNextAction($status, $groupId)
+    {
+        return match($status) {
+            'forming'       => ['label' => 'Waiting for admin to permit group', 'url' => null, 'btn' => false],
+            'active'        => ['label' => 'Start Voting →', 'url' => "/groups/{$groupId}/vote", 'btn' => true],
+            'voting'        => ['label' => 'Continue Voting →', 'url' => "/groups/{$groupId}/vote", 'btn' => true],
+            'polis_shown'   => ['label' => 'View Values Reveal →', 'url' => "/groups/{$groupId}/polis", 'btn' => true],
+            'doodle_shown'  => ['label' => 'View Position Map →', 'url' => "/groups/{$groupId}/position-map", 'btn' => true],
+            'window_open'   => ['label' => 'Open 48hr Window →', 'url' => "/groups/{$groupId}/window", 'btn' => true],
+            'window_closed' => ['label' => 'GOAL Engine Processing — check WhatsApp', 'url' => null, 'btn' => false],
+            'goal_fired'    => ['label' => 'KR Guidance sent — check WhatsApp', 'url' => null, 'btn' => false],
+            'kr2'           => ['label' => 'Cast KR2 Vote →', 'url' => "/groups/{$groupId}/vote", 'btn' => true],
+            'batna'         => ['label' => 'BATNA Round — check WhatsApp', 'url' => "/groups/{$groupId}/batna", 'btn' => true],
+            'maq'           => ['label' => 'MAQ — Answer Required →', 'url' => "/groups/{$groupId}/maq", 'btn' => true],
+            'reserve_list'  => ['label' => 'You are on Reserve List — tap to view →', 'url' => "/reserve-list", 'btn' => true],
+            'valuation'     => ['label' => 'Valuation Q — Vote Now →', 'url' => "/groups/{$groupId}/valuation", 'btn' => true],
+            'purchase_vote' => ['label' => 'Cast Purchase Vote →', 'url' => "/groups/{$groupId}/purchase", 'btn' => true],
+            'communications'=> ['label' => 'Group Communications in progress', 'url' => null, 'btn' => false],
+            'llp_formation' => ['label' => 'LLP-SPV Formation in progress', 'url' => null, 'btn' => false],
+            'agreement'     => ['label' => 'Agreement and Payment →', 'url' => null, 'btn' => false],
+            'complete'      => ['label' => 'View Accord Card →', 'url' => "/groups/{$groupId}/accord", 'btn' => true],
+            default         => ['label' => 'Next step coming soon', 'url' => null, 'btn' => false],
+        };
     }
 }

@@ -303,7 +303,7 @@ function startJourney() {
   margin-bottom: 4px;
 }
 .hdr-title em { font-style: normal; color: #00f5d4; }
-.hdr-sub { font-size: 12px; color: #444; }
+.hdr-sub { font-size: 12px; color: #aaa; }
 
 .prefs {
   display: flex;
@@ -320,7 +320,7 @@ function startJourney() {
   padding: 4px 12px;
   border-radius: 20px;
   border: 1px solid #222;
-  color: #555;
+  color: #bbb;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -420,16 +420,16 @@ function startJourney() {
   background: #111;
   padding: 14px;
 }
-.pc-loc { font-size: 10px; color: #555; margin-bottom: 4px; }
+.pc-loc { font-size: 10px; color: #bbb; margin-bottom: 4px; }
 .pc-name { font-size: 15px; font-weight: 900; color: #fff; margin-bottom: 6px; letter-spacing: -.02em; }
 .pc-yield-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
 .pc-yield { font-size: 16px; font-weight: 900; color: #00f5d4; }
-.pc-yield-lbl { font-size: 10px; color: #444; }
+.pc-yield-lbl { font-size: 10px; color: #aaa; }
 .pc-compat { margin-bottom: 8px; }
-.pc-compat-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #444; margin-bottom: 4px; }
+.pc-compat-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #aaa; margin-bottom: 4px; }
 .pc-compat-track { height: 4px; background: #1e1e1e; border-radius: 2px; overflow: hidden; }
 .pc-compat-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7c3aed, #00f5d4); }
-.pc-agent { font-size: 9px; color: #333; }
+.pc-agent { font-size: 9px; color: #888; }
 
 .empty-cards {
   text-align: center;
@@ -437,7 +437,7 @@ function startJourney() {
 }
 .empty-icon { font-size: 40px; margin-bottom: 12px; }
 .empty-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px; }
-.empty-sub { font-size: 12px; color: #444; margin-bottom: 16px; }
+.empty-sub { font-size: 12px; color: #aaa; margin-bottom: 16px; }
 .btn-reset {
   background: transparent;
   border: 1px solid #00f5d4;
@@ -500,7 +500,7 @@ function startJourney() {
 }
 .match-sub { font-size: 14px; color: #888; margin-bottom: 4px; }
 .match-sub em { font-style: normal; color: #fff; }
-.match-detail { font-size: 12px; color: #555; margin-bottom: 24px; }
+.match-detail { font-size: 12px; color: #bbb; margin-bottom: 24px; }
 .match-btn {
   width: 100%;
   background: #00f5d4;
@@ -516,7 +516,7 @@ function startJourney() {
 .match-skip {
   background: transparent;
   border: none;
-  color: #444;
+  color: #aaa;
   font-size: 12px;
   cursor: pointer;
   width: 100%;

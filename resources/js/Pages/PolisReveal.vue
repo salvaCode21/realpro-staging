@@ -169,7 +169,7 @@ function proceed() {
   gap: 12px;
   margin-bottom: 16px;
 }
-.back { font-size: 12px; color: #444; cursor: pointer; flex-shrink: 0; }
+.back { font-size: 12px; color: #aaa; cursor: pointer; flex-shrink: 0; }
 .back:hover { color: #00f5d4; }
 .hdr-title { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: -.02em; }
 .hdr-title em { font-style: normal; color: #00f5d4; }
@@ -197,7 +197,7 @@ function proceed() {
 .dev-label {
   font-size: 9px;
   font-weight: 700;
-  color: #333;
+  color: #888;
   letter-spacing: .1em;
   margin-bottom: 10px;
 }
@@ -217,7 +217,7 @@ function proceed() {
   display: flex;
   justify-content: space-between;
   font-size: 9px;
-  color: #333;
+  color: #888;
   font-family: monospace;
   margin-bottom: 10px;
 }
@@ -228,12 +228,12 @@ function proceed() {
   letter-spacing: -.03em;
   margin-bottom: 4px;
 }
-.dev-note { font-size: 11px; color: #444; text-align: center; }
+.dev-note { font-size: 11px; color: #aaa; text-align: center; }
 
 .section-label {
   font-size: 9px;
   font-weight: 700;
-  color: #333;
+  color: #888;
   letter-spacing: .1em;
   margin-bottom: 10px;
 }
@@ -273,7 +273,7 @@ function proceed() {
 
 .opt-bars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .opt-bar-row { display: flex; align-items: center; gap: 8px; }
-.opt-bar-label { font-size: 10px; color: #555; width: 140px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt-bar-label { font-size: 10px; color: #bbb; width: 140px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opt-bar-track { flex: 1; height: 4px; background: #1a1a1a; border-radius: 2px; overflow: hidden; }
 .opt-bar-fill { height: 100%; border-radius: 2px; transition: width .6s ease; }
 .opt-bar-dots { display: flex; gap: 3px; flex-shrink: 0; }
@@ -328,7 +328,7 @@ function proceed() {
 .value-pill.low {
   background: rgba(255,255,255,.04);
   border-color: #222;
-  color: #444;
+  color: #aaa;
 }
 .val-name { font-weight: 600; }
 .val-count { font-size: 10px; opacity: .7; }

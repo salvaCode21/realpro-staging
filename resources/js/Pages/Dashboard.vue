@@ -155,7 +155,7 @@ function goToGroup(id) {
   margin-bottom: 6px;
 }
 .title em { font-style: normal; color: #00f5d4; }
-.sub { font-size: 13px; color: #555; }
+.sub { font-size: 13px; color: #bbb; }
 
 .insight-card {
   background: #0f1f1a;
@@ -185,13 +185,13 @@ function goToGroup(id) {
   color: #fff;
   letter-spacing: -.02em;
 }
-.stat-lbl { font-size: 10px; color: #555; margin-top: 2px; }
-.insight-note { font-size: 10px; color: #333; text-align: center; }
+.stat-lbl { font-size: 10px; color: #bbb; margin-top: 2px; }
+.insight-note { font-size: 10px; color: #888; text-align: center; }
 
 .section-label {
   font-size: 11px;
   font-weight: 700;
-  color: #444;
+  color: #aaa;
   letter-spacing: .08em;
   text-transform: uppercase;
   margin-bottom: 12px;
@@ -206,7 +206,7 @@ function goToGroup(id) {
 }
 .empty-icon { font-size: 32px; margin-bottom: 10px; }
 .empty-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
-.empty-sub { font-size: 12px; color: #444; }
+.empty-sub { font-size: 12px; color: #aaa; }
 
 .group-card {
   background: #111;
@@ -234,7 +234,7 @@ function goToGroup(id) {
   display: flex;
   gap: 12px;
   font-size: 11px;
-  color: #555;
+  color: #bbb;
   margin-bottom: 12px;
 }
 .btn-action {
@@ -269,5 +269,5 @@ function goToGroup(id) {
   color: #fff;
   letter-spacing: -.02em;
 }
-.stat-lbl { font-size: 10px; color: #444; margin-top: 3px; }
+.stat-lbl { font-size: 10px; color: #aaa; margin-top: 3px; }
 </style>

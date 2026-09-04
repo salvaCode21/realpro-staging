@@ -12,6 +12,7 @@ use App\Http\Controllers\WindowController;
 use Inertia\Inertia;
 
 Route::get('/', fn() => Inertia::render('Register'))->name('home');
+Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
 Route::get('/verify-otp', fn() => Inertia::render('VerifyOtp', ['phone' => session('pending_phone', '')]))->name('verify.otp');
