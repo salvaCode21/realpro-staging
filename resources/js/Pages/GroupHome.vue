@@ -146,7 +146,7 @@ function formatINR(amount) {
   margin-bottom: 20px;
   flex-wrap: wrap;
 }
-.back { font-size: 12px; color: #aaa; cursor: pointer; flex-shrink: 0; }
+.back { font-size: 12px; color: #444; cursor: pointer; flex-shrink: 0; }
 .back:hover { color: #00f5d4; }
 .group-name { font-size: 18px; font-weight: 900; color: #fff; flex: 1; letter-spacing: -.02em; }
 .stage-badge {
@@ -159,7 +159,7 @@ function formatINR(amount) {
   background: #111; border: 1px solid #1e1e1e;
   border-radius: 12px; padding: 14px; margin-bottom: 20px;
 }
-.quest-label { font-size: 9px; font-weight: 700; color: #aaa; letter-spacing: .1em; margin-bottom: 12px; }
+.quest-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin-bottom: 12px; }
 .quest-steps { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; }
 .quest-steps::-webkit-scrollbar { display: none; }
 .qstep {
@@ -178,11 +178,11 @@ function formatINR(amount) {
 }
 .qstep.done .qstep-dot { background: #00a898; border-color: #00a898; }
 .qstep.active .qstep-dot { background: #00f5d4; border-color: #00f5d4; box-shadow: 0 0 8px #00f5d4; }
-.qstep-lbl { font-size: 8px; color: #888; text-align: center; }
+.qstep-lbl { font-size: 8px; color: #333; text-align: center; }
 .qstep.done .qstep-lbl { color: #00a898; }
 .qstep.active .qstep-lbl { color: #00f5d4; font-weight: 700; }
 
-.section-label { font-size: 9px; font-weight: 700; color: #888; letter-spacing: .1em; margin-bottom: 10px; }
+.section-label { font-size: 9px; font-weight: 700; color: #333; letter-spacing: .1em; margin-bottom: 10px; }
 
 .members-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .member-card {
@@ -200,7 +200,7 @@ function formatINR(amount) {
 .member-info { flex: 1; }
 .member-label { font-size: 13px; font-weight: 700; color: #fff; }
 .you-tag { font-size: 11px; color: #00f5d4; font-weight: 400; }
-.member-stake { font-size: 10px; color: #aaa; }
+.member-stake { font-size: 10px; color: #444; }
 .member-status { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
 .member-status.voted { background: rgba(0,245,212,.1); color: #00f5d4; }
 .member-status.pending { background: rgba(245,158,11,.1); color: #f59e0b; }
@@ -209,7 +209,7 @@ function formatINR(amount) {
   background: #111; border: 1px solid #1e1e1e;
   border-radius: 12px; padding: 14px; margin-bottom: 20px;
 }
-.prop-portal { font-size: 9px; color: #aaa; margin-bottom: 4px; }
+.prop-portal { font-size: 9px; color: #444; margin-bottom: 4px; }
 .prop-title { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 4px; }
 .prop-price { font-size: 13px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; }
 .prop-link { font-size: 12px; color: #00f5d4; text-decoration: none; }
@@ -218,7 +218,7 @@ function formatINR(amount) {
   background: #111; border: 1px solid #1e1e1e;
   border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 20px;
 }
-.empty-prop-text { font-size: 13px; color: #aaa; margin-bottom: 10px; }
+.empty-prop-text { font-size: 13px; color: #444; margin-bottom: 10px; }
 .btn-outline {
   background: transparent; border: 1px solid #00f5d4;
   color: #00f5d4; border-radius: 8px; padding: 8px 16px;
@@ -232,7 +232,7 @@ function formatINR(amount) {
   font-size: 14px; font-weight: 900; cursor: pointer;
 }
 .status-msg {
-  font-size: 12px; color: #aaa; text-align: center;
+  font-size: 12px; color: #444; text-align: center;
   padding: 14px; background: #111; border-radius: 10px;
   border: 1px solid #1e1e1e;
 }

@@ -1,0 +1,407 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="glow1"></div>
+
+      <!-- Header -->
+      <div class="admin-hdr">
+        <div class="back" @click="router.visit('/admin')">← Admin</div>
+        <div class="admin-title">{{ group.name }}</div>
+        <div :class="['gc-status', group.status]">{{ stageLabel(group.status) }}</div>
+      </div>
+
+      <!-- Stage tabs -->
+      <div class="tabs">
+        <button v-for="tab in tabs" :key="tab.id"
+          :class="['tab', { active: activeTab === tab.id }]"
+          @click="activeTab = tab.id">
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <!-- Flash message -->
+      <div v-if="$page.props.flash?.status" class="flash">
+        ✓ {{ $page.props.flash.status }}
+      </div>
+
+      <!-- ── TAB: SETUP ── -->
+      <div v-if="activeTab === 'setup'" class="tab-content">
+        <div class="section-label">GROUP SETUP</div>
+        <div class="info-grid">
+          <div class="info-row"><span>Status</span><span>{{ stageLabel(group.status) }}</span></div>
+          <div class="info-row"><span>Property cost</span><span>₹{{ formatINR(group.property_cost) }}</span></div>
+          <div class="info-row"><span>City</span><span>{{ group.property_city }}</span></div>
+          <div class="info-row"><span>Type</span><span>{{ group.property_type }}</span></div>
+          <div class="info-row"><span>Permitted</span><span>{{ group.creation_permitted ? 'Yes' : 'No' }}</span></div>
+        </div>
+
+        <div class="section-label" style="margin-top:16px">MEMBERS</div>
+        <div class="members-list">
+          <div v-for="m in members" :key="m.id" class="member-row">
+            <div class="mr-label">{{ m.label }}</div>
+            <div class="mr-info">
+              <div class="mr-name">{{ m.user_name }}</div>
+              <div class="mr-phone">{{ m.user_phone }}</div>
+            </div>
+            <div class="mr-stake">{{ m.stake_pct }}%</div>
+            <div :class="['mr-status', m.status]">{{ m.status }}</div>
+          </div>
+        </div>
+
+        <div v-if="!group.creation_permitted" class="action-block">
+          <button class="btn-action" @click="postAction('permit')">
+            ✓ Permit Group — Open KR1 Voting
+          </button>
+        </div>
+      </div>
+
+      <!-- ── TAB: KR1 ── -->
+      <div v-if="activeTab === 'kr1'" class="tab-content">
+        <div class="section-label">KR1 VOTE STATUS</div>
+        <div v-for="q in questions" :key="q.id" class="q-block">
+          <div class="q-top">
+            <span class="q-code">{{ q.code }}</span>
+            <span class="q-label">{{ q.label }}</span>
+            <span class="q-pct" :style="{ color: q.anchor_pct >= 75 ? '#00f5d4' : '#f59e0b' }">
+              {{ q.anchor_pct }}% at anchor
+            </span>
+          </div>
+          <div class="vote-bars">
+            <div v-for="opt in q.options" :key="opt.id" class="vote-bar-row">
+              <div class="vb-code" :class="{ anchor: opt.is_anchor }">{{ opt.code.toUpperCase() }}</div>
+              <div class="vb-name">{{ opt.display_name }}</div>
+              <div class="vb-count">{{ q.vote_counts[opt.id]?.cnt || 0 }}/{{ q.total_members }}</div>
+              <div class="vb-bar-track">
+                <div class="vb-bar-fill"
+                  :style="{ width: ((q.vote_counts[opt.id]?.cnt || 0) / q.total_members * 100) + '%', background: opt.is_anchor ? '#00f5d4' : '#2563eb' }">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top:16px">MEMBER VOTES</div>
+        <div v-for="m in members" :key="m.id" class="member-vote-row">
+          <div class="mv-label">{{ m.label }}</div>
+          <div class="mv-votes">
+            <span v-for="v in m.votes.filter(v => v.round === 1)" :key="v.question_code"
+              :class="['mv-chip', { anchor: v.is_anchor }]">
+              {{ v.question_code }}: {{ v.option_code?.toUpperCase() }}
+            </span>
+            <span v-if="!m.votes.filter(v => v.round === 1).length" class="mv-pending">Not voted</span>
+          </div>
+        </div>
+
+        <div class="action-block">
+          <div class="section-label">SEND KR TEXT</div>
+          <select v-model="krForm.member_id" class="select-input">
+            <option value="">Select member</option>
+            <option v-for="m in members" :key="m.id" :value="m.id">{{ m.label }} — {{ m.user_name }}</option>
+          </select>
+          <select v-model="krForm.question_id" class="select-input">
+            <option value="">Select question</option>
+            <option v-for="q in questions" :key="q.id" :value="q.id">{{ q.code }} — {{ q.label }}</option>
+          </select>
+          <select v-model="krForm.kr_text_id" class="select-input">
+            <option value="">Select KR text (GOAL code)</option>
+            <option v-for="kr in kr_texts" :key="kr.id" :value="kr.id">GOAL-{{ kr.goal_code }}: {{ kr.label }}</option>
+          </select>
+          <button class="btn-action" @click="sendKr" :disabled="!krForm.member_id || !krForm.kr_text_id">
+            Send KR Text via WhatsApp
+          </button>
+        </div>
+
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-polis')">
+            → Trigger Pol.is Values Reveal
+          </button>
+        </div>
+      </div>
+
+      <!-- ── TAB: POL.IS + DOODLE ── -->
+      <div v-if="activeTab === 'polis'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 1A — Pol.is Values Reveal</div>
+          <div class="si-desc">Shows group shared values anonymously to all members simultaneously. Members can tap [UPDATE MY VOTE] to revise.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-polis')">Trigger Pol.is Reveal</button>
+        </div>
+
+        <div class="stage-info" style="margin-top:16px">
+          <div class="si-title">Stage 1B — Doodle Position Map</div>
+          <div class="si-desc">Shows anonymous position grid M1-M5 per option. Own column gold. Anchor row green.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-doodle')">Trigger Doodle Map</button>
+        </div>
+
+        <div class="stage-info" style="margin-top:16px">
+          <div class="si-title">Stage 1C — 48hr Self-Correction Window</div>
+          <div class="si-desc">Opens 48hr window. Group chat open. No KR pressure. Engine recalculates at close.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-window')">Open 48hr Window</button>
+          <button class="btn-stage-warn" @click="postAction('close-window')" style="margin-top:8px">Close Window Early + Fire GOAL</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: KR2 ── -->
+      <div v-if="activeTab === 'kr2'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 2 — KR2 Second Vote</div>
+          <div class="si-desc">7 system corrections applied. Direction row added. KR2 dispatched per voter per question not at anchor.</div>
+        </div>
+
+        <div class="section-label">KR2 VOTE STATUS</div>
+        <div v-for="m in members" :key="m.id" class="member-vote-row">
+          <div class="mv-label">{{ m.label }}</div>
+          <div class="mv-votes">
+            <span v-for="v in m.votes.filter(v => v.round === 2)" :key="v.question_code"
+              :class="['mv-chip', { anchor: v.is_anchor }]">
+              {{ v.question_code }}: {{ v.option_code?.toUpperCase() }}
+            </span>
+            <span v-if="!m.votes.filter(v => v.round === 2).length" class="mv-pending">No KR2 vote yet</span>
+          </div>
+        </div>
+
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-kr2')">Trigger KR2 Voting Round</button>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-batna')">→ Trigger BATNA</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: BATNA ── -->
+      <div v-if="activeTab === 'batna'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 3 — BATNA Final Dialogue</div>
+          <div class="si-desc">Full KR package sent simultaneously. Salient difference. Reserve List warning. Direction row. Positive = stays. Held/Regressed = MAQ triggered.</div>
+        </div>
+
+        <div class="section-label">DIRECTION CHECK PER MEMBER</div>
+        <div v-for="m in members" :key="m.id" class="member-vote-row">
+          <div class="mv-label">{{ m.label }}</div>
+          <div class="mv-votes">
+            <span v-for="v in m.votes" :key="v.question_code"
+              :class="['mv-chip', { anchor: v.is_anchor, regressed: v.deviance < -1 }]">
+              {{ v.question_code }}: {{ v.option_code?.toUpperCase() }} ({{ v.deviance > 0 ? '+' : '' }}{{ v.deviance }})
+            </span>
+          </div>
+        </div>
+
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-batna')">Trigger BATNA</button>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('send-maq')">→ Send MAQ</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: MAQ ── -->
+      <div v-if="activeTab === 'maq'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 4 — MAQ Majority Acceptance Question</div>
+          <div class="si-desc">Fires for voters not at anchor AND no positive direction in BATNA. Per question not per person. YES=full member. NO=Reserve List.</div>
+        </div>
+
+        <div class="section-label">MAQ RESPONSES</div>
+        <div v-for="m in members" :key="m.id" class="member-vote-row">
+          <div class="mv-label">{{ m.label }}</div>
+          <div class="mv-votes">
+            <span :class="['mv-chip', { anchor: m.maq_response === 'yes', regressed: m.maq_response === 'no' }]">
+              {{ m.maq_response ? m.maq_response.toUpperCase() : 'Pending' }}
+            </span>
+          </div>
+          <div class="mv-actions" v-if="!m.maq_response">
+            <button class="btn-mini-yes" @click="recordMaq(m.id, 'yes')">YES</button>
+            <button class="btn-mini-no" @click="recordMaq(m.id, 'no')">NO</button>
+          </div>
+        </div>
+
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-valuation')">→ Trigger Valuation Q</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: VALUATION ── -->
+      <div v-if="activeTab === 'valuation'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 5 — Valuation Q</div>
+          <div class="si-desc">Auto-triggered after DB2 and DB3 resolved. 5 options. 80% threshold. Agreed formula written into Charter.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-valuation')">Trigger Valuation Q</button>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-purchase')">→ Trigger Purchase Vote</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: PURCHASE ── -->
+      <div v-if="activeTab === 'purchase'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 6 — Purchase Vote</div>
+          <div class="si-desc">75% of active group required. Live WebSocket tracker. GO animation at threshold.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-purchase')">Trigger Purchase Vote</button>
+        </div>
+        <div class="action-block">
+          <button class="btn-action" @click="postAction('record-go')">★ Record GO Decision</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: COMMS ── -->
+      <div v-if="activeTab === 'comms'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 7 — Group Communications</div>
+          <div class="si-desc">Congratulation → Additional share offer (48hr) → Counteroffer broadcast (10 recipients, 3-day window). Remarks get 24hr SLA. Terms fixed.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('trigger-llp')">→ Proceed to LLP-SPV Formation</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: LLP ── -->
+      <div v-if="activeTab === 'llp'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 8 — LLP-SPV Formation</div>
+          <div class="si-desc">Documentation checklist dispatched. Valuation formula in LLP agreement. LLP Act 2008. SPV for this property only.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-stage" @click="postAction('activate-payment')">→ Activate Payment Node (D1)</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: PAYMENT ── -->
+      <div v-if="activeTab === 'payment'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Stage 9 — Agreement and Payment (D1 Node)</div>
+          <div class="si-desc">Razorpay Route escrow. Finance Head submits release. Admin approves. All signatures. Blockchain stamp. Ownership documents issued.</div>
+        </div>
+        <div class="action-block">
+          <button class="btn-action" @click="postAction('complete')">★ Mark Group Complete</button>
+        </div>
+      </div>
+
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { router, useForm } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+const props = defineProps({
+  group: Object,
+  members: Array,
+  questions: Array,
+  kr_texts: Array,
+  property_links: Array,
+  accord_record: Object,
+})
+
+const activeTab = ref('setup')
+
+const tabs = [
+  { id:'setup',    label:'Setup' },
+  { id:'kr1',      label:'KR1' },
+  { id:'polis',    label:'Pol.is+Doodle' },
+  { id:'kr2',      label:'KR2' },
+  { id:'batna',    label:'BATNA' },
+  { id:'maq',      label:'MAQ' },
+  { id:'valuation',label:'Valuation' },
+  { id:'purchase', label:'Purchase' },
+  { id:'comms',    label:'Comms' },
+  { id:'llp',      label:'LLP' },
+  { id:'payment',  label:'Payment' },
+]
+
+const krForm = ref({ member_id:'', question_id:'', kr_text_id:'' })
+
+function postAction(action) {
+  router.post(`/admin/groups/${props.group.id}/${action}`, {}, { preserveScroll: true })
+}
+
+function sendKr() {
+  router.post(`/admin/groups/${props.group.id}/send-kr`, krForm.value, { preserveScroll: true })
+}
+
+function recordMaq(memberId, response) {
+  router.post(`/admin/groups/${props.group.id}/maq-response`, { member_id: memberId, question_id: null, response }, { preserveScroll: true })
+}
+
+function stageLabel(s) {
+  const map = { forming:'Forming', active:'KR1 Open', voting:'Voting', polis_shown:'Pol.is', doodle_shown:'Doodle', window_open:'48hr Window', window_closed:'GOAL Processing', goal_fired:'GOAL Fired', kr2:'KR2', batna:'BATNA', maq:'MAQ', reserve_list:'Reserve List', valuation:'Valuation Q', purchase_vote:'Purchase Vote', communications:'Comms', llp_formation:'LLP', agreement:'Agreement', complete:'Complete' }
+  return map[s] || s
+}
+function formatINR(n) { return new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(n) }
+</script>
+
+<style scoped>
+.screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; position:relative; }
+.glow1 { position:absolute; width:300px; height:300px; border-radius:50%; background:radial-gradient(circle,rgba(0,245,212,.06),transparent 70%); top:-80px; right:-80px; pointer-events:none; }
+.admin-hdr { display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+.back { font-size:12px; color:#aaa; cursor:pointer; flex-shrink:0; }
+.back:hover { color:#00f5d4; }
+.admin-title { font-size:17px; font-weight:900; color:#fff; flex:1; letter-spacing:-.02em; }
+.gc-status { font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px; background:rgba(0,245,212,.1); color:#00f5d4; }
+.flash { background:rgba(0,245,212,.1); border:1px solid rgba(0,245,212,.3); border-radius:8px; padding:10px 14px; font-size:12px; color:#00f5d4; margin-bottom:16px; }
+.tabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; margin-bottom:20px; padding-bottom:4px; }
+.tabs::-webkit-scrollbar { display:none; }
+.tab { flex-shrink:0; background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:6px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.tab.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
+.tab-content { animation:fadeIn .2s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.section-label { font-size:9px; font-weight:700; color:#888; letter-spacing:.1em; margin-bottom:10px; }
+.info-grid { background:#111; border:1px solid #1e1e1e; border-radius:10px; overflow:hidden; margin-bottom:16px; }
+.info-row { display:flex; justify-content:space-between; padding:10px 14px; border-bottom:1px solid #1a1a1a; font-size:12px; }
+.info-row:last-child { border-bottom:none; }
+.info-row span:first-child { color:#aaa; }
+.info-row span:last-child { color:#fff; font-weight:600; }
+.members-list { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.member-row { background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:12px 14px; display:flex; align-items:center; gap:10px; }
+.mr-label { font-size:12px; font-weight:900; color:#00f5d4; width:28px; flex-shrink:0; }
+.mr-info { flex:1; }
+.mr-name { font-size:13px; font-weight:700; color:#fff; }
+.mr-phone { font-size:11px; color:#aaa; }
+.mr-stake { font-size:13px; font-weight:700; color:#00f5d4; flex-shrink:0; }
+.mr-status { font-size:10px; padding:2px 8px; border-radius:8px; background:rgba(0,245,212,.1); color:#00f5d4; flex-shrink:0; }
+.mr-status.reserve_list { background:rgba(245,158,11,.1); color:#f59e0b; }
+.q-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-bottom:10px; }
+.q-top { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.q-code { font-size:10px; font-weight:700; color:#00f5d4; background:rgba(0,245,212,.1); padding:2px 7px; border-radius:4px; font-family:monospace; }
+.q-label { font-size:13px; font-weight:700; color:#fff; flex:1; }
+.q-pct { font-size:12px; font-weight:700; }
+.vote-bars { display:flex; flex-direction:column; gap:6px; }
+.vote-bar-row { display:flex; align-items:center; gap:8px; }
+.vb-code { font-size:10px; font-weight:900; color:#aaa; width:18px; flex-shrink:0; font-family:monospace; }
+.vb-code.anchor { color:#00f5d4; }
+.vb-name { font-size:11px; color:#aaa; width:160px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vb-count { font-size:10px; color:#aaa; width:30px; flex-shrink:0; text-align:right; }
+.vb-bar-track { flex:1; height:4px; background:#1a1a1a; border-radius:2px; overflow:hidden; }
+.vb-bar-fill { height:100%; border-radius:2px; transition:width .4s; }
+.member-vote-row { background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:10px 14px; display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+.mv-label { font-size:12px; font-weight:900; color:#00f5d4; width:28px; flex-shrink:0; }
+.mv-votes { display:flex; gap:6px; flex-wrap:wrap; flex:1; }
+.mv-chip { font-size:10px; font-weight:700; padding:2px 8px; border-radius:6px; background:#1a1a1a; color:#aaa; }
+.mv-chip.anchor { background:rgba(0,245,212,.1); color:#00f5d4; }
+.mv-chip.regressed { background:rgba(239,68,68,.1); color:#ef4444; }
+.mv-pending { font-size:10px; color:#555; font-style:italic; }
+.mv-actions { display:flex; gap:6px; }
+.btn-mini-yes { background:rgba(0,245,212,.15); border:1px solid #00f5d4; color:#00f5d4; border-radius:6px; padding:3px 10px; font-size:11px; font-weight:700; cursor:pointer; }
+.btn-mini-no { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:3px 10px; font-size:11px; font-weight:700; cursor:pointer; }
+.action-block { margin-top:16px; }
+.btn-action { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:13px; font-size:13px; font-weight:900; cursor:pointer; margin-bottom:8px; }
+.btn-action:disabled { opacity:.4; cursor:not-allowed; }
+.btn-stage { width:100%; background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:10px; padding:12px; font-size:13px; font-weight:700; cursor:pointer; margin-bottom:8px; }
+.btn-stage-warn { width:100%; background:transparent; border:1px solid #f59e0b; color:#f59e0b; border-radius:10px; padding:12px; font-size:13px; font-weight:700; cursor:pointer; }
+.stage-info { background:rgba(0,245,212,.04); border:1px solid rgba(0,245,212,.1); border-radius:10px; padding:14px; margin-bottom:16px; }
+.si-title { font-size:13px; font-weight:700; color:#00f5d4; margin-bottom:6px; }
+.si-desc { font-size:12px; color:#aaa; line-height:1.6; }
+.select-input { width:100%; background:#111; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px; outline:none; }
+.select-input:focus { border-color:#00f5d4; }
+</style>
