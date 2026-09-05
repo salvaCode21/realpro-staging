@@ -118,6 +118,15 @@ class VoteController extends Controller
             ]);
         });
 
+        // Check if all members have voted — fire GOAL engine automatically
+        $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status','active')->count();
+        $votedMembers = DB::table('votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id');
+        if ($votedMembers >= $totalMembers && $totalMembers > 0) {
+            // All members voted — trigger Pol.is reveal + GOAL engine
+            DB::table('groups')->where('id', $groupId)->update(['status'=>'polis_shown','updated_at'=>now()]);
+            \App\Events\AllMembersVoted::dispatch($groupId, 1);
+        }
+
         return redirect()->route('groups.show', $groupId)
             ->with('status', 'KR1 votes submitted successfully!');
     }
