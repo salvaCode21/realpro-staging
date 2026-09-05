@@ -107,6 +107,23 @@ class DataImportController extends Controller
             [$code,$label,$qcode]=$krMeta[$gc];
             DB::table('kr_texts')->insert(['id'=>Str::uuid()->toString(),'goal_code'=>$code,'title'=>$label,'label'=>$label,'question_code'=>$qcode,'template_text'=>$text,'version'=>1,'is_active'=>true,'send_count'=>0,'move_count'=>0,'created_at'=>now(),'updated_at'=>now()]);
         }
+        
+        // Option Values — mapped from file option choices
+        $vIds=[];
+        foreach ([['V01','Liability Protection'],['V02','Tax Efficiency'],['V03','Simplicity'],['V04','Market Exposure'],['V05','Group Protection'],['V06','Price Certainty'],['V07','Flexibility'],['V08','Full Control'],['V09','Exit Ease'],['V10','Low Compliance Cost']] as [$vc,$vn]) {
+            $id=Str::uuid()->toString();
+            DB::table('option_values')->insert(['id'=>$id,'code'=>$vc,'name'=>$vn,'created_at'=>now(),'updated_at'=>now()]);
+            $vIds[$vc]=$id;
+        }
+        foreach ([['DB1','c',['V01','V02','V05']],['DB1','b',['V01','V02','V10']],['DB1','a',['V03','V08','V10']],['DB1','d',['V08','V04']],['DB2','b',['V04','V06','V07']],['DB2','a',['V05','V06']],['DB2','d',['V07','V04']],['DB3','b',['V05','V06']],['DB3','a',['V05','V04']],['DB3','e',['V04','V09']]] as [$qc,$oc,$vcs]) {
+            $q=DB::table('db_questions')->where('code',$qc)->first();
+            $opt=DB::table('options')->where('question_id',$q->id)->where('code',$oc)->first();
+            if (!$opt) continue;
+            foreach ($vcs as $vc) {
+                DB::table('option_value_map')->insert(['id'=>Str::uuid()->toString(),'option_id'=>$opt->id,'value_id'=>$vIds[$vc],'created_at'=>now(),'updated_at'=>now()]);
+            }
+        }
+
         $q=DB::table('db_questions')->count();$o=DB::table('options')->count();$k=DB::table('kr_texts')->count();
         return back()->with('status',"Imported from xlsx — Questions:$q Options:$o KR Texts:$k");
     }
