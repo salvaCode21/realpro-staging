@@ -17,10 +17,9 @@
         <div class="stat-card"><div class="stat-val">{{ stats.values }}</div><div class="stat-lbl">Values</div></div>
       </div>
 
-      <!-- Upload -->
+      <!-- Step 1 Upload -->
       <div class="form-block">
-        <div class="section-label">STEP 1 — UPLOAD DATA FILES</div>
-        <div class="file-list-info">Required files: Full_KR2_GOAL_Engine_Complete.xlsx · Consensus_Engine_Closeout_Complete.xlsx · MAQ_Majority_Acceptance_Question.xlsx</div>
+        <div class="section-label">STEP 1 — UPLOAD DATA FILE TO SERVER</div>
         <input type="file" ref="fileInput" accept=".xlsx" class="file-input" @change="fileSelected" />
         <button class="btn-upload" @click="uploadFile" :disabled="!selectedFile || uploading">
           {{ uploading ? 'Uploading...' : '↑ Upload File to Server' }}
@@ -40,29 +39,24 @@
             <div class="file-ok">✓</div>
           </div>
         </div>
-        <div v-else class="empty-files">No files uploaded yet. Upload the xlsx files above.</div>
+        <div v-else class="empty-files">No files uploaded yet.</div>
       </div>
 
-      <!-- Import actions -->
+      <!-- Step 2 Import — one button per file on server -->
       <div class="form-block">
-        <div class="section-label">STEP 2 — IMPORT DATA FROM FILES</div>
-        <div class="import-note">Each import reads the xlsx file cells directly and populates the database. Safe to re-run — clears existing data first.</div>
+        <div class="section-label">STEP 2 — IMPORT FROM FILE INTO POSTGRESQL 16</div>
+        <div class="import-note">Each file on server gets its own import button. PHP reads xlsx cells directly and inserts into PostgreSQL 16. Safe to re-run.</div>
 
-        <button class="btn-import" @click="runImport('import-kr-data')" :disabled="importing">
-          {{ importing === 'import-kr-data' ? 'Importing...' : '▶ Import from Full_KR2_GOAL_Engine_Complete.xlsx' }}
-        </button>
-        <div class="import-desc">Reads: DB Questions · All Options · Deviance Scores · Anchor Flags · GOAL Texts · KR Templates · Option Values</div>
+        <div v-for="f in files" :key="f.name" class="import-row">
+          <button class="btn-import" @click="runImport(f.name)" :disabled="importing === f.name">
+            {{ importing === f.name ? 'Importing...' : '▶ Import from ' + f.name }}
+          </button>
+          <div class="import-desc">{{ fileDescription(f.name) }}</div>
+        </div>
 
-        <button class="btn-import" @click="runImport('import-maq-data')" :disabled="importing" style="margin-top:10px">
-          {{ importing === 'import-maq-data' ? 'Importing...' : '▶ Import from MAQ_Majority_Acceptance_Question.xlsx' }}
-        </button>
-        <div class="import-desc">Reads: MAQ question text · MAQ thresholds · Reserve List rules</div>
-
-        <button class="btn-import" @click="runImport('import-guidance-data')" :disabled="importing" style="margin-top:10px">
-          {{ importing === 'import-guidance-data' ? 'Importing...' : '▶ Import from guidance_matrix_complete.xlsx' }}
-        </button>
-        <div class="import-desc">Reads: 8-domain guidance content · Legal · CA/Tax · Financial · Market · Buyer · Property · Consensus · Platform</div>
+        <div v-if="!files.length" class="empty-files">Upload files above to see import buttons.</div>
       </div>
+
     </div>
   </AppLayout>
 </template>
@@ -92,22 +86,23 @@ function uploadFile() {
   })
 }
 
-function fileDescription(name) {
-  const map = {
-    'Full_KR2_GOAL_Engine_Complete.xlsx': 'Reads: DB Questions · All Options · Deviance Scores · Anchor Flags · GOAL Texts · KR Templates · Option Values',
-    'MAQ_Majority_Acceptance_Question.xlsx': 'Reads: MAQ question text · MAQ thresholds · Reserve List rules',
-    'guidance_matrix_complete.xlsx': 'Reads: 8-domain guidance content · Legal · CA/Tax · Financial · Market · Buyer · Property · Consensus · Platform',
-    'WeGrowTogetherr_Property_Data_Template_Filled.xlsx': 'Reads: All 96 property fields Stage I/II/III — inserts into PostgreSQL 16 properties table',
-  }
-  return map[name] || 'Reads file cells and populates database'
-}
-
-function runImport(action, filename) {
-  importing.value = action
-  router.post(`/admin/data-import/${action}`, { filename: filename || null }, {
+function runImport(filename) {
+  importing.value = filename
+  router.post('/admin/data-import/import-file', { filename }, {
     preserveScroll: true,
     onFinish: () => { importing.value = null },
   })
+}
+
+function fileDescription(name) {
+  const map = {
+    'Full_KR2_GOAL_Engine_Complete.xlsx': 'DB Questions · Options · Deviance Scores · Anchor Flags · GOAL Texts · KR Templates · Option Values',
+    'MAQ_Majority_Acceptance_Question.xlsx': 'MAQ question text · MAQ thresholds · Reserve List rules',
+    'guidance_matrix_complete.xlsx': '8-domain guidance content · Legal · CA/Tax · Financial · Market · Buyer · Consensus · Platform',
+    'WeGrowTogetherr_Property_Data_Template_Filled.xlsx': 'All 96 property fields Stage I/II/III → PostgreSQL 16 properties table',
+    'WeGrowTogetherr_Property_Data_Template.xlsx': 'Property template → PostgreSQL 16 properties table',
+  }
+  return map[name] || 'Reads xlsx cells → inserts into PostgreSQL 16'
 }
 
 function formatSize(bytes) {
@@ -131,7 +126,6 @@ function formatSize(bytes) {
 .stat-lbl { font-size:9px; color:#aaa; margin-top:2px; }
 .form-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-bottom:14px; }
 .section-label { font-size:9px; font-weight:700; color:#888; letter-spacing:.1em; margin-bottom:10px; }
-.file-list-info { font-size:11px; color:#555; margin-bottom:10px; line-height:1.6; }
 .file-input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:10px; font-size:12px; margin-bottom:8px; box-sizing:border-box; }
 .btn-upload { width:100%; background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:11px; font-size:13px; font-weight:700; cursor:pointer; }
 .btn-upload:disabled { opacity:.4; cursor:not-allowed; }
@@ -144,7 +138,8 @@ function formatSize(bytes) {
 .file-ok { font-size:14px; color:#00f5d4; }
 .empty-files { font-size:12px; color:#555; text-align:center; padding:20px; }
 .import-note { font-size:11px; color:#555; margin-bottom:12px; line-height:1.6; }
+.import-row { margin-bottom:12px; }
 .btn-import { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:8px; padding:12px; font-size:13px; font-weight:900; cursor:pointer; }
 .btn-import:disabled { opacity:.4; cursor:not-allowed; }
-.import-desc { font-size:10px; color:#555; margin-top:6px; line-height:1.5; }
+.import-desc { font-size:10px; color:#555; margin-top:5px; line-height:1.5; }
 </style>

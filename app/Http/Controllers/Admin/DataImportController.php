@@ -201,4 +201,22 @@ class DataImportController extends Controller
         $total = \Illuminate\Support\Facades\DB::table('properties')->count();
         return back()->with('status', "Properties imported: $imported new — Total in database: $total");
     }
+
+    public function importFile(\Illuminate\Http\Request $request)
+    {
+        $this->requireAdmin();
+        $filename = $request->filename;
+        if (!$filename) return back()->withErrors(['file'=>'No filename provided']);
+
+        $file = storage_path('data-files/' . $filename);
+        if (!file_exists($file)) return back()->withErrors(['file'=>$filename . ' not found on server']);
+
+        // Route to correct import based on filename
+        if (str_contains($filename, 'Full_KR2_GOAL')) return $this->importKrData();
+        if (str_contains($filename, 'MAQ')) return $this->importMaqData();
+        if (str_contains($filename, 'guidance')) return $this->importGuidanceData();
+        if (str_contains($filename, 'Property')) return $this->importProperties();
+
+        return back()->withErrors(['file'=>'No import handler for: ' . $filename]);
+    }
 }
