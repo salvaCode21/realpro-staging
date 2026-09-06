@@ -92,9 +92,19 @@ function uploadFile() {
   })
 }
 
-function runImport(action) {
+function fileDescription(name) {
+  const map = {
+    'Full_KR2_GOAL_Engine_Complete.xlsx': 'Reads: DB Questions · All Options · Deviance Scores · Anchor Flags · GOAL Texts · KR Templates · Option Values',
+    'MAQ_Majority_Acceptance_Question.xlsx': 'Reads: MAQ question text · MAQ thresholds · Reserve List rules',
+    'guidance_matrix_complete.xlsx': 'Reads: 8-domain guidance content · Legal · CA/Tax · Financial · Market · Buyer · Property · Consensus · Platform',
+    'WeGrowTogetherr_Property_Data_Template_Filled.xlsx': 'Reads: All 96 property fields Stage I/II/III — inserts into PostgreSQL 16 properties table',
+  }
+  return map[name] || 'Reads file cells and populates database'
+}
+
+function runImport(action, filename) {
   importing.value = action
-  router.post(`/admin/data-import/${action}`, {}, {
+  router.post(`/admin/data-import/${action}`, { filename: filename || null }, {
     preserveScroll: true,
     onFinish: () => { importing.value = null },
   })
