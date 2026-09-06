@@ -130,4 +130,75 @@ class DataImportController extends Controller
 
     public function importMaqData() { return back()->with('status','MAQ rules confirmed.'); }
     public function importGuidanceData() { return back()->with('status','Guidance matrix read.'); }
+
+    public function importProperties()
+    {
+        $this->requireAdmin();
+        $file = storage_path('data-files/WeGrowTogetherr_Property_Data_Template.xlsx');
+        if (!file_exists($file)) return back()->withErrors(['file'=>'WeGrowTogetherr_Property_Data_Template.xlsx not found. Upload it first.']);
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+        $ws = $spreadsheet->getSheetByName('Property Data Template');
+        if (!$ws) return back()->withErrors(['file'=>'Sheet "Property Data Template" not found in file.']);
+
+        $rows = $ws->toArray(null, true, true, false);
+
+        // Row 4 = headers (field names in col B)
+        // Cols C-G = Prop 1 to Prop 5
+        // Find header row
+        $fieldNames = [];
+        $dataStartRow = null;
+        foreach ($rows as $i => $row) {
+            if (isset($row[1]) && $row[1] === 'Field Name') {
+                $dataStartRow = $i + 1;
+                continue;
+            }
+            if ($dataStartRow !== null && isset($row[1]) && $row[1]) {
+                $fieldNames[$i] = $row[1]; // row index => field label
+            }
+        }
+
+        // Map field label to db column from DB Field Reference sheet
+        $ws2 = $spreadsheet->getSheetByName('DB Field Reference');
+        $refRows = $ws2->toArray(null, true, true, false);
+        $labelToDb = [];
+        foreach ($refRows as $row) {
+            if (isset($row[1]) && isset($row[2]) && $row[1] && $row[2] && $row[2] !== 'Database Column (properties table)') {
+                $labelToDb[trim($row[1])] = trim($row[2]);
+            }
+        }
+
+        // Extract property data — cols 2-6 (Prop 1-5)
+        $imported = 0;
+        for ($propCol = 2; $propCol <= 6; $propCol++) {
+            $propData = [];
+            foreach ($fieldNames as $rowIdx => $label) {
+                $dbCol = $labelToDb[$label] ?? null;
+                if (!$dbCol) continue;
+                $value = $rows[$rowIdx][$propCol] ?? null;
+                if ($value !== null && $value !== '') {
+                    // Convert yes/no to boolean
+                    if (in_array(strtolower((string)$value), ['yes','no'])) {
+                        $value = strtolower($value) === 'yes';
+                    }
+                    $propData[$dbCol] = $value;
+                }
+            }
+
+            if (empty($propData) || !isset($propData['city'])) continue;
+
+            $propData['id'] = \Illuminate\Support\Str::uuid()->toString();
+            $propData['admin_status'] = 'pending';
+            $propData['is_active'] = false;
+            $propData['interest_count'] = 0;
+            $propData['created_at'] = now();
+            $propData['updated_at'] = now();
+
+            \Illuminate\Support\Facades\DB::table('properties')->insert($propData);
+            $imported++;
+        }
+
+        $total = \Illuminate\Support\Facades\DB::table('properties')->count();
+        return back()->with('status', "Properties imported: $imported new — Total in database: $total");
+    }
 }

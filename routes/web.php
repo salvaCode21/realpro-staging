@@ -120,5 +120,6 @@ Route::middleware('auth')->prefix('admin/data-import')->group(function () {
     Route::post('/upload', [\App\Http\Controllers\Admin\DataImportController::class, 'upload'])->name('admin.data.upload');
     Route::post('/import-kr-data', [\App\Http\Controllers\Admin\DataImportController::class, 'importKrData'])->name('admin.import.kr');
     Route::post('/import-maq-data', [\App\Http\Controllers\Admin\DataImportController::class, 'importMaqData'])->name('admin.import.maq');
+    Route::post('/import-properties', [AdminController::class, 'importProperties'])->name('admin.import.properties');
     Route::post('/import-guidance-data', [\App\Http\Controllers\Admin\DataImportController::class, 'importGuidanceData'])->name('admin.import.guidance');
 });
