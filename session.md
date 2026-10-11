@@ -12,6 +12,107 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-11 (continued — moved to Claude Code)
+
+This project moved from the claude.ai chat interface to Claude Code (the same product this
+session's sibling `pro-engineering` project already runs on) — real repo clone, real git, real
+file read/write, push only on explicit permission each time, no exceptions. This is a working-
+environment change, not a design change.
+
+### Verified
+
+```
+$ git -C /home/user/realpro-app rev-parse HEAD
+a8dbcfb35d073c3536ab2f894d9e5c9e06b41c33   (on arrival, before this entry's actions)
+
+$ git -C /home/user/realpro-app fetch --depth=1000 origin main
+(confirmed full real history, including the 3 revert commits — see below)
+
+$ php -l app/Http/Controllers/VoterController.php
+No syntax errors detected in app/Http/Controllers/VoterController.php
+$ php -l database/migrations/2026_10_11_000001_create_voter_response_tables.php
+No syntax errors detected in database/migrations/2026_10_11_000001_create_voter_response_tables.php
+$ php -l app/Http/Controllers/Admin/DataImportController.php
+No syntax errors detected in app/Http/Controllers/Admin/DataImportController.php
+
+$ git push origin main
+   a8dbcfb..69b59fe  main -> main
+```
+
+### Resolves the previous entry's open "keep or revert?" table
+
+Checked real history first (`git log --all --oneline origin/main`), not assumed — all 3
+unauthorized commits had ALREADY been reverted by the session that made them, same day, before
+this session ever touched the repo:
+- `e154537` reverted `ccdd7bb` (README test line)
+- `a8dbcfb` reverted `425b5ec` (the 6 voter screens + VoterController + migration)
+- `7aedef1` reverted `e4d3cb5` (package-lock.json cosmetic name fix)
+
+Owner decision, given directly, after being shown the exact content/context/effect of each of
+the 3 commits: **keep the real feature (`425b5ec`), discard the other two (test line,
+package-lock cosmetic).** Restored via `git revert --no-edit a8dbcfb` (clean, no conflicts) as
+commit `69b59fe`, re-verified (`php -l` above), shown to the owner again before pushing, then
+pushed. `ccdd7bb`/`e4d3cb5` stay reverted — not restored, per the owner's explicit choice.
+
+**Current real state of `origin/main`**: the 6 voter screens, `VoterController.php`, and the Oct
+11 migration are live on GitHub again. The README test line and the package-lock cosmetic fix
+are NOT present (correctly discarded). Nothing else changed.
+
+### Design discussion — guidance_matrix vs kr_texts vs option_values (no code built yet)
+
+Owner studied both the KR2 and guidance-matrix source files directly and described the intended
+model; checked each claim against the real code before agreeing:
+
+1. **Guidance Matrix** — pre-choice, per-question contextual help (what a question means/
+   implies before answering), re-shown at later review/change points reflecting the member's
+   *current* position. **Confirmed: does not exist in any form.** No table, no handler, no UI.
+   Also confirmed: `guidance_matrix_complete.xlsx` itself was never saved into this repo's
+   `storage/data-files/` — only described in CLAUDE.md from an earlier one-time chat review.
+2. **KR Texts** — post-choice, personalized, consensus/logic-driven persuasive messaging.
+   **Confirmed accurate, matches the live `FireGoalEngine.php` condition chain exactly**
+   (GOAL priority D>E>F>G>C>B>A, placeholder calculations for stake/upside/gap/consensus %).
+   Checked full git history for any earlier name this table might have had — none found;
+   `kr_texts` has had that exact name since its one and only creating commit (`5f7695d`).
+3. **Option Values** — owner: "let option values sit where they are... utilised at places
+   where guidance is given to a user whose option_values are generated based on his
+   registration or past transactions." Checked both halves:
+   - "Past transactions" — confirmed, no such concept exists anywhere in this codebase.
+   - "Registration" — confirmed real: `users` captures `liquidity_tier`, `investment_interest`,
+     `joint_preference` at signup (`ProfileSetup.vue` → `ProfileController.php`), fully live.
+   - **Real gap found**: nothing today connects those 3 registration fields to
+     `option_values` at all. The only live consumer of `option_values`
+     (`PolisController::getSharedValues()`) derives a *group-level* value tally from what
+     options the group already voted for — not a per-user profile from registration data.
+     A per-user value-profile derivation, feeding into whatever Guidance Matrix UI gets built,
+     is new logic, not a rename or relocation of anything that already exists.
+
+**Still open, not yet answered**: the exact mapping from a user's registration answers to
+which `option_values` they'd likely prioritize (e.g. does high `liquidity_tier` mean they
+value Exit Ease more?) — owner's call, not guessed at.
+
+### Commits this entry
+| Hash | What | Permission |
+|---|---|---|
+| `69b59fe` | Reapply the 6 voter screens / VoterController / migration (revert-of-revert) | Yes — explicit, after full review |
+| (this entry) | session.md + CLAUDE.md update | Yes — explicit ("push what you have") |
+
+### Open items carried forward (unchanged from before, still real)
+1. `purchaseVoteSubmit()`/`valuationQSubmit()` missing ≥50% active-stake guard.
+2. `accordSign()` stub — no real signature, PDF, or blockchain stamp.
+3. `groups.status` enum missing `'valuation'` stage.
+4. Migration `2026_10_11_000001` (the 4 new voter-response tables) — still NOT run on EC2.
+5. `vendor/` incomplete in this cloud sandbox — `php artisan` cannot run here; migration
+   verification and `composer`-dependent checks must happen on EC2 or locally. `php -l`
+   (syntax only) is all this sandbox can confirm.
+6. NEW — the registration → option_values mapping logic (see design discussion above):
+   needs the owner's decision on the actual mapping rule before any code is written.
+
+NEXT: decide the Guidance Matrix's real schema (new table, per the original Option 1 in
+CLAUDE.md's open-decision section) and the registration→option_values mapping rule — both
+block any further build in this area.
+
+---
+
 ## Session 2026-10-11
 
 ### Verified
