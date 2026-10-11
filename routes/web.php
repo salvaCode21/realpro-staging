@@ -10,7 +10,6 @@ use App\Http\Controllers\VoteController;
 use App\Http\Controllers\PolisController;
 use App\Http\Controllers\WindowController;
 use App\Http\Controllers\Admin\AdminController;
-use App\Http\Controllers\VoterController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -47,30 +46,6 @@ Route::middleware('auth')->group(function () {
     // Stage 1C — 48hr Window
     Route::get('/groups/{groupId}/window', [WindowController::class, 'show'])->name('window.show');
     Route::post('/groups/{groupId}/window-submit', [WindowController::class, 'submit'])->name('window.submit');
-
-    // Stage 3 — BATNA (V10)
-    Route::get('/groups/{groupId}/batna', [VoterController::class, 'batna'])->name('batna.show');
-    Route::post('/groups/{groupId}/batna', [VoterController::class, 'batnaSubmit'])->name('batna.submit');
-
-    // Stage 4 — MAQ (V11)
-    Route::get('/groups/{groupId}/maq', [VoterController::class, 'maq'])->name('maq.show');
-    Route::post('/groups/{groupId}/maq', [VoterController::class, 'maqSubmit'])->name('maq.submit');
-
-    // Stage 4B — Reserve List (V12)
-    Route::get('/groups/{groupId}/reserve-list', [VoterController::class, 'reserveList'])->name('reserve.list');
-    Route::post('/groups/{groupId}/reserve-list/join', [VoterController::class, 'joinReserveList'])->name('reserve.list.join');
-
-    // Stage 5 — Valuation Q (V13)
-    Route::get('/groups/{groupId}/valuation', [VoterController::class, 'valuationQ'])->name('valuation.show');
-    Route::post('/groups/{groupId}/valuation', [VoterController::class, 'valuationQSubmit'])->name('valuation.submit');
-
-    // Stage 6 — Purchase Vote (V14)
-    Route::get('/groups/{groupId}/purchase-vote', [VoterController::class, 'purchaseVote'])->name('purchase.vote');
-    Route::post('/groups/{groupId}/purchase-vote', [VoterController::class, 'purchaseVoteSubmit'])->name('purchase.vote.submit');
-
-    // Stage 7 — Accord Card (V15)
-    Route::get('/groups/{groupId}/accord', [VoterController::class, 'accordCard'])->name('accord.card');
-    Route::post('/groups/{groupId}/accord/sign', [VoterController::class, 'accordSign'])->name('accord.sign');
 });
 
 // ── ADMIN ─────────────────────────────────────────────────
