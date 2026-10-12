@@ -1,6 +1,9 @@
 # RealPro — Project Knowledge Base
 
-Laravel 11 · Vue 3 · Inertia.js · PostgreSQL 16 · PHP 8.3.6
+Laravel 13.30.1 · Vue 3 · Inertia.js · PostgreSQL 16 · PHP 8.3.6
+(corrected 12 Oct 2026: this line previously said "Laravel 11" -- stale/wrong, confirmed
+against composer.lock's actual locked version and the installed vendor/ copy; never a real
+version this repo ran.)
 GitHub: `Realpra/realpro-app` · EC2: `ubuntu@54.221.9.120` `/var/www/realpro`
 Dark UI: bg `#0a0a0a`/`#111`, accent `#00f5d4`, borders `#1e1e1e`
 
