@@ -231,9 +231,9 @@ class AdminController extends Controller
 
     public function storePropertyLink(Request $request)
     {
-        $this->requireAdmin();
+        $admin = $this->requireAdmin();
         $request->validate(['portal_name'=>'required','property_title'=>'required','url'=>'required|url','city'=>'required','property_type'=>'required']);
-        DB::table('property_links')->insert(['id'=>Str::uuid()->toString(),'group_id'=>null,'portal_name'=>$request->portal_name,'property_title'=>$request->property_title,'url'=>$request->url,'city'=>$request->city,'property_type'=>$request->property_type,'listed_price_inr'=>$request->listed_price_inr,'admin_note'=>$request->admin_note,'is_active'=>true,'is_selected'=>false,'created_at'=>now(),'updated_at'=>now()]);
+        DB::table('property_links')->insert(['id'=>Str::uuid()->toString(),'group_id'=>null,'added_by'=>$admin->id,'portal_name'=>$request->portal_name,'property_title'=>$request->property_title,'url'=>$request->url,'city'=>$request->city,'property_type'=>$request->property_type,'listed_price_inr'=>$request->listed_price_inr,'admin_note'=>$request->admin_note,'is_active'=>true,'is_selected'=>false,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('status','Property link added');
     }
 

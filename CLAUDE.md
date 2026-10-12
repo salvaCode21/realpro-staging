@@ -195,8 +195,31 @@ UUID PK. One row per group, written at GO.
 - blockchain_block varchar(100) nullable
 - blockchain_stamped_at, accord_reached_at timestamps
 
-### escrow_records, property_links, ml_predictions
-UUID PKs. Created September 2. Key columns not yet documented in this session.
+### escrow_records
+UUID PK. Created September 2. **Fully designed, fully unimplemented** (confirmed 12 Oct 2026):
+group_id, member_id nullable (null = group-level), type (bidding/phase1/phase2/phase3/full),
+amount_inr, amount_pct, status enum (dormant/pending/held/release_requested/released/refunded/
+referred_back), razorpay_order_id/payment_id, release_remarks, release_requested_by, released_by,
+release_requested_at, released_at. Zero code anywhere reads or writes this table — see Still
+Open #7.
+
+### property_links
+UUID PK. Admin-curated property listing links (Housing.com/99acres/etc.), optionally assigned to
+a group. group_id, added_by, url, portal_name, property_title, listed_price_inr, location,
+is_selected, selected_at, + (added 12 Oct 2026, migration `2026_10_12_000005`) city, property_type,
+admin_note, is_active — these 4 were always written by `storePropertyLink()` and always collected
+by `Admin/PropertyLinks.vue`'s form, but never existed on the table until this fix; `group_id` was
+also made nullable in the same migration (every real admin-curated link is inserted with
+group_id=null by design — a shared pool, read back via whereNull — but the column had no
+->nullable() until now). See Still Open #4 for the crash this caused and the fix.
+
+### ml_predictions
+UUID PK. Created September 2. group_id nullable (null = synthetic seed data), is_synthetic,
+predicted_rounds, predicted_consistent_no_member_id/question_id, consistent_no_confidence,
+model_accuracy, model_version, input_features/raw_output JSON, predicted_at. Read by
+`AdminController`'s Analytics page and `DashboardController` (confirmed 12 Oct 2026) — unlike
+escrow_records, this one has a real, live reader; whether anything ever WRITES a real (non-seed)
+prediction row was not checked this pass.
 
 ### option_values
 UUID PK. Seeded via xlsx import. 10 rows V01–V10.
@@ -287,7 +310,7 @@ Dashboard, Groups, GroupDetail, CreateGroup, Users, Analytics, KrTexts, Property
 | Full_KR2_GOAL_Engine_Complete.xlsx | Seeds DB questions, options, KR texts, option values | ✓ importKrData() |
 | WeGrowTogetherr_Property_Data_Template.xlsx | Seeds properties table | ✓ importProperties() |
 | MAQ_Majority_Acceptance_Question.xlsx | Design doc + dialogue templates | ✗ Not needed |
-| guidance_matrix_complete.xlsx | 8-domain guidance content | ✗ Decision pending |
+| guidance_matrix_complete.xlsx | 8-domain guidance content | ✓ [DONE 12 Oct 2026] its CONTENT was fully built into the new `guidance_content` table via `GuidanceContentSeeder` (hand-authored from the source material, not a live file-upload import) — the "✗" that used to sit here meant "no upload-and-import route was built for this file," never "this file's content wasn't needed." Don't read this row as inert; see Still Open #1. |
 | consensus_matrix.xlsx | Early design matrix (March 2026) | ✗ Not imported |
 | consensus_matrix_v3.xlsx | Design matrix v3 (March 2026) | ✗ Not imported |
 | consensus_matrix_final.xlsx | Final design matrix (March 2026) | ✗ Not imported |
@@ -340,10 +363,15 @@ model; each part checked against the live code before being confirmed:
 | 2 — Reuse kr_texts | New goal_code range e.g. GD-LEG | No | ✗ Wrong purpose |
 | 3 — Reuse option_values | description col too short (300 chars) | No | ✗ Wrong purpose |
 
-Still needed before building: the exact per-question hover/help schema, and the exact rule for
-mapping a user's registration answers (`liquidity_tier`/`investment_interest`/
-`joint_preference`) to which `option_values` they'd likely prioritize — owner's call, not
-guessed at.
+**[DONE 12 Oct 2026]** Option 1 built: `guidance_content` (106 rows, DB1/DB2/DB3), `GuidanceEngine`,
+`GuidanceController`, `Guidance.vue`, plus the `vote_history` substrate the `vote_history`
+condition type needs. Live-verified on real Postgres 16/PHP 8.3.6/Laravel 13.30.1, pushed to
+`origin/main`. See Still Open #1 for the one open caveat (7 vs. "8" domains).
+
+Still needed, separately: the exact rule for mapping a user's registration answers
+(`liquidity_tier`/`investment_interest`/`joint_preference`) to which `option_values` they'd
+likely prioritize — owner's call, not guessed at (see Still Open #2 — this is a different,
+still-untouched mechanism from the guidance_content build above).
 
 ---
 
@@ -376,18 +404,101 @@ every time, no exceptions.
 
 ## Still Open
 
-1. **Guidance Matrix build** — confirmed direction is a new `guidance_content` table + new
-   per-question hover/help UI (pre-choice, re-shown at review/change). Schema not yet designed.
+1. **[DONE 12 Oct 2026]** Guidance Matrix build — `guidance_content` table (106 rows, DB1/DB2/
+   DB3), `GuidanceEngine`, `GuidanceController`, `Guidance.vue`, `vote_history` (+ backfill)
+   built, live-verified on real Postgres 16 + PHP 8.3.6 + Laravel 13.30.1, pushed to
+   `origin/main`. One open caveat: this file's own earlier text called it "8-domain guidance
+   content" -- the actual seeded build has 7 distinct domains (`Buyer`, `CA/Tax`, `Consensus`,
+   `Financial`, `Legal`, `Market`, `Platform`), none applying to all 3 questions at once (DB1:6,
+   DB2:3, DB3:2). `guidance_matrix_complete.xlsx` itself was never saved into this repo, so
+   whether an 8th domain was missed cannot be checked from code alone -- needs the project
+   owner to confirm against the original file whether a domain is missing, or "8" was simply
+   imprecise.
 2. **Registration → option_values mapping** — new logic needed to turn a user's
    `liquidity_tier`/`investment_interest`/`joint_preference` into a personal slice of the
    `option_values` catalog for guidance personalization. Exact mapping rule is owner's decision,
-   not guessed at.
-3. Minimum viable group check — `purchaseVoteSubmit()`/`valuationQSubmit()` do not enforce the
-   ≥50% active-stake guard. Decision: add it?
-4. `accordSign()` stub — signature, PDF generation, blockchain stamp not implemented.
-5. `groups.status` enum gap — `'valuation'` stage missing from the enum.
-6. `vendor/` incomplete in this cloud sandbox — `php artisan` cannot run here (confirmed again
-   this session). `php -l` (syntax only) is all this sandbox can verify; real migration runs and
-   `composer`-dependent checks must happen on EC2 or locally.
-7. Full project history before 2026-10-11 not captured — older sessions need separate review
+   not guessed at. (Distinct from #1 above -- #1 gates guidance_content TEXT by these same
+   fields; this item is about the separate option_values catalog, still untouched.)
+3. **Minimum viable group check, full detail in `Minimum_Viable_Group_Guard.xlsx`** (delivered
+   directly, not committed) — `purchaseVoteSubmit()`/`valuationQSubmit()` compute their 75%/80%
+   thresholds only against members/voters CURRENTLY active, never against the group's ORIGINAL
+   total stake. A group that shrinks from 5 members to 2 (through exits) could still force a
+   100%-looking GO vote representing only a fraction of the real original ownership. The
+   existing `groups.total_stake_allocated` column (migration comment: "sum of member stakes %")
+   is never written or read anywhere -- it looks designed for exactly this guard but is unused.
+   Decision needed: add the guard (recommended) or not; same issue as the MAQ-file-flagged gap
+   below (not two separate issues).
+4. `accordSign()` stub — owner confirmed (12 Oct 2026) the real intended flow is manual: the
+   Accord Card is downloaded and shared with every member to sign/digitally-sign one by one,
+   outside the platform -- so the stub not doing e-signature/blockchain is correct as designed.
+   BUT 3 real, separate, confirmed CRASH bugs were found and fixed the same day in the code path
+   that builds this record (`app/Jobs/GenerateAccordCard.php`, dispatched from
+   `purchaseVoteSubmit()` the moment GO hits 75%):
+   - Queried `group_consensus.is_resolved`/`.winning_option_id` -- neither column exists (real
+     columns: `status`/`majority_option_id`). Fixed.
+   - Wrote `accord_records.go_decision_at`/`member_count`/`agreed_terms` -- none of the three
+     are real columns, and nothing reads them anyway (both real consumers,
+     `VoterController::accordCard()`/`purchaseVote()`, already recompute the same "agreed
+     terms" live from the option-id columns). Dropped from the write rather than migrated in.
+   - Set `groups.status = 'communications'` -- not a valid value in the status enum (13 real
+     values). Removed; `purchaseVoteSubmit()` already sets `status='agreement'` right before
+     dispatching this job, so nothing was left to set.
+   - **Bigger finding surfaced while fixing the above, NOT fixed, needs a real decision**:
+     `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id` have ZERO writers anywhere
+     in the entire codebase (confirmed by repo-wide grep) -- and `group_consensus.status` is
+     NEVER set to `'resolved'` by any code either (only a transient, never-persisted display
+     boolean in `PolisController`). This means the actual agreed DB1/DB2/DB3 answers -- the
+     three deal-breaker questions this whole platform exists to resolve -- never make it onto
+     the permanent Accord Record. `VoterController::accordCard()`'s and `purchaseVote()`'s
+     "Summary of agreed terms" sections will show EMPTY today, even after a real, successful GO
+     decision. This is likely the single most important functional gap for going live: the
+     closing legal/contractual record doesn't actually capture what the group agreed to. Needs
+     a decision on WHERE in the flow each of DB1/DB2/DB3 gets "locked in" (most likely: whenever
+     a question's live consensus crosses its 90% threshold) and a real writer built for it --
+     not guessed at here.
+   - `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id`/`valuation_option_id` were
+     also all `NOT NULL` with no code path ever supplying all four at once (each real writer
+     only ever touches its own slice) -- every first insert into this table would have failed
+     outright. Fixed: made all four nullable (migration `2026_10_12_000006`).
+   - `property_links` had the same class of bug, found while checking this: `added_by` is
+     `NOT NULL` but never supplied by `storePropertyLink()`; `group_id` is `NOT NULL` but the
+     controller always inserts it as `null` (an admin-curated, not-yet-assigned pool link,
+     read back via `whereNull('group_id')`); and the insert writes `city`/`property_type`/
+     `admin_note`/`is_active`, none of which existed on the table at all despite the live
+     `Admin/PropertyLinks.vue` form genuinely collecting all three. Every real "Add Property
+     Link" submission would have failed. Fixed: migration `2026_10_12_000005` adds the 4
+     columns + drops `group_id`'s NOT NULL; controller now passes `added_by` from the real
+     authenticated admin.
+5. `groups.status` enum gap, re-scoped per owner's 12 Oct 2026 clarification: Valuation is NOT a
+   platform-facilitated stage at all -- it's an external act (member sources a valuer from the
+   website or the open market, same as sourcing legal counsel), and once done, the member shares
+   the valuation report in a group chat box and it's logged into the property group's
+   chronological history. The missing `'valuation'` enum value was never really the gap. The
+   REAL gap: **no group chat box and no chronological property-group history/document-log exist
+   anywhere in this schema or codebase** (confirmed -- no messages/chat/history/document table
+   of any kind among the 20 tables documented above). Sharing a valuation report the way the
+   owner describes cannot happen on the platform today. Needs a scoped decision before building:
+   at minimum a group-scoped message/document table (sender, body/file, timestamp) and a feed UI
+   -- not attempted here without that decision, since it's new scope, not a bug fix.
+6. **[DONE]** Queue-worker infra question, found while investigating item 4: `QUEUE_CONNECTION=
+   database` (`.env.example`/`config/queue.php`'s own default) -- every `ShouldQueue` job in
+   this app (`GenerateAccordCard`, `FireGoalEngine`, `FireBatna`, `FireMaq`) only ever actually
+   runs if a persistent `php artisan queue:work` process (or Supervisor-managed equivalent) is
+   running on EC2. Nothing in CLAUDE.md records whether one exists. If it doesn't, EVERY queued
+   job in the app -- not just the ones audited today -- silently sits in the `jobs` table
+   forever and nothing in the GOAL-engine/Accord-card pipeline ever actually fires in
+   production. Needs confirming on the EC2 box directly (`sudo systemctl status <worker
+   service>` or equivalent), not something checkable from a sandbox.
+7. `escrow_records` — migration builds a genuinely well-designed schema (Razorpay order/payment
+   ids, a `dormant→pending→held→release_requested→released/refunded/referred_back` status
+   workflow, requester/approver/remarks) but has ZERO code anywhere reading or writing it
+   (confirmed by repo-wide grep) -- a fully designed, fully unbuilt payment-escrow feature. If
+   going live means real money actually changing hands through this platform, this is a large
+   missing piece, not a small one.
+8. `vendor/` incomplete in this cloud sandbox by default — resolved for this session by
+   installing the exact decided stack locally (PHP 8.3.6, PostgreSQL 16, Laravel 13.30.1 via a
+   real `composer install`) and verifying every fix above against it directly; this sandbox has
+   no persistent disk, so a future session starting fresh will need to redo that setup (or work
+   from EC2/locally) before `php artisan` works again here.
+9. Full project history before 2026-10-11 not captured — older sessions need separate review
    before this file is complete.

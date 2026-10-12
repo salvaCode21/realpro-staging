@@ -12,6 +12,142 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-12 — Guidance Matrix re-verified on the EXACT decided stack; "going live" audit; 3 real crash bugs found and fixed
+
+Picked up from the previous session's close (guidance-matrix build already committed/pushed as
+`01d5747`: `guidance_content`, `GuidanceEngine`, `GuidanceController`, `Guidance.vue`,
+`vote_history` + backfill, wired into `VoteController`/`VoterController`). This session: (1)
+corrected a real stack-doc mismatch, (2) re-verified everything on the literal decided stack
+instead of whatever was convenient, (3) ran a "what's pending for going live" audit per
+CLAUDE.md, and (4) found + fixed 3 more real crash bugs surfaced by that audit.
+
+### Stack correction
+CLAUDE.md's header said "Laravel 11." `composer.lock`/installed `vendor/` say `v13.30.1`. Owner
+confirmed: 13.30.1 is correct, the "11" was stale and wrong. Fixed in CLAUDE.md (commit `2cb6e4d`).
+
+### Re-verified on the real stack, not SQLite
+First-pass verification (previous session) used SQLite out of convenience. Caught by the owner:
+"must be done in exactly same stack... strictly." Installed the exact pinned versions this
+sandbox didn't have — `PHP 8.3.6-0ubuntu0.24.04.11` (was only PHP 8.4.19), ran a clean
+`composer install` under it confirming `Laravel 13.30.1`, started the sandbox's own PostgreSQL 16
+server (was down), ran every migration + both seeders + a live `GuidanceEngine` call against it.
+This re-run caught a REAL bug the SQLite pass had missed: `vote_history`'s dedup key
+(`domain|sequence|fact_text`) let an OR-condition pair (entity_type=pvt_ltd OR vote_history
+option=(e)) through TWICE when a voter matched both — fixed in `GuidanceEngine.php` by keying on
+`domain|fact_text` only (sequence is display order, not identity). Also fixed the `vote_history`
+backfill migration itself: it used raw `gen_random_uuid()`/`now()` SQL (Postgres-only), rewritten
+with the query builder + `Str::uuid()`/`now()` in PHP, matching how every other insert in this
+codebase already generates ids. Both fixes verified on real Postgres 16 before and after.
+Committed as `01d5747` (the original build + both fixes) + `2cb6e4d` (the CLAUDE.md stack
+correction) — both already pushed to `origin/main` in the previous turn of this same session.
+
+### "What's pending for going live" audit (per CLAUDE.md's own "Still Open" list)
+Owner asked, item by item, for plain-English explanation + decision framing on each. Full
+detail now in CLAUDE.md's "Still Open" section (re-numbered 1-9) and a delivered (not committed)
+`Minimum_Viable_Group_Guard.xlsx` for item 3. Summary:
+- **Item 1 (Guidance Matrix)**: already done (see above) — CLAUDE.md's own text was stale,
+  corrected. One honest caveat left open: CLAUDE.md calls it "8-domain," the real build has 7
+  (`Buyer, CA/Tax, Consensus, Financial, Legal, Market, Platform`) — can't check against the
+  original xlsx since it was never saved into this repo.
+- **Item 3 + "MAQ" gap**: confirmed to be the SAME issue (flagged twice in CLAUDE.md, not two) —
+  `purchaseVoteSubmit()`/`valuationQSubmit()` compute 75%/80% against whoever is CURRENTLY
+  active/voting, never against the group's ORIGINAL stake. `groups.total_stake_allocated`
+  exists, looks designed for exactly this, is never written or read by anything. Decision
+  needed, not built — full detail in the delivered xlsx.
+- **Item 4 (`accordSign()` stub)**: owner confirmed the real flow is manual (download, share,
+  sign one by one, outside the platform) — stub is correct as designed. BUT the code path that
+  BUILDS the accord record (`GenerateAccordCard`, dispatched from `purchaseVoteSubmit()` at 75%
+  GO) had 3 real crash bugs, found and fixed this session (see below) — plus one much bigger,
+  NOT-fixed finding: `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id` have ZERO
+  writers anywhere, and `group_consensus.status` is never set to `'resolved'` by any code. The
+  platform's actual agreed DB1/DB2/DB3 answers never reach the permanent Accord Record — the
+  "Summary of agreed terms" on both `accordCard()` and `purchaseVote()` would show empty today,
+  even after a real successful GO. Flagged as the single highest-priority open item, not built
+  (needs a decision on where in the flow each question gets "locked in").
+- **Item 5 (`groups.status` missing 'valuation')**: owner clarified the real model — valuation is
+  an external act (member sources a valuer from the website or market), shared via a group chat
+  box and logged to the property's chronological history. Checked: **neither of those exist
+  anywhere in this schema or codebase** — no message/chat/document/history table at all. The
+  enum gap was the wrong framing; the real gap is this missing mechanism. Not built (new scope,
+  needs a scoping decision).
+- **Item 7**: owner confirmed no action needed, development continues, inconsistencies will
+  surface and get caught as they're found.
+- **`escrow_records`**: fully designed schema (Razorpay ids, a real dormant→...→released/
+  refunded workflow) — ZERO code anywhere reads or writes it. Flagged as a large missing piece
+  if real money is meant to move through this platform at launch.
+- **`property_links`**: genuinely broken live admin feature, not a design question — fixed (see
+  below).
+- **Correction owed on my own earlier wording**: I'd grouped `guidance_matrix_complete.xlsx`
+  with `consensus_matrix*.xlsx`/the MAQ file as "design docs, not needed." True for the latter
+  three (confirmed superseded/already-represented-as-constants). False for
+  `guidance_matrix_complete.xlsx` — its content WAS the real source for the already-built
+  Guidance Matrix feature. Corrected in CLAUDE.md's xlsx-files table.
+
+### 3 real crash bugs found and fixed this session (all confirmed by live run on real Postgres 16, not by code review alone)
+1. `GenerateAccordCard.php` queried `group_consensus.is_resolved`/`.winning_option_id` — neither
+   column exists (migration `2026_09_02_135217`'s real columns: `status`/`majority_option_id`).
+   Fixed.
+2. Same job wrote `accord_records.go_decision_at`/`member_count`/`agreed_terms` — none are real
+   columns, and nothing reads any of them (both real consumers,
+   `VoterController::accordCard()`/`purchaseVote()`, already recompute "agreed terms" live from
+   the option-id columns). Dropped from the write rather than migrated in as new unused columns.
+3. Same job set `groups.status = 'communications'` — not a valid value in the 13-value enum.
+   Removed; `purchaseVoteSubmit()` already sets `status='agreement'` right before dispatching
+   this job, so there was nothing left to set.
+4. `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id`/`valuation_option_id` were all
+   `NOT NULL` with no code path ever supplying all four at once (each real writer only touches
+   its own slice) — the very first insert from ANY of the three writers would have failed. Fixed:
+   new migration `2026_10_12_000006` makes all four nullable.
+5. `property_links` — `storePropertyLink()` (the live "Add Property Link" admin action) wrote
+   `city`/`property_type`/`admin_note`/`is_active`, none of which existed on the table at all,
+   despite the real `Admin/PropertyLinks.vue` form genuinely collecting all three (`admin_note`'s
+   own placeholder says "shown to users on Discover"). Also never supplied the required
+   `added_by`, and always inserted `group_id=null` on purpose (an admin-curated, not-yet-assigned
+   pool link) against a column that had no `->nullable()`. Every real submission would have
+   failed. Fixed: new migration `2026_10_12_000005` adds the 4 columns + drops `group_id`'s NOT
+   NULL; `AdminController::storePropertyLink()` now captures `requireAdmin()`'s return value and
+   passes `added_by`.
+
+### Queue-worker infra question surfaced, not resolved
+`QUEUE_CONNECTION=database` (the project's own default) — every `ShouldQueue` job
+(`GenerateAccordCard`, `FireGoalEngine`, `FireBatna`, `FireMaq`) only runs if a persistent
+`php artisan queue:work` process is running on EC2. Nothing in CLAUDE.md records whether one
+exists. Not checkable from this sandbox — needs confirming directly on the EC2 box.
+
+### Verified
+
+```
+$ php -v
+PHP 8.3.6 (cli) (built: Sep  2 2026 12:56:02) (NTS)
+
+$ cat vendor/laravel/framework/src/Illuminate/Foundation/Application.php | grep "const VERSION"
+    const VERSION = '13.30.1';
+
+$ php artisan migrate:fresh --force   (against real PostgreSQL 16, not SQLite)
+... all 23 migrations, including 2026_10_12_000005/000006, ran DONE, zero errors ...
+
+$ php artisan tinker --execute="... property_links insert with the real storePropertyLink() shape ..."
+property_links insert: SUCCESS
+
+$ php artisan tinker --execute="(new App\Jobs\GenerateAccordCard($groupId))->handle();"
+GenerateAccordCard: SUCCESS
+
+$ php -l app/Http/Controllers/Admin/AdminController.php
+No syntax errors detected in app/Http/Controllers/Admin/AdminController.php
+$ php -l app/Jobs/GenerateAccordCard.php
+No syntax errors detected in app/Jobs/GenerateAccordCard.php
+$ php -l database/migrations/2026_10_12_000005_add_missing_columns_to_property_links.php
+No syntax errors detected in database/migrations/2026_10_12_000005_add_missing_columns_to_property_links.php
+$ php -l database/migrations/2026_10_12_000006_make_accord_records_option_ids_nullable.php
+No syntax errors detected in database/migrations/2026_10_12_000006_make_accord_records_option_ids_nullable.php
+```
+
+Test role/database (`realpro_final`/`realpro_test`/`realpro_check`/`realpro_v` across this
+session's several passes) dropped after each use; `.env` removed after each use — this sandbox
+has no persistent `.env`, matching how it started.
+
+---
+
 ## Session 2026-10-11 (continued — moved to Claude Code)
 
 This project moved from the claude.ai chat interface to Claude Code (the same product this
