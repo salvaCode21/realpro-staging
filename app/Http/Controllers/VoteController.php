@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Inertia\Inertia;
 
 class VoteController extends Controller
 {
+    use RecordsVoteHistory;
+
     public function show($groupId)
     {
         $user = Auth::user();
@@ -103,6 +106,17 @@ class VoteController extends Controller
                     'created_at'       => now(),
                     'updated_at'       => now(),
                 ]);
+
+                $this->recordVoteHistory(
+                    $groupId,
+                    $member->id,
+                    $this->questionCodeFor($vote['question_id']),
+                    $vote['round'],
+                    $option?->code,
+                    'vote',
+                    $option?->code,
+                    $option?->deviance_score
+                );
             }
 
             // Update group status to voting

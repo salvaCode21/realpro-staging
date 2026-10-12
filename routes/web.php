@@ -11,6 +11,7 @@ use App\Http\Controllers\PolisController;
 use App\Http\Controllers\WindowController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\VoterController;
+use App\Http\Controllers\GuidanceController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -35,6 +36,9 @@ Route::middleware('auth')->group(function () {
     // Stage 1 — KR1 Vote
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
     Route::post('/groups/{groupId}/votes', [VoteController::class, 'store'])->name('vote.store');
+
+    // Pre-choice Guidance (distinct from KR Texts) — shown before/alongside voting
+    Route::get('/groups/{groupId}/guidance/{questionCode}', [GuidanceController::class, 'show'])->name('guidance.show');
 
     // Stage 1A — Pol.is
     Route::get('/groups/{groupId}/polis', [PolisController::class, 'show'])->name('polis.show');

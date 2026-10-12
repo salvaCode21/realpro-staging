@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Inertia\Inertia;
 
 class VoterController extends Controller
 {
+    use RecordsVoteHistory;
+
     // ──────────────────────────────────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────────────────────────────────
@@ -166,6 +169,16 @@ class VoterController extends Controller
                     ]
                 );
 
+                $this->recordVoteHistory(
+                    $groupId,
+                    $member->id,
+                    $this->questionCodeFor($r['question_id']),
+                    null, // batna_responses carries no round column of its own
+                    $this->optionCodeFor($r['option_id'] ?? null),
+                    'batna',
+                    $r['response']
+                );
+
                 // If NO — put member on reserve list for this question
                 if ($r['response'] === 'no') {
                     $existing = json_decode($member->waiting_list_questions ?? '[]', true);
@@ -274,6 +287,16 @@ class VoterController extends Controller
                         'created_at'=> now(),
                         'updated_at'=> now(),
                     ]
+                );
+
+                $this->recordVoteHistory(
+                    $groupId,
+                    $member->id,
+                    $this->questionCodeFor($r['question_id']),
+                    null,
+                    null,
+                    'maq',
+                    $r['response']
                 );
 
                 // If NO — move to reserve_list status for that question
@@ -496,6 +519,16 @@ class VoterController extends Controller
                 'updated_at'   => now(),
             ]);
 
+            $this->recordVoteHistory(
+                $groupId,
+                $member->id,
+                'VAL',
+                null,
+                $this->optionCodeFor($request->option_id),
+                'valuation',
+                $this->optionCodeFor($request->option_id) ?? (string) $request->option_id
+            );
+
             // Check if 80% threshold reached — auto-resolve
             $tally = DB::table('valuation_votes')
                 ->where('group_id', $groupId)
@@ -620,6 +653,16 @@ class VoterController extends Controller
                     'created_at'=> now(),
                     'updated_at'=> now(),
                 ]
+            );
+
+            $this->recordVoteHistory(
+                $groupId,
+                $member->id,
+                'PUR',
+                null,
+                null,
+                'purchase',
+                $request->vote
             );
 
             // Check 75% GO threshold
