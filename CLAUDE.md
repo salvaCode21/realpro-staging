@@ -458,16 +458,8 @@ every time, no exceptions.
      counts heads. Three independent sources now agree this should be stake-weighted (the
      owner's own repeated point that ownership/stake is what matters, not headcount; the rest of
      the codebase's own convention; the demo's own explicit depicted math) -- this is no longer
-     an open design question, it's a confirmed fix. **[DONE 13 Oct 2026]** `purchaseVoteSubmit()`
-     now computes `SUM(stake_pct) of active GO-voters / SUM(stake_pct) of all active members`,
-     matching the demo's own math exactly. Deliberately kept the same `status='active'`
-     population scope already in place -- did NOT also resolve whether reserve-listed stake
-     should count (that's the separate, still-open question two bullets above). Verified live
-     against real Postgres 16 by reproducing the demo's own exact scenario (stakes 20/30/20/
-     20/10, M1-M3 GO + M5 NO-GO = 70%, then M4 GO = 90%) through the real `purchaseVoteSubmit()`
-     controller method end to end -- `accord_records.purchase_vote_pct` came back `90.00` and
-     `groups.status` correctly flipped to `'agreement'` once the stake-weighted 75% threshold
-     was crossed.
+     an open design question, it's a confirmed fix, not yet applied. **NOT YET CODED** -- next
+     concrete action.
 4. `accordSign()` stub — owner confirmed (12 Oct 2026) the real intended flow is manual: the
    Accord Card is downloaded and shared with every member to sign/digitally-sign one by one,
    outside the platform -- so the stub not doing e-signature/blockchain is correct as designed.

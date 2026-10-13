@@ -12,51 +12,6 @@ Working rules (apply to all sessions):
 
 ---
 
-## Session 2026-10-13 continued — purchaseVoteSubmit() stake-weighting fix applied and verified
-
-Follow-up to the entry directly below. The one confirmed, ready-to-apply fix flagged there
-(`purchaseVoteSubmit()` using a flat headcount ratio instead of stake-weighting) has now been
-coded, verified, and pushed.
-
-**Fix**: `app/Http/Controllers/VoterController.php`'s 75% GO threshold check changed from
-`COUNT(GO votes) / COUNT(active members)` to `SUM(stake_pct) of active GO-voters /
-SUM(stake_pct) of all active members` -- matching DB1/DB2/DB3's `votes`/`group_consensus` and
-`valuationQSubmit()`'s own stake-weighted convention, and the owner's own UI demo file's
-explicit depicted math. Deliberately scoped narrowly: kept the exact same `status='active'`
-population filter already in place -- did NOT also resolve the separate, still-open question of
-whether reserve-listed members' stake should count (that stays open, recorded in CLAUDE.md).
-
-**Verification, on real Postgres 16, not guessed**: reproduced the demo's own exact scenario
-(stakes 20/30/20/20/10 across 5 members) and called the real `purchaseVoteSubmit()` controller
-method end to end (not just the extracted query) -- confirmed `70%` after M1/M2/M3 GO + M5
-NO-GO (matching the demo's own first screenshot exactly), then `90%` after M4 also votes GO
-(matching the demo's "Simulate M4 GO Vote" result exactly), with `groups.status` correctly
-flipping to `'agreement'` and `accord_records.purchase_vote_pct` correctly recording `90.00`
-once the stake-weighted 75% threshold was crossed.
-
-### Verified
-
-```
-$ git log --oneline -1          (before this entry's commit)
-1bea2e5 Record 13 Oct clarifications: Minimum Viable Guard corrected, valuation/exit scenarios, demo audit
-
-$ php -l app/Http/Controllers/VoterController.php
-No syntax errors detected in app/Http/Controllers/VoterController.php
-
-$ php artisan tinker --execute="... real purchaseVoteSubmit() call, demo's exact stake scenario ..."
-groups.status after crossing threshold via real controller call: agreement (expect agreement)
-accord_records.purchase_vote_pct: 90.00 (expect 90, stake-weighted, not a headcount ratio)
-
-$ git status --short
- M app/Http/Controllers/VoterController.php
-?? .work/
-```
-
-Test database (`realpro_stake`) and `.env` removed after verification, same as every prior
-session's sandbox-only testing -- nothing left behind.
-
----
-
 ## Session 2026-10-13 — Minimum Viable Guard corrected by owner review; valuation/exit scenarios untangled; demo file audited; manuscript located but not yet mined
 
 Pure clarification/correction session -- **no app code changed**. The owner reviewed last
