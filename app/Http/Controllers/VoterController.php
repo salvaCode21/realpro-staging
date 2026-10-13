@@ -665,19 +665,28 @@ class VoterController extends Controller
                 $request->vote
             );
 
-            // Check 75% GO threshold
-            $totalActive = DB::table('group_members')
+            // Check 75% GO threshold -- stake-weighted, matching DB1/DB2/DB3's votes/
+            // group_consensus and valuationQSubmit()'s own 80% check. Previously a flat
+            // headcount ratio (COUNT of GO votes / COUNT of active members) -- the one
+            // inconsistent spot in an otherwise uniformly stake-weighted consensus engine,
+            // confirmed against the project owner's own UI demo file, which depicts this
+            // exact screen as a true stake-weighted sum. Active-only population scope is
+            // unchanged -- whether reserve-listed members' stake should count is a separate,
+            // still-open question, not decided here.
+            $totalActiveStake = DB::table('group_members')
                 ->where('group_id', $groupId)
                 ->where('status', 'active')
-                ->count();
+                ->sum('stake_pct');
 
-            $goCount = DB::table('purchase_votes')
-                ->where('group_id', $groupId)
-                ->where('vote', 'go')
-                ->count();
+            $goStake = DB::table('purchase_votes')
+                ->join('group_members', 'group_members.id', '=', 'purchase_votes.member_id')
+                ->where('purchase_votes.group_id', $groupId)
+                ->where('purchase_votes.vote', 'go')
+                ->where('group_members.status', 'active')
+                ->sum('group_members.stake_pct');
 
-            if ($totalActive > 0 && ($goCount / $totalActive) >= 0.75) {
-                $goPct = round(($goCount / $totalActive) * 100, 2);
+            if ($totalActiveStake > 0 && ($goStake / $totalActiveStake) >= 0.75) {
+                $goPct = round(($goStake / $totalActiveStake) * 100, 2);
 
                 DB::table('accord_records')->updateOrInsert(
                     ['group_id' => $groupId],
