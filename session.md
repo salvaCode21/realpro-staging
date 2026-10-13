@@ -12,6 +12,72 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-13 continued further — purchaseVoteSubmit() stake-weighting fix applied, verified, then REVERTED after a bigger question surfaced
+
+Follow-up to the entry directly below. The confirmed headcount-vs-stake-weight bug in
+`purchaseVoteSubmit()` was coded and verified exactly as planned -- then undone the same day,
+not because the fix itself was wrong, but because the owner raised something more fundamental
+about the mechanism it was fixing.
+
+**What was done**: `app/Http/Controllers/VoterController.php`'s 75% GO threshold changed from
+`COUNT(GO votes) / COUNT(active members)` to `SUM(stake_pct) of active GO-voters /
+SUM(stake_pct) of all active members`. Verified on real Postgres 16 by reproducing the owner's
+own UI demo scenario (stakes 20/30/20/20/10) through the real controller method end to end --
+`70%` after 3 GO + 1 NO-GO, `90%` after a 4th GO, both matching the demo exactly, with
+`groups.status` correctly flipping to `'agreement'`. Committed and pushed as `bb0cb54`.
+
+**What the owner then pointed out**: "but the buy was amongst people who arrive at consensus
+on db. their % total was to be counted. if it does not reach 100 then the process of KR
+initiates. then batna and so on. this simple % does not dictate buy." Read plainly: the buy
+decision is supposed to be the direct output of DB1/DB2/DB3's own consensus-building process
+(KR1→Pol.is→Doodle→Window→KR2→BATNA→MAQ growing the % of stake aligned on each DB question) --
+not a separate GO/NO-GO poll asked afterward. If that's the real model, `purchase_votes`/
+`purchaseVoteSubmit()` existing as its OWN separate vote at all is the thing in question, not
+just how it counts its own percentage. Fixing the counting method would have been correctly
+polishing a mechanism that may need to be removed or replaced, not kept as-is.
+
+**Action taken**: reverted cleanly via `git revert --no-edit bb0cb54` (commit `23e8e89`) --
+never a history rewrite, same precedent as every prior undo in this project's own history (the
+Session 2026-10-11 entry's `git revert a8dbcfb`). Confirmed the revert restored
+`purchaseVoteSubmit()` to its exact original headcount-based logic, not a partial/mixed state.
+Full reasoning recorded in CLAUDE.md item 3 rather than silently erased -- this file's own
+standing discipline (see the "Commits — 2026-10-11 (resolved)" table) is to record every
+reversal with its reasoning, not just undo quietly.
+
+**Real open question this surfaced, not yet answered**: is "Purchase Vote" meant to be its own
+distinct stage at all (as this file's own "Consensus Engine — Stage Flow" table already
+documents it, as a separate step after BATNA/MAQ/Valuation Q) -- or should the buy simply BE
+the moment DB1-3's consensus stake % crosses its own threshold, with no second vote? Same
+underlying gap as item 4's biggest finding (`group_consensus.status` never resolved, DB1-3
+never written to `accord_records`), now sharpened: the open item may not be "fix Purchase
+Vote," it may be "Purchase Vote as a separate vote might not belong in the flow." Needs the
+owner's direct answer before any further code touches this area.
+
+### Verified
+
+```
+$ git log --oneline -3          (before this entry's revert)
+bb0cb54 Fix purchaseVoteSubmit() to be stake-weighted, matching the rest of the consensus engine
+1bea2e5 Record 13 Oct clarifications: Minimum Viable Guard corrected, valuation/exit scenarios, demo audit
+65baed0 Fix 3 real crash bugs in accord/property-link code; close out going-live audit
+
+$ git revert --no-edit bb0cb54
+[main 23e8e89] Revert "Fix purchaseVoteSubmit() to be stake-weighted, matching the rest of the consensus engine"
+ 3 files changed, 11 insertions(+), 73 deletions(-)
+
+$ php -l app/Http/Controllers/VoterController.php
+No syntax errors detected in app/Http/Controllers/VoterController.php
+
+$ git push origin main
+   bb0cb54..23e8e89  main -> main
+```
+
+Confirmed by direct read of the reverted file: `purchaseVoteSubmit()` is back to
+`COUNT(GO votes) / COUNT(active members)`, byte-for-byte the same as before `bb0cb54` -- a real,
+verified revert, not just a claim.
+
+---
+
 ## Session 2026-10-13 — Minimum Viable Guard corrected by owner review; valuation/exit scenarios untangled; demo file audited; manuscript located but not yet mined
 
 Pure clarification/correction session -- **no app code changed**. The owner reviewed last

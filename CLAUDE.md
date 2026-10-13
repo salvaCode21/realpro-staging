@@ -457,9 +457,31 @@ every time, no exceptions.
      `valuationQSubmit()`'s 80% check are both genuinely stake-weighted; only `purchaseVoteSubmit()`
      counts heads. Three independent sources now agree this should be stake-weighted (the
      owner's own repeated point that ownership/stake is what matters, not headcount; the rest of
-     the codebase's own convention; the demo's own explicit depicted math) -- this is no longer
-     an open design question, it's a confirmed fix, not yet applied. **NOT YET CODED** -- next
-     concrete action.
+     the codebase's own convention; the demo's own explicit depicted math).
+   - **Coded, pushed, then reverted the same day (13 Oct 2026) -- a bigger question surfaced
+     first.** The stake-weighting fix itself (`SUM(stake_pct)` instead of `COUNT()`) was applied,
+     verified live against real Postgres 16 reproducing the demo's own exact numbers, and pushed
+     (`bb0cb54`). The owner then raised something more fundamental: **the buy decision is
+     supposed to come from DB-consensus stake % reaching its own threshold (grown via
+     KR→BATNA→MAQ), not from a separate GO/NO-GO poll at all** -- "this simple % does not
+     dictate buy." If that's right, `purchase_votes`/`purchaseVoteSubmit()` may not be the
+     right mechanism to exist as a standalone vote in the first place, regardless of how its
+     internal percentage is counted -- fixing the counting method would have been polishing a
+     screen that might need to be replaced, not kept. Reverted (`23e8e89`, a clean `git revert`
+     of `bb0cb54`, not a history rewrite) rather than leave a fix applied to a mechanism whose
+     own legitimacy is now in question. `purchaseVoteSubmit()` is back to its original
+     headcount-based check -- **this is explicitly a known-wrong state, kept deliberately
+     unfixed** until the real question is resolved, not an oversight.
+   - **The real open question, not yet answered**: is "Purchase Vote" meant to be its own
+     distinct stage at all (matching this file's own "Consensus Engine — Stage Flow" table,
+     which lists it as a separate step after KR1→Pol.is→Doodle→Window→KR2→BATNA→MAQ→Valuation
+     Q) -- or should the buy simply BE the moment DB1/DB2/DB3's consensus stake % (via
+     `votes`/`group_consensus`) crosses its own threshold, with no second vote layered on top?
+     This is the same underlying gap already recorded in item 4 below (`group_consensus.status`
+     never set to `'resolved'`, DB1-3's answers never written to `accord_records`) -- today's
+     exchange sharpens it further: the fix may not be "make Purchase Vote correct," it may be
+     "Purchase Vote as a separate vote might not belong in the flow at all." Needs the owner's
+     direct answer before any further code touches this area -- not guessed at.
 4. `accordSign()` stub — owner confirmed (12 Oct 2026) the real intended flow is manual: the
    Accord Card is downloaded and shared with every member to sign/digitally-sign one by one,
    outside the platform -- so the stub not doing e-signature/blockchain is correct as designed.
