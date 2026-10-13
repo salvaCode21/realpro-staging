@@ -419,15 +419,47 @@ every time, no exceptions.
    `option_values` catalog for guidance personalization. Exact mapping rule is owner's decision,
    not guessed at. (Distinct from #1 above -- #1 gates guidance_content TEXT by these same
    fields; this item is about the separate option_values catalog, still untouched.)
-3. **Minimum viable group check, full detail in `Minimum_Viable_Group_Guard.xlsx`** (delivered
-   directly, not committed) — `purchaseVoteSubmit()`/`valuationQSubmit()` compute their 75%/80%
-   thresholds only against members/voters CURRENTLY active, never against the group's ORIGINAL
-   total stake. A group that shrinks from 5 members to 2 (through exits) could still force a
-   100%-looking GO vote representing only a fraction of the real original ownership. The
-   existing `groups.total_stake_allocated` column (migration comment: "sum of member stakes %")
-   is never written or read anywhere -- it looks designed for exactly this guard but is unused.
-   Decision needed: add the guard (recommended) or not; same issue as the MAQ-file-flagged gap
-   below (not two separate issues).
+3. **Minimum viable group check — ORIGINAL FRAMING WAS WRONG, corrected 13 Oct 2026 by the
+   owner's own red-annotated review of `Minimum_Viable_Group_Guard.xlsx`.** The original item
+   (below, struck through in spirit) assumed a group's "active" population could genuinely
+   shrink below its original stake through real exits. Checked against the real code and
+   corrected:
+   - **Reserve/waiting list is already built correctly and is NOT what the original framing
+     described.** It's a pre-purchase holding pen: a member who hasn't moved after repeated
+     BATNA/MAQ rounds gets parked (`status='reserve_list'`), and `joinReserveList()`'s own
+     message confirms it: *"You may re-join at any time by accepting the group consensus."*
+     Not a bug, not a permanent loss of stake.
+   - **Ownership always sums to 100% once a property is owned — exit is always matched by a
+     buy-in (someone else's % increases, or a new owner enters), never a shrinkage.** Confirmed
+     by code: `'exited'` is a real enum value on `group_members.status`, but zero code anywhere
+     ever sets it — there is no exit/sale/stake-transfer mechanism built at all yet. The original
+     "5 members shrink to 2, holding only 30% of original stake" danger scenario describes
+     something that cannot happen in this codebase today. Withdrawn.
+   - **Sharpened, still-open question** (not what was originally asked): should a reserve/
+     waiting-list member's stake still count toward the denominator of the 75%/80%/90%
+     thresholds (since they still own their % of the group, just haven't aligned/voted yet), or
+     is excluding them from the denominator (today's actual behavior in `purchaseVoteSubmit()`/
+     `valuationQSubmit()`) the intended design — i.e. the group's effective decision-making
+     population legitimately shrinks to just the currently-aligned members, with reserve-listed
+     members simply uncounted until they rejoin? Owner confirmed (13 Oct, G6): "Different %
+     [thresholds] are narrated in taking decisions and depending on criticality/routine matter
+     the decision taking % has been varied" -- i.e. 75%/80%/90% being different numbers for
+     different decision types is deliberate, not itself the bug. Which population each
+     percentage is measured against is the part still open.
+   - **New, separate, concrete bug found 13 Oct 2026 while reviewing the owner's own UI demo
+     file (`WeGrowTogetherr — Interactive Platform Demo.html`)**: the demo's Purchase Vote
+     screen computes "weighted stake voted GO" as the SUM of GO-voters' `stake_pct` against the
+     group's full 100% stake (20%+30%+20%=70%, +20%=90%) -- a genuine stake-weighted
+     calculation. The real code does NOT do this: `purchaseVoteSubmit()` computes
+     `(COUNT of GO votes) / (COUNT of members where status='active')` -- a flat headcount
+     ratio, not weighted by stake at all. This makes Purchase Vote the ONE inconsistent spot in
+     the whole consensus engine -- DB1/DB2/DB3's `votes`/`group_consensus` and
+     `valuationQSubmit()`'s 80% check are both genuinely stake-weighted; only `purchaseVoteSubmit()`
+     counts heads. Three independent sources now agree this should be stake-weighted (the
+     owner's own repeated point that ownership/stake is what matters, not headcount; the rest of
+     the codebase's own convention; the demo's own explicit depicted math) -- this is no longer
+     an open design question, it's a confirmed fix, not yet applied. **NOT YET CODED** -- next
+     concrete action.
 4. `accordSign()` stub — owner confirmed (12 Oct 2026) the real intended flow is manual: the
    Accord Card is downloaded and shared with every member to sign/digitally-sign one by one,
    outside the platform -- so the stub not doing e-signature/blockchain is correct as designed.
@@ -456,6 +488,29 @@ every time, no exceptions.
      a decision on WHERE in the flow each of DB1/DB2/DB3 gets "locked in" (most likely: whenever
      a question's live consensus crosses its 90% threshold) and a real writer built for it --
      not guessed at here.
+   - **Owner's 13 Oct 2026 clarification directly confirms and sharpens this finding, but
+     doesn't close it.** The real trigger for "proceed to buy" is described as: DB1/DB2/DB3
+     (and other questions voted upon) each reaching consensus among the full share-holding
+     membership -- NOT a separate 75%-GO vote on `purchase_votes` (confirmed: "the firing at
+     75% is totally wrong if the context is accord report for proceeding to buy"). This matches
+     exactly what's broken above. Two things still needed before this is buildable, not guessed
+     at: **(a)** does "100% of share-holding members" mean 100% of currently-active
+     (non-reserve) members, or literally every original member including those parked on
+     reserve? **(b)** does "other questions voted upon" (to be recorded alongside DB1-3 in the
+     same accord document) mean specifically `VAL`+`PUR` (the only other real `db_questions`
+     rows that exist today), or the broader not-yet-built "lifecycle questions" set described in
+     item 10 below? Owner may clarify via the original design logs (see item 12).
+   - **Related structural question, found 13 Oct 2026, also NOT YET ANSWERED**: `db_questions`/
+     `options` has full, real rows for `PUR` and `VAL` too -- same shape as DB1/DB2/DB3 (real
+     `consensus_threshold`, `anchor_option_code`, seeded options with deviance scores). But the
+     actual resolution of Purchase/Valuation runs entirely through separate, specialized tables
+     (`purchase_votes`/`valuation_votes`), never touching `votes`/`group_consensus` for these two
+     questions at all. Is this intentional (the `db_questions`/`options` rows for PUR/VAL exist
+     only as a shared reference catalog so `PurchaseVote.vue`/`ValuationQ.vue` can display
+     question text/option labels, while the real threshold logic correctly lives in the
+     specialized tables) -- or is this the same "specified once, built twice" pattern as the
+     worker-routing/estimates duplication this project's sibling (`pro-engineering`) has
+     repeatedly found? Not guessed at.
    - `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id`/`valuation_option_id` were
      also all `NOT NULL` with no code path ever supplying all four at once (each real writer
      only ever touches its own slice) -- every first insert into this table would have failed
@@ -469,17 +524,35 @@ every time, no exceptions.
      Link" submission would have failed. Fixed: migration `2026_10_12_000005` adds the 4
      columns + drops `group_id`'s NOT NULL; controller now passes `added_by` from the real
      authenticated admin.
-5. `groups.status` enum gap, re-scoped per owner's 12 Oct 2026 clarification: Valuation is NOT a
-   platform-facilitated stage at all -- it's an external act (member sources a valuer from the
-   website or the open market, same as sourcing legal counsel), and once done, the member shares
-   the valuation report in a group chat box and it's logged into the property group's
-   chronological history. The missing `'valuation'` enum value was never really the gap. The
-   REAL gap: **no group chat box and no chronological property-group history/document-log exist
-   anywhere in this schema or codebase** (confirmed -- no messages/chat/history/document table
-   of any kind among the 20 tables documented above). Sharing a valuation report the way the
-   owner describes cannot happen on the platform today. Needs a scoped decision before building:
-   at minimum a group-scoped message/document table (sender, body/file, timestamp) and a feed UI
-   -- not attempted here without that decision, since it's new scope, not a bug fix.
+5. `groups.status` enum gap, re-scoped per owner's 12-13 Oct 2026 clarification rounds. The
+   missing `'valuation'` enum value was never really the gap -- two genuinely different
+   real-world scenarios got untangled instead:
+   - **Scenario A — individual member exit (their own % only)**: governed entirely by whatever
+     DB2 (Early Exit)/DB3 (Distress Exit) protocol the group already agreed upfront (ROFR to
+     group, penalty terms, open-market terms -- the real option sets in `OptionsSeeder`). Once
+     that member has gone through the agreed protocol and is "out," whatever price they
+     personally negotiate for their own % is their own business -- no group valuation vote, no
+     effect on remaining members. Needs no new machinery beyond DB2/DB3 themselves (not yet
+     built as a real workflow, but the governance terms exist).
+   - **Scenario B — whole-group property sale**: two-step. (1) Try informal agreement on sale
+     price via a group chat first -- if they agree, done, no vote needed. (2) If that fails, the
+     group votes to invoke a valuation -- the act of voting for it is the signal they want one
+     (no separate "do we want a valuation, yes/no" vote). "Valuation decision is not another
+     question" -- it's the existing `VAL` answer (the formula/method, a real pre-purchase
+     governance question, 5 real options, 80% threshold -- already correctly built) being
+     invoked, and per the owner (13 Oct) "cannot be limited" to that one locked-in choice: the
+     group can re-vote fresh among `VAL`'s options at the actual point of full sale/exit. Members
+     may also want a valuation BEFORE deciding to sell at all, just to inform that decision --
+     not strictly "decide to sell, then value." Owner: this exact mechanism's schema/coding
+     "shall be intuitive roll out... not a blocker" -- deliberately not over-specified now.
+   - **The REAL gap, confirmed still real**: **no group chat box and no chronological
+     property-group history/document-log exist anywhere in this schema or codebase** (confirmed
+     -- no messages/chat/history/document table of any kind among the 20 tables documented
+     above). Scenario B's informal-chat-first step, and sharing a valuation report the way the
+     owner describes, cannot happen on the platform today. Needs a scoped decision before
+     building: at minimum a group-scoped message/document table (sender, body/file, timestamp)
+     and a feed UI -- not attempted here without that decision, since it's new scope, not a bug
+     fix.
 6. **[DONE]** Queue-worker infra question, found while investigating item 4: `QUEUE_CONNECTION=
    database` (`.env.example`/`config/queue.php`'s own default) -- every `ShouldQueue` job in
    this app (`GenerateAccordCard`, `FireGoalEngine`, `FireBatna`, `FireMaq`) only ever actually
@@ -492,13 +565,67 @@ every time, no exceptions.
 7. `escrow_records` — migration builds a genuinely well-designed schema (Razorpay order/payment
    ids, a `dormant→pending→held→release_requested→released/refunded/referred_back` status
    workflow, requester/approver/remarks) but has ZERO code anywhere reading or writing it
-   (confirmed by repo-wide grep) -- a fully designed, fully unbuilt payment-escrow feature. If
-   going live means real money actually changing hands through this platform, this is a large
-   missing piece, not a small one.
+   (confirmed by repo-wide grep) -- a fully designed, fully unbuilt payment-escrow feature.
+   **Owner confirmed 13 Oct 2026: deliberate.** This is real bank/Razorpay integration work the
+   owner will do directly in the future, if opted into at all -- the existing schema is meant as
+   exactly this, a skeleton with "the node from where it will take off." No build needed now; no
+   action taken. The one thing still unidentified: WHICH point in the live flow that "node"
+   would actually attach to (most likely: once a Purchase/sale decision is finalized and money
+   needs to move) -- not pinned down, since the owner hasn't asked for it yet.
 8. `vendor/` incomplete in this cloud sandbox by default — resolved for this session by
    installing the exact decided stack locally (PHP 8.3.6, PostgreSQL 16, Laravel 13.30.1 via a
    real `composer install`) and verifying every fix above against it directly; this sandbox has
    no persistent disk, so a future session starting fresh will need to redo that setup (or work
    from EC2/locally) before `php artisan` works again here.
 9. Full project history before 2026-10-11 not captured — older sessions need separate review
-   before this file is complete.
+   before this file is complete. **See item 12 below -- this is now the standing next action,
+   not just a note.**
+10. **[NEW 13 Oct 2026] "Lifecycle governance questions" framework — confirmed real and intended,
+    NOT YET BUILT.** Owner: "besides db questions, several other questions... during lifetime of
+    ownership -- maintenance, lease, exit, bla bla -- have a pre-defined way to decide [a %]."
+    Confirmed by code: `db_questions`/`options` as built is specifically the one-time
+    pre-purchase package (DB1-3 + VAL + PUR) -- there is no table or mechanism today for
+    "maintenance decision needs X%," "lease renewal needs Y%," etc. Owner's own explanation of
+    WHY DB1-3 are called "DB" (Deal Breaker): they were pulled out of a larger original question
+    set specifically because they were the must-have, deal-breaking items requiring mandatory
+    high-threshold consensus -- hence "DB." **The build methodology (KR1→Pol.is→Doodle→Window→
+    KR2→BATNA→MAQ) was deliberately built against DB first, as a working template, with the
+    explicit, stated intent to later apply the same mechanics to the rest of that original,
+    larger question set** -- except those other, non-deal-breaker questions don't need to hit
+    the same consensus bar; missing full agreement on them doesn't break the deal the way
+    missing it on DB1-3 would. Owner has (or will link) an older reference table listing that
+    full original question set, from which DB1-3 were the critical subset -- **not yet
+    provided/read**. Do not design this framework's schema until that reference is seen (see
+    item 12).
+11. **[NEW 13 Oct 2026] Groups cannot revise or add their own questions/options/terms — confirmed
+    real gap, directly needed per the owner.** Owner: "the group may decide not only in
+    db1/2/3 but other question options also... during voting they may revise the questions/add
+    questions of their concern or agree to any terms." Confirmed by code:
+    `db_questions`/`options` have NO `group_id` column at all (checked both migrations
+    directly) -- they are a single, platform-wide catalog. The only writer of new rows is
+    `importKrData()` (admin-only, bulk xlsx import, DELETES and re-seeds the ENTIRE global
+    catalog every time it runs). There is currently zero runtime capability for an individual
+    group to revise an existing question, add a new option, or raise a custom term of their
+    own. Needed eventually per item 10's generalized framework; not designed or built yet --
+    schema would need real group-scoping, not guessed at blind.
+12. **[NEW 13 Oct 2026] The original design-conversation logs have NOT been read this session,
+    and should be before guessing further on items 2/4/10/11 above.** Owner pointed at them
+    directly ("FIRST FIND OUT WHERE THE WHOLE MANUSCRIPT OF DECISION REST"): `Claude_Log_
+    June26.docx`, `Claude_Log_July_2026.docx`, `August_2026_Log.docx`, `Claude_upto_17Sep26_
+    from_May26.docx` -- the full original design conversation from before this project moved to
+    Claude Code, uploaded to the chat session but never yet converted/mined for this file. This
+    is very likely where the real answers to item 10's full original question list, and several
+    of item 4's open sub-questions, already exist on record -- rather than being re-derived or
+    guessed from code archaeology alone. **Standing next action, highest priority, before any
+    further schema design on items 2/10/11.**
+13. **[NEW 13 Oct 2026] Demo/reference files reviewed, mostly confirm existing design, one real
+    bug found.** Owner shared a working UI reference set: `WeGrowTogetherr — Interactive
+    Platform Demo.html` (a standalone, static HTML/CSS/vanilla-JS mockup, zero backend, zero
+    framework -- a visual/UX reference only, NOT a competing build; does not change the decided
+    stack), its text-identical `word_file_for_UI.docx` export, and `WeGrowTogetherr — Core Idea
+    Deck.html` (checked -- mostly a Tailwind framework stylesheet with no additional spec
+    content). The demo's flow sequence (Setup→KR1→Pol.is→Doodle→48hr→GOAL→KR2→BATNA→MAQ→Val
+    Q→GO→Done) and feature list both match what's already built/documented -- no contradiction
+    found there. The one real, concrete finding is the stake-weighting bug now folded into item
+    3 above (`purchaseVoteSubmit()` should be stake-weighted like the rest of the engine, not a
+    headcount ratio) -- not yet coded.

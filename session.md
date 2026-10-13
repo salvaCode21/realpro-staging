@@ -12,6 +12,102 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-13 — Minimum Viable Guard corrected by owner review; valuation/exit scenarios untangled; demo file audited; manuscript located but not yet mined
+
+Pure clarification/correction session -- **no app code changed**. The owner reviewed last
+session's `Minimum_Viable_Group_Guard.xlsx` deliverable directly (red-annotated, re-uploaded as
+`ANSWER__Minimum_Viable_Group_Guard_12Octpm1133.xlsx`) and corrected a fundamental misreading in
+last session's own framing, then clarified the real valuation/exit model across several rounds.
+Full detail recorded in CLAUDE.md's "Still Open" items 3/4/5/10/11/12/13 (all rewritten or added
+this session) -- this entry is the narrative record of how that happened, not a duplicate of it.
+
+**Minimum Viable Guard, corrected**: the owner's red annotations showed the original framing
+(a group's "active" population shrinking below its original stake through real exits) was
+based on a misunderstanding. Checked the actual code before accepting the correction, not just
+taking it on faith:
+- `joinReserveList()`'s own message ("You may re-join at any time by accepting the group
+  consensus") confirms reserve/waiting-list is exactly the pre-purchase holding pen the owner
+  described -- already correctly built, not a bug.
+- `group_members.status`'s `'exited'` enum value has ZERO writers anywhere in the codebase
+  (confirmed by grep) -- there is no exit/sale/stake-transfer mechanism built at all. Combined
+  with the owner's point that ownership always sums to 100% (an exit is always matched by a
+  buy-in), last session's own "concrete danger" example was literally describing an impossible
+  state. Withdrawn.
+- Real open question, sharpened not closed: should reserve-listed members' stake still count in
+  the 75%/80%/90% thresholds' denominator? Not yet answered.
+
+**Valuation/exit, untangled into two real scenarios** across several clarification rounds (full
+wording in CLAUDE.md item 5): Scenario A (individual exit, governed by DB2/DB3's own agreed
+protocol, no group vote, no effect on others) vs. Scenario B (whole-group sale: informal chat
+first, then a vote to invoke the valuation method -- which can be re-chosen, "cannot be
+limited," at the actual point of sale, not locked to the pre-purchase choice). Checked
+`DbQuestionsSeeder`/`OptionsSeeder` directly to confirm `VAL` ("Valuation Formula") is a real,
+already-built, pre-purchase governance question (5 real options, 80% threshold) -- genuinely
+different from the on-demand, post-purchase "should we spend money on a real valuer" event the
+owner originally described, which does not exist in code at all.
+
+**"DB = Deal Breaker" history, and a confirmed new gap**: owner explained DB1-3 were pulled from
+a larger original question set specifically for being deal-breaking, must-have-consensus items
+-- the whole KR1→Pol.is→Doodle→Window→KR2→BATNA→MAQ methodology was built against DB first as a
+working template, with the explicit intent to generalize it to the rest of that original
+question set later (lower stakes, no 100%-consensus requirement). Checked and confirmed by code:
+`db_questions`/`options` have no `group_id` column at all -- a single, platform-wide catalog,
+writable only via admin's bulk `importKrData()` re-seed. Groups cannot today revise a question,
+add an option, or raise a term of their own, despite the owner confirming this is needed
+("during voting they may revise the questions/add questions of their concern"). Real gap,
+not built, recorded as items 10/11.
+
+**UI reference files reviewed**: `WeGrowTogetherr — Interactive Platform Demo.html` (a
+standalone static mockup, zero backend/framework -- confirmed NOT a competing build, just a
+UX/visual reference), its docx text-export twin, and `Core Idea Deck.html` (mostly a Tailwind
+stylesheet, no additional spec content). Flow sequence and feature list both match what's
+already built -- no contradiction. One real, concrete bug found by comparing the demo's own
+depicted math against the live code: the demo computes Purchase Vote's "weighted stake voted
+GO" as a true stake-weighted sum against the full 100% group; `purchaseVoteSubmit()` instead
+computes a flat headcount ratio over `status='active'` members only -- the one inconsistent
+spot in an otherwise uniformly stake-weighted consensus engine. Not yet coded (session ended on
+a process correction before this fix was applied -- see below).
+
+**Process correction, owner-initiated, taken seriously**: partway through, the owner called out
+that this session was running long on piecemeal clarification without enough forward progress,
+and separately flagged real concern about this one Claude Code session/sandbox serving both
+`realpro-app` and the unrelated sibling project `pro-engineering` at once -- a legitimate
+architectural risk, not a false alarm, even though verified (via `git remote -v` and `git log`)
+that the two repos' actual git histories never crossed. Owner then asked where "the whole
+manuscript of decision" rests -- pointing at the original design-conversation logs uploaded to
+this chat session (`Claude_Log_June26.docx`, `Claude_Log_July_2026.docx`, `August_2026_Log.docx`,
+`Claude_upto_17Sep26_from_May26.docx`). **These have been identified as the likely authoritative
+source for several of today's and prior sessions' open questions, but have NOT yet been
+converted/read this session** -- recorded as CLAUDE.md item 12, the standing next action before
+any further design work on items 2/10/11.
+
+Also discussed, not actioned: options for giving `realpro-app` its own dedicated Claude Code
+session going forward (connecting the repo directly in a new session vs. this session creating
+one via its session-management tool), and exactly what would/wouldn't transfer if that happens
+(real pushed git history and `CLAUDE.md`/`session.md` content: yes; this chat's own
+unwritten-to-disk conversation, untracked `.work/` files, uploaded reference files, the
+installed PHP/Postgres stack, and `.env`/secrets: no, none of it travels automatically).
+
+### Verified
+
+```
+$ git log --oneline -1          (before this entry's edits)
+65baed0 Fix 3 real crash bugs in accord/property-link code; close out going-live audit
+
+$ git log origin/main --oneline -1
+65baed0 Fix 3 real crash bugs in accord/property-link code; close out going-live audit
+
+$ git status --short
+?? .work/
+```
+
+Confirms: no app code was touched this session (consistent with "pure clarification" above),
+local and `origin/main` were already in sync before this entry's `CLAUDE.md`/`session.md`
+documentation update, and nothing uncommitted existed beyond the pre-existing untracked `.work/`
+scratch directory.
+
+---
+
 ## Session 2026-10-12 — Guidance Matrix re-verified on the EXACT decided stack; "going live" audit; 3 real crash bugs found and fixed
 
 Picked up from the previous session's close (guidance-matrix build already committed/pushed as
