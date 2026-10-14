@@ -219,6 +219,139 @@ class AdminController extends Controller
         return back()->with('status','Group marked complete');
     }
 
+    public function propertyInterests()
+    {
+        $this->requireAdmin();
+        $interests = DB::table('property_interests')
+            ->where('status', 'pending')
+            ->orderBy('created_at')
+            ->get()
+            ->map(function ($i) {
+                $property = DB::table('properties')->where('id', $i->property_id)->first();
+                $user = DB::table('users')->where('id', $i->user_id)->first();
+                $existingGroup = DB::table('groups')->where('property_id', $i->property_id)->first();
+                return [
+                    'id' => $i->id,
+                    'requested_stake_pct' => $i->requested_stake_pct,
+                    'created_at' => $i->created_at,
+                    'user_name' => $user?->name,
+                    'user_phone' => $user?->phone,
+                    'property_city' => $property?->city,
+                    'property_type' => $property?->property_type,
+                    'property_address' => $property?->property_address,
+                    'group_exists' => (bool) $existingGroup,
+                    'group_member_count' => $existingGroup
+                        ? DB::table('group_members')->where('group_id', $existingGroup->id)->where('status', 'active')->count()
+                        : 0,
+                ];
+            });
+        return Inertia::render('Admin/PropertyInterests', ['interests' => $interests]);
+    }
+
+    public function approveInterest($id)
+    {
+        $admin = $this->requireAdmin();
+        $interest = DB::table('property_interests')->where('id', $id)->first();
+        if (!$interest || $interest->status !== 'pending') abort(404);
+
+        $maxMembers = config('consensus.max_group_members', 20);
+
+        DB::transaction(function () use ($interest, $admin, $id, $maxMembers) {
+            // Look up by property, not by $interest->group_id -- that column
+            // is only ever populated AFTER this approval runs, so it's
+            // always null going in and can never find a group a prior
+            // approval already created for this same property.
+            $group = DB::table('groups')
+                ->where('property_id', $interest->property_id)
+                ->orderByDesc('created_at')
+                ->first();
+            $groupId = $group->id ?? null;
+
+            if (!$group) {
+                $property = DB::table('properties')->where('id', $interest->property_id)->first();
+                $groupId = Str::uuid()->toString();
+                $propertyCost = $property->expected_price_lacs ? $property->expected_price_lacs * 100000 : null;
+
+                DB::table('groups')->insert([
+                    'id' => $groupId,
+                    'name' => trim(($property->property_type ?? 'Property') . ' Group — ' . ($property->city ?? '')),
+                    'property_id' => $interest->property_id,
+                    'property_city' => $property->city ?? null,
+                    'property_type' => $property->property_type ?? null,
+                    'property_cost' => $propertyCost,
+                    'status' => 'forming',
+                    'business_head_user_id' => $admin->id,
+                    'creation_permitted' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('group_messages')->insert([
+                    'id' => Str::uuid()->toString(),
+                    'group_id' => $groupId,
+                    'sender_user_id' => $admin->id,
+                    'body' => 'Group chat created for this property. Welcome aboard.',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $group = DB::table('groups')->where('id', $groupId)->first();
+            }
+
+            $activeCount = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+            if ($activeCount >= $maxMembers) {
+                abort(422, "This group is already at its {$maxMembers}-member limit.");
+            }
+
+            $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label');
+            $nextLabel = null;
+            for ($i = 1; $i <= $maxMembers; $i++) {
+                if (!$existingLabels->contains("M{$i}")) { $nextLabel = "M{$i}"; break; }
+            }
+
+            $stakeInr = $group->property_cost ? ($interest->requested_stake_pct / 100) * $group->property_cost : null;
+
+            DB::table('group_members')->insert([
+                'id' => Str::uuid()->toString(),
+                'group_id' => $groupId,
+                'user_id' => $interest->user_id,
+                'stake_pct' => $interest->requested_stake_pct,
+                'stake_inr' => $stakeInr,
+                'anonymous_label' => $nextLabel,
+                'status' => 'active',
+                'joined_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('property_interests')->where('id', $id)->update([
+                'status' => 'approved',
+                'group_id' => $groupId,
+                'decided_by' => $admin->id,
+                'decided_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('status', 'Interest approved — member added to property group.');
+    }
+
+    public function rejectInterest($id)
+    {
+        $admin = $this->requireAdmin();
+        $interest = DB::table('property_interests')->where('id', $id)->first();
+        if (!$interest || $interest->status !== 'pending') abort(404);
+
+        DB::table('property_interests')->where('id', $id)->update([
+            'status' => 'rejected',
+            'decided_by' => $admin->id,
+            'decided_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Interest rejected.');
+    }
+
     public function propertyLinks()
     {
         $this->requireAdmin();

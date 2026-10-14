@@ -12,6 +12,8 @@ use App\Http\Controllers\WindowController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\VoterController;
 use App\Http\Controllers\GuidanceController;
+use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\PropertyInterestController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -29,6 +31,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/discover', fn() => Inertia::render('Discover'))->name('discover');
+
+    // Property browse + interest (Checkpoint 1 — 14 Oct 2026)
+    Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
+    Route::get('/properties/{id}', [PropertyController::class, 'show'])->name('properties.show');
+    Route::post('/properties/{id}/interest', [PropertyInterestController::class, 'store'])->name('properties.interest');
 
     // Group
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
@@ -129,6 +136,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Users
     Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
     Route::post('/users/{id}/make-admin', [AdminController::class, 'makeAdmin'])->name('admin.make.admin');
+
+    // Property Interests — Checkpoint 1 (14 Oct 2026)
+    Route::get('/property-interests', [AdminController::class, 'propertyInterests'])->name('admin.property.interests');
+    Route::post('/property-interests/{id}/approve', [AdminController::class, 'approveInterest'])->name('admin.property.interest.approve');
+    Route::post('/property-interests/{id}/reject', [AdminController::class, 'rejectInterest'])->name('admin.property.interest.reject');
 
     // Property Links — Stage 0.1
     Route::get('/property-links', [AdminController::class, 'propertyLinks'])->name('admin.property.links');
