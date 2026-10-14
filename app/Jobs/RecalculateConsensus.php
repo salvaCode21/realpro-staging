@@ -105,8 +105,21 @@ class RecalculateConsensus implements ShouldQueue
             // >100%/<100% cleanup), not straight to Valuation Q -- that
             // screen is a later checkpoint, not yet built; this only
             // advances the status for it to pick up.
-            DB::table("groups")->where("id", $this->groupId)->update(["status" => "stake_reconciliation", "updated_at" => now()]);
-            Log::info("All DB questions resolved — group {$this->groupId} entering stake reconciliation");
+            // Fixed 14 Oct 2026 -- found during a fact-check pass: if the group's active stake
+            // is already exactly 100% at this moment (no gap at all), nobody would ever call
+            // StakeFillController (there's nothing to fill), so the group would have sat at
+            // 'stake_reconciliation' forever with no path to 'seller_discussion'. Only park
+            // there if a real gap exists; otherwise advance straight through.
+            if (round($totalStake, 2) >= 100) {
+                DB::table("groups")->where("id", $this->groupId)->update(["status" => "seller_discussion", "updated_at" => now()]);
+                if (!DB::table("accord_records")->where("group_id", $this->groupId)->exists()) {
+                    \App\Jobs\GenerateAccordCard::dispatch($this->groupId);
+                }
+                Log::info("All DB questions resolved, stake already at 100% — group {$this->groupId} entering seller discussion directly");
+            } else {
+                DB::table("groups")->where("id", $this->groupId)->update(["status" => "stake_reconciliation", "updated_at" => now()]);
+                Log::info("All DB questions resolved — group {$this->groupId} entering stake reconciliation");
+            }
         } else {
             FireGoalEngine::dispatch($this->groupId, $this->round);
             Log::info("Consensus not reached — GOAL engine fired for group {$this->groupId}");

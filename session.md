@@ -12,6 +12,82 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-14 continued — fact-check pass on Checkpoint 3 finds and fixes 2 real timing bugs before documenting it as done
+
+Owner, after Checkpoint 3 was built, verified, and reported complete, asked for a deliberate
+"matter of fact check and validation so that no lie/mislead... gets ignored" before the
+documentation update describing it as done got written and pushed. Rather than just updating
+CLAUDE.md from memory of what was built, re-read every changed file against the actual current
+git/code state first.
+
+**Two real bugs found, not caught by the original verification pass** (which tested the
+individual mechanisms correctly but never happened to construct these two specific timing
+windows):
+1. `StakeFillController::store()` advanced a group straight to `seller_discussion` the instant a
+   stake gap closed, without checking that *every* DB question was resolved — reachable because
+   `evaluateMaq()`'s `reserveForQuestion()` sets `groups.status='stake_reconciliation'` after
+   just one question's exclusion, independent of the others. A group could reach "ready for buy
+   process" while DB2/DB3 were still genuinely unresolved.
+2. `RecalculateConsensus`'s "all resolved" branch always parked the group at
+   `stake_reconciliation`, even when the group's active stake was already exactly 100% at that
+   moment (no gap at all) — meaning nobody would ever call `StakeFillController` to advance it
+   further, so the group would have sat there permanently with no path forward.
+
+Both fixed: a new `allQuestionsResolved()` check gates the `seller_discussion` transition in
+`StakeFillController`, and `RecalculateConsensus` now checks the current active stake total
+directly, skipping the holding state entirely and advancing straight to `seller_discussion`
+(dispatching `GenerateAccordCard`) when there's no gap to reconcile.
+
+Re-verified on real, disposable Postgres 16 with the two exact scenarios that exposed each bug:
+a group where one question resolves via MAQ exclusion while the other two are still pending
+(confirmed status stays at `stake_reconciliation` after the gap is filled, not prematurely
+`seller_discussion`), and a fresh group where all three questions resolve by a single
+`RecalculateConsensus` dispatch with stake already at 100% (confirmed it advances straight to
+`seller_discussion` and dispatches `GenerateAccordCard`, rather than getting stuck). Also
+re-confirmed the normal "gap exists, all resolved, then filled" path still works unchanged.
+
+CLAUDE.md updated to reflect the true current state throughout — every "NOT YET BUILT"/"not yet
+pushed" reference from the pre-push copy corrected to reflect Checkpoint 3's actual pushed state
+(`8f4efa8`), plus these two bugs recorded as a new Still Open item rather than silently folded
+into the existing entry, per the owner's explicit instruction that factual corrections get dealt
+with openly.
+
+### Verified
+
+```
+$ git log --oneline -3
+8f4efa8 Add threshold pinning, seller onboarding, group chat, and retire Purchase Vote trigger
+89fdcfd Document Checkpoint 2 + MAQ/BATNA rebuild, Purchase Vote retirement, and remaining open design decisions
+5c1a138 Rebuild consensus-engine wiring: dispatch fixes, group-scoped questions, stake-weighted MAQ
+
+$ git diff origin/main HEAD --stat     (confirms local was exactly in sync with origin before this entry's edits)
+(no output -- clean)
+
+$ git diff --stat -- app/Http/Controllers/StakeFillController.php app/Jobs/RecalculateConsensus.php
+ app/Http/Controllers/StakeFillController.php | 45 ++++++++++++++++++----------
+ app/Jobs/RecalculateConsensus.php            | 17 +++++++++--
+ 2 files changed, 45 insertions(+), 17 deletions(-)
+```
+
+Bug-1 scenario output (one question resolved via MAQ exclusion, other two pending):
+```
+After DB1 resolves via MAQ (DB2/DB3 still pending): group status = stake_reconciliation
+After filling the 20% gap (DB2/DB3 STILL unresolved): group status = stake_reconciliation
+accord_records exists (should NOT yet): NO -- correct
+```
+
+Bug-2 scenario output (all 3 resolve via one RecalculateConsensus dispatch, stake already 100%):
+```
+group status after all 3 resolve with stake already 100%: seller_discussion
+accord_records exists: YES -- correct
+resolved count: 3 / 3
+```
+
+Test role/database dropped and `.env` removed after each pass, same discipline as every prior
+entry.
+
+---
+
 ## Session 2026-10-14 — Checkpoint 2 + MAQ/BATNA rebuild pushed; Purchase Vote retired by owner decision; seller/chat/threshold-pinning/group-added-questions designed, none yet built; vote_history gaps fixed (not yet pushed)
 
 Picked up from Checkpoint 1 (property interest → admin approval → group formation, pushed

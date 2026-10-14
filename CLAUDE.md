@@ -30,14 +30,17 @@ consensus engine to align members on three deal-breaker questions before purchas
 
 ## Consensus Engine — Stage Flow
 
-**[REBUILT 14 Oct 2026]** KR1 → Pol.is → Doodle → 48hr window → KR2 → BATNA → MAQ → **stake
-reconciliation** → buy process (seller onboarded, no vote) → Accord Card.
+**[REBUILT 14 Oct 2026, Checkpoint 3 pushed `8f4efa8`]** KR1 → Pol.is → Doodle → 48hr window →
+KR2 → BATNA → MAQ → **stake reconciliation** → buy process (seller onboarded, no vote) → Accord
+Card.
 
-"Purchase Vote" as a separate GO/NO-GO poll is **retired by owner decision** (14 Oct 2026, see
-Still Open #15) — not yet removed from code, but confirmed dead: the buy decision is the moment
-every applicable DB question resolves (90% straight, or the diluted MAQ-compromise bar) AND the
-group's stake is back at 100%. After that there is no further vote; it becomes a process (seller
-added to the group's chat for price/terms negotiation, then a normal deal close).
+"Purchase Vote" as a separate GO/NO-GO poll is **retired by owner decision** (14 Oct 2026) and
+its trigger role is fully replaced: `purchase_votes`/`PurchaseVote.vue`/`purchaseVoteSubmit()`
+are left in place as dead code (not deleted, same handling as the Discover/Properties
+duplication), but no longer anything's trigger. The buy decision is the moment every applicable
+DB question resolves (90% straight, or the diluted MAQ-compromise bar) AND the group's stake is
+back at 100%. After that there is no further vote; it becomes a process (seller added to the
+group's chat for price/terms negotiation, then a normal deal close).
 
 | Stage | Round | Who receives | Threshold | groups.status value |
 |---|---|---|---|---|
@@ -45,10 +48,26 @@ added to the group's chat for price/terms negotiation, then a normal deal close)
 | 48hr self-correction | 2 | All voters | — | window_open → window_closed |
 | KR2 | 2 | All voters | 90% weighted | kr2 → goal_fired |
 | BATNA | 3 | Non-anchor voters (writes to `batna_responses`, not `votes`) | — | batna |
-| MAQ | 4 | Non-anchor-after-BATNA voters | `maq_threshold_pct` (config, default 75%) full-pool stake-weighted; single-tier lowest-stake-objector exclusion trial gated by `min_consensus_bloc_pct` (config, default 50%) if full pool falls short | maq → stake_reconciliation (once any exclusion happens) |
-| Stake reconciliation | — | Any active member (voluntary, chronological, capped) | gap closed to exactly 100% | stake_reconciliation → active |
-| Buy process (no vote) | — | Seller + members, via group chat | — (process, not a threshold) | NOT YET BUILT — see Still Open #15 |
+| MAQ | 4 | Non-anchor-after-BATNA voters | group's own *pinned* `maq_threshold_pct` (snapshot at formation, default 75%) full-pool stake-weighted; single-tier lowest-stake-objector exclusion trial gated by the group's pinned `min_consensus_bloc_pct` (default 50%) if full pool falls short | maq → stake_reconciliation (once any exclusion happens) |
+| Stake reconciliation | — | Any active member (voluntary, chronological, capped) | gap closed to exactly 100% **AND** every applicable DB question resolved | stake_reconciliation → seller_discussion (only once BOTH are true — see the 14 Oct bug-fix note below) |
+| Buy process (no vote) | — | Seller + members, via group chat | — (process, not a threshold) | seller_discussion — built and pushed 14 Oct 2026 |
 | Accord Card | — | All | — | agreement |
+
+**Two real bugs found and fixed during a 14 Oct 2026 fact-check pass, after the above was first
+built** (not caught by the original live-Postgres verification, which never happened to hit
+either timing window): (1) `StakeFillController` was advancing the group straight to
+`seller_discussion` the moment a stake gap closed, without checking that *every* DB question was
+resolved — reachable because MAQ's exclusion can set `stake_reconciliation` after just one
+question resolves, independent of the others. (2) `RecalculateConsensus`'s own "all resolved"
+branch always parked the group at `stake_reconciliation`, even when the group's stake was
+*already* 100% at that exact moment (no gap at all) — meaning nobody would ever call
+`StakeFillController` to advance it, so the group would have sat there permanently. Both fixed:
+the status only advances to `seller_discussion` once all questions are resolved, from whichever
+of the two code paths gets there first; `RecalculateConsensus` now checks the current stake
+total directly and skips the holding state entirely if there's no gap to reconcile. Re-verified
+live against real Postgres 16 for both the "gap closes before other questions resolve" case (stays
+parked, correctly) and the "stake already 100% when the last question resolves" case (advances
+straight through, correctly).
 
 MAQ's old per-individual trigger model (checked at BATNA-vote time: at-anchor / positive-
 direction / DB1-option-d / already-yes) is retired — rebuilt 14 Oct 2026 into the stake-weighted
@@ -101,14 +120,17 @@ UUID PK. Core group record.
 - property_id UUID nullable FK → properties (added 14 Oct 2026, migration `2026_10_14_000002`)
 - business_head_user_id UUID nullable FK → users (added 14 Oct 2026, same migration — the admin
   who approved the group into existence)
-- seller_user_id UUID nullable FK → users — **NOT YET BUILT**, design settled 14 Oct 2026 (see
-  Still Open #15): set by admin once DB consensus + 100% stake are both finalized; the seller is
-  a real registered platform user, added to the group's chat at that point, never a
-  `group_members` row (no stake, not part of consensus)
-- **Still open, not yet built**: per-group snapshot of the thresholds that applied at formation
-  time (`consensus_threshold` per DB question, `maq_threshold_pct`, `min_consensus_bloc_pct`) —
-  owner requirement (14 Oct 2026): a group must keep running on the historic values in effect
-  when it started, even if admin changes the defaults later for new groups. See Still Open #15.
+- seller_user_id UUID nullable FK → users — **built and pushed 14 Oct 2026** (migration
+  `2026_10_14_000007`, `AdminController::admitSeller()`): set by admin once DB consensus + 100%
+  stake are both finalized (gate re-checked server-side at admission, not trusted from status
+  alone); the seller is a real registered platform user, added to the group's chat at that
+  point, never a `group_members` row (no stake, not part of consensus)
+- pinned_maq_threshold_pct, pinned_min_consensus_bloc_pct decimal(5,2) nullable — **built and
+  pushed 14 Oct 2026** (same migration): snapshot of `config('consensus.maq_threshold_pct'/
+  'min_consensus_bloc_pct')` taken at formation via `AdminController::pinThresholds()`, read by
+  `evaluateMaq()`/`FireMaq` instead of the live config value — a group keeps running on the
+  value in effect when it started even if admin changes the default later. Verified live:
+  changing the config default mid-test did not affect an already-formed group's resolution.
 
 ### group_members
 UUID PK. One row per user per group.
@@ -134,8 +156,10 @@ UUID PK. Seeded via xlsx import.
 - label varchar(100)
 - question_text text
 - anchor_option_code varchar(5)
-- consensus_threshold decimal(5,2) default 90.00 — **read live by the engine today, not pinned
-  per group**; see the groups table note above and Still Open #15
+- consensus_threshold decimal(5,2) default 90.00 — snapshotted per group into
+  `group_question_thresholds` at formation (built 14 Oct 2026, migration `2026_10_14_000007`);
+  `RecalculateConsensus` reads the group's own snapshot, falling back to this live column only
+  for groups formed before the fix
 - sequence smallint
 - is_active bool
 - group_id UUID nullable FK → groups, cascade delete (added 14 Oct 2026, migration
@@ -302,8 +326,7 @@ are working OK... if any complaint/grievance on website misbehaving").
   added 14 Oct 2026, was missing entirely before: a real gap, revisions left no trail),
   `StakeFillController::store()` (added 14 Oct 2026 — was missing entirely), `AdminController::
   storeGroup()`/`approveInterest()` (added 14 Oct 2026 — initial share assignment was unlogged).
-  **These three additions are verified against real Postgres but NOT YET PUSHED** — see Still
-  Open #16.
+  **All verified live against real Postgres and pushed** (`8f4efa8`).
 - `RecordsVoteHistory` trait (`app/Traits/RecordsVoteHistory.php`) is the single write path —
   every controller above uses the same `recordVoteHistory()` method, never a raw insert.
 
@@ -318,17 +341,30 @@ UUID PK. The pre-group interest-expression holding table.
   Checkpoint 1 (every 2nd approval on the same property was creating a duplicate group)
 - decided_by, decided_at
 
-### group_messages (built 14 Oct 2026, migration `2026_10_14_000004` — table only; **no
-controller, no route, no screen exist yet** — see Still Open #15)
-UUID PK. Group chat.
+### group_question_thresholds (built 14 Oct 2026, migration `2026_10_14_000007`)
+UUID PK. group_id, question_id UUIDs FK. consensus_threshold_pct decimal(5,2). Unique:
+(group_id, question_id). One row per applicable DB question, populated at group formation by
+`AdminController::pinThresholds()` — the per-group snapshot of `db_questions.consensus_threshold`
+described above.
+
+### group_messages (built 14 Oct 2026, migration `2026_10_14_000004`; `sender_role` column +
+real controller/route/screen added 14 Oct 2026, migration `2026_10_14_000007`)
+UUID PK. Group chat — real, working, built and pushed.
 - group_id, sender_user_id UUIDs
+- sender_role enum: owner, admin, seller — default `admin` (added 14 Oct 2026). **Always
+  server-determined in `GroupMessageController::roleFor()`, never trusted from the client**, so
+  nobody can spoof the label. Admin-side messages display as **"Coordinator"** in `Chat.vue`
+  regardless of which specific staff account is logged in.
 - body text, attachment_url nullable
-- Confirmed 14 Oct 2026: chat participation is already decoupled from `group_members` —
+- Confirmed 14 Oct 2026: chat participation is decoupled from `group_members` —
   `AdminController::storeGroup()`'s "Welcome aboard" seed message inserts with the admin's own
-  user id, which is never a `group_members` row. This is why the seller doesn't need a
-  `group_members` row either (see Still Open #15) — a `sender_role` column (`owner`/`admin`/
-  `seller`), server-determined and never client-supplied, is the planned addition, not a new
-  participants table.
+  user id, which is never a `group_members` row. Same pattern extended to the seller (no
+  `group_members` row, no stake, not part of consensus).
+- `GroupMessageController` (new) + `Groups/Chat.vue` (new), routes `GET/POST /groups/{id}/chat`,
+  linked from `GroupHome.vue`'s "Group Chat →" button — deliberately linked from day one, unlike
+  `Properties/Browse.vue`, which shipped with no in-app entry point at all (see below).
+  Verified live: owner/admin/seller roles all post and display correctly; a non-member is
+  correctly rejected with 403.
 
 ---
 
@@ -343,8 +379,9 @@ variables which admin may be changing from time to time," not magic numbers in c
 - `min_consensus_bloc_pct` (default 50, `MIN_CONSENSUS_BLOC_PCT`) — the floor: the aligned+yes
   bloc must hold at least this much stake before a single lowest-stake objector can be excluded
   via MAQ's Phase 3 trial. Prevents a minority from outvoting a majority into reserve.
-- **Both added 14 Oct 2026. Still open: these are read live from config, not pinned per group —
-  see Still Open #15.**
+- Both added 14 Oct 2026. These are the **defaults for new groups only** — each group snapshots
+  its own copy at formation (`groups.pinned_maq_threshold_pct`/`pinned_min_consensus_bloc_pct`,
+  built 14 Oct 2026) so a later change here never retroactively shifts a group already running.
 
 ## Stake Fill (`StakeFillController`, built 14 Oct 2026)
 
@@ -355,6 +392,12 @@ against whatever gap remains at that moment, so the request that closes the gap 
 100% even if it asked for more. If nobody fills it, nothing is forced — the group simply stays
 open, normally closed instead by new members via the `property_interests` approval pipeline.
 Route: `POST /groups/{id}/stake-fill`. Logs every change to `vote_history` (`stake_change`).
+
+Also where `GenerateAccordCard` now dispatches from (built 14 Oct 2026, replacing the retired
+`purchaseVoteSubmit()` trigger) — once a fill closes the last gap AND every applicable DB
+question has resolved, the group advances to `seller_discussion` and the job fires, guarded
+against double-dispatch by checking no `accord_records` row exists yet. See the Stage Flow
+table above for the two related bugs found and fixed in this exact handoff logic.
 
 Real, separate gap found and fixed in the same session: `AdminController::approveInterest()` had
 no overflow check at all (unlike `storeGroup()`'s existing `>100` rejection) — an approval could
@@ -838,9 +881,14 @@ every time, no exceptions.
       voter-response tables) across 25 total migration files (22 app + 3 Laravel framework), 7
       of which are still unrun on EC2 -- not 19 tables / 1 pending migration as the 11 Oct report
       had it.
-15. **[NEW 14 Oct 2026] Checkpoint 2 + MAQ/BATNA rebuild pushed (`5c1a138`); Purchase Vote
-    retired by owner decision; seller onboarding, chat, group-added-questions, threshold pinning,
-    and the Discover/Properties resolution all designed this session, NONE yet built.**
+15. **[DONE 14 Oct 2026, pushed `8f4efa8`] Checkpoint 2 + MAQ/BATNA rebuild pushed (`5c1a138`);
+    Purchase Vote retired; seller onboarding, chat, and threshold pinning all built and pushed.
+    Group-added questions and the Discover/Properties resolution remain designed but not built.**
+    **Fact-checked 14 Oct 2026, after this item was first written** — two real bugs were found
+    in the Checkpoint 3 build by deliberately re-verifying every claim against live code rather
+    than trusting the original pass, both fixed and re-verified before this file was corrected;
+    see the Stage Flow table's bug-fix note above for the full detail. Nothing else in this item
+    was found to be inaccurate on recheck.
     - **Checkpoint 2, pushed**: dispatch wiring (`triggerBatna`/`sendMaq`/`triggerValuation` now
       actually dispatch their jobs), every DB-question query made group-scoped (with an explicit
       VAL/PUR exclusion guard on KR1/window/Pol.is), `GroupController::getNextAction()` URL
@@ -875,33 +923,38 @@ every time, no exceptions.
       are achieved: (i) the structured consensus... 90%... or 75% if diluted... (ii) 100% share
       are achieved... AFTER THIS THERE IS NO VOTE. IT MOVES AS A PROCESS FOR BUY PROCESS. THE
       GROUP CHAT ONBOARDS THE SELLER IN THAT CHAT GROUP AND THEY DISCUSS THE NEGOTIATION, TERMS
-      ETC." `purchase_votes`/`PurchaseVote.vue`/`purchaseVoteSubmit()` are confirmed dead code
-      going forward -- not yet removed. `GenerateAccordCard`'s dispatch trigger needs to move
-      from `purchaseVoteSubmit()` to the moment `StakeFillController` closes the last gap to
-      100%. NOT YET BUILT.
-    - **Threshold pinning, owner requirement, NOT YET BUILT**: "the 90% and 75% are admin given
-      values, a variable which may change... but the builds the group which started with what
-      90%/75% value get run by that historic value for that property group." Confirmed gap:
-      `db_questions.consensus_threshold` is one single global column (not per-group), and
-      `maq_threshold_pct`/`min_consensus_bloc_pct` are read live from config every time. If admin
-      changes any default later, every group already in progress would shift retroactively --
-      exactly what must not happen. Needs: a per-group snapshot of all three values taken at
-      formation time, with the engine reading the group's own snapshot from then on.
-    - **Seller onboarding, design settled, NOT YET BUILT**: seller registers as a normal
-      platform user; admin adds them to the specific group once DB consensus + 100% stake are
-      both finalized (`groups.seller_user_id`). Confirmed via re-reading `storeGroup()`'s own
-      existing "Welcome aboard" chat insert that chat participation is already decoupled from
-      `group_members` (the admin who posts that message is never a `group_members` row) -- so
-      the seller does NOT need a `group_members` row, a stake, or any `member_role` safeguard
-      against the stake/consensus math. That safeguard concern (raised, then corrected, this
-      session) was solving a problem that doesn't exist.
-    - **Group chat, design settled, NOT YET BUILT**: `group_messages` exists only as a table
-      with one seeded welcome message -- confirmed by grep, no controller, no route, no screen
-      exist. Needs: a real `GroupMessageController` + screen, and `group_messages.sender_role`
-      (`owner`/`admin`/`seller`), **server-determined, never client-supplied** (so nobody can
-      spoof the label). Admin-side messages display as **"Coordinator"** (owner's exact naming,
-      14 Oct 2026) regardless of which specific staff account is logged in -- "anyone from
-      website side" can fill that role; the chat shows the role, not the individual.
+      ETC." `purchase_votes`/`PurchaseVote.vue`/`purchaseVoteSubmit()` are confirmed dead code,
+      left in place rather than deleted. **[DONE, pushed `8f4efa8`]** `GenerateAccordCard`'s
+      dispatch trigger moved from `purchaseVoteSubmit()` to `StakeFillController`/
+      `RecalculateConsensus` — see the Stage Flow table's bug-fix note for the two real timing
+      bugs found and fixed in this exact handoff after the initial build.
+    - **[DONE, pushed `8f4efa8`] Threshold pinning**, owner requirement: "the 90% and 75% are
+      admin given values, a variable which may change... but the builds the group which started
+      with what 90%/75% value get run by that historic value for that property group." Built:
+      `groups.pinned_maq_threshold_pct`/`pinned_min_consensus_bloc_pct` + `group_question_
+      thresholds` (migration `2026_10_14_000007`), populated at formation by `AdminController::
+      pinThresholds()`, read by `evaluateMaq()`/`FireMaq`/`RecalculateConsensus` instead of the
+      live config/column. Verified live: changing the config default mid-test did not affect an
+      already-formed group's resolution, both in the actual math and in the MAQ notice text.
+    - **[DONE, pushed `8f4efa8`] Seller onboarding**: seller registers as a normal platform
+      user; admin adds them via `AdminController::admitSeller()`, which re-checks server-side
+      (not trusted from `groups.status` alone) that DB consensus is fully resolved AND active
+      stake is at 100% before setting `groups.seller_user_id`. Confirmed via re-reading
+      `storeGroup()`'s own existing "Welcome aboard" chat insert that chat participation is
+      already decoupled from `group_members` (the admin who posts that message is never a
+      `group_members` row) -- so the seller does NOT need a `group_members` row, a stake, or any
+      `member_role` safeguard against the stake/consensus math. That safeguard concern (raised,
+      then corrected, this session) was solving a problem that doesn't exist. Verified live: both
+      the pass (conditions met) and the reject (422, consensus not resolved yet) cases.
+    - **[DONE, pushed `8f4efa8`] Group chat**: `GroupMessageController` (new) + `Groups/Chat.vue`
+      (new) + `group_messages.sender_role` (`owner`/`admin`/`seller`), **server-determined, never
+      client-supplied** (so nobody can spoof the label). Admin-side messages display as
+      **"Coordinator"** (owner's exact naming, 14 Oct 2026) regardless of which specific staff
+      account is logged in -- "anyone from website side" can fill that role; the chat shows the
+      role, not the individual. Linked from `GroupHome.vue`'s "Group Chat →" button from day one
+      -- deliberately avoiding the exact "built but unreachable" mistake found with
+      `Properties/Browse.vue` the same session. Verified live: owner/admin/seller roles all post
+      and display correctly; a non-member is correctly rejected with 403.
     - **Group-added questions, design settled, NOT YET BUILT** (distinct from item 10/11's
       broader lifecycle framework, which stays sequenced after the DB pipeline per owner: "life
       cycle questions will be added... once the whole crucial and deal breaker questions
@@ -912,7 +965,7 @@ every time, no exceptions.
       passing. Not self-service end-to-end; admin still executes the final step.
     - **`option_values` personalization**: owner confirmed, do after the whole checkpoint series
       is built and pushed -- not before. No change to item 2's status.
-    - **Record-keeping, FIXED this session (see item 16 for push status)**: owner requirement,
+    - **[DONE, pushed `8f4efa8`] Record-keeping**: owner requirement,
       "the records have to be kept for each stage of response: share, initial, kr1, kr2, any
       change by self at any point, share changes to, batna, maq... this is essential to check if
       things are working OK... if any complaint/grievance on website misbehaving." `vote_history`
@@ -922,8 +975,26 @@ every time, no exceptions.
       nothing. All three fixed and verified live.
     - **Discover.vue vs. Properties/Browse.vue, resolved**: see the new table in "Voter Screens
       Built" above. Both stay, by design, not accident.
-16. **[NEW 14 Oct 2026] Three `vote_history` logging fixes verified but NOT yet pushed** --
+16. **[DONE 14 Oct 2026, pushed `8f4efa8`]** Three `vote_history` logging fixes --
     `WindowController.php`, `StakeFillController.php`, `AdminController.php` (the additions
     described in item 15's "Record-keeping" bullet). Verified live against real, disposable
-    Postgres 16 (torn down after). Awaiting explicit push permission, same standing rule as
-    always -- tracked here so this file doesn't imply they're already live on `origin/main`.
+    Postgres 16 (torn down after), then pushed together with the Checkpoint 3 build.
+17. **[NEW 14 Oct 2026] Two real timing bugs found and fixed by a deliberate fact-check pass on
+    Checkpoint 3, after it had already been built, verified, and reported as done.** Owner asked
+    explicitly for "matter of fact check and validation so that no lie/mislead... gets ignored"
+    before documenting the checkpoint as complete -- re-reading the actual code surfaced two
+    real gaps the original verification pass had not happened to exercise:
+    - `StakeFillController` could advance a group straight to `seller_discussion` the moment a
+      stake gap closed, without checking that every DB question was resolved -- reachable
+      because MAQ's exclusion sets `stake_reconciliation` after just one question resolves,
+      independent of the others. A group could reach "ready for buy process" while DB2/DB3 were
+      still genuinely unresolved.
+    - `RecalculateConsensus`'s "all resolved" branch always parked the group at
+      `stake_reconciliation`, even when stake was already exactly 100% at that moment (no gap at
+      all) -- meaning nobody would ever call `StakeFillController` to advance it further, so the
+      group would have sat there permanently with no path forward.
+    Both fixed and re-verified live against real Postgres 16 (both the "gap closes while other
+    questions are still pending" case and the "stake already 100% when the last question
+    resolves" case), then pushed together with this documentation correction. Recorded here
+    rather than silently folded into item 15, per the owner's explicit instruction that factual
+    corrections get dealt with openly, not glossed over.

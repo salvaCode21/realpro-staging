@@ -65,17 +65,41 @@ class StakeFillController extends Controller
             );
 
             if (round($total + $applied, 2) >= 100 && $group->status === 'stake_reconciliation') {
-                // 'seller_discussion' already existed in the enum (unused, zero writers,
-                // already labeled "Seller Discussion" in Dashboard.vue) -- exactly the right
-                // existing value for the post-reconciliation buy process, not 'active' (which
-                // already means "fresh group, start voting" in GroupController::getNextAction()
-                // -- reusing it here would have shown the wrong message on screen).
-                DB::table('groups')->where('id', $groupId)->update(['status' => 'seller_discussion', 'updated_at' => now()]);
-                $this->maybeFireAccordCard($groupId);
+                // Fixed 14 Oct 2026 -- found during a fact-check pass: FireMaq's
+                // reserveForQuestion() sets groups.status='stake_reconciliation' the moment ANY
+                // single DB question's exclusion happens, independent of whether OTHER
+                // questions are resolved yet (unlike RecalculateConsensus's own transition into
+                // this status, which already requires all of them). Without this check, filling
+                // the gap from a single early question's exclusion would prematurely flip the
+                // group to 'seller_discussion' -- signalling "ready for buy process" while DB2/
+                // DB3 might still be unresolved. Only advance once every applicable question has
+                // actually resolved.
+                if ($this->allQuestionsResolved($groupId)) {
+                    // 'seller_discussion' already existed in the enum (unused, zero writers,
+                    // already labeled "Seller Discussion" in Dashboard.vue) -- exactly the right
+                    // existing value for the post-reconciliation buy process, not 'active'
+                    // (which already means "fresh group, start voting" in
+                    // GroupController::getNextAction() -- reusing it here would have shown the
+                    // wrong message on screen).
+                    DB::table('groups')->where('id', $groupId)->update(['status' => 'seller_discussion', 'updated_at' => now()]);
+                    $this->maybeFireAccordCard($groupId);
+                }
             }
         });
 
         return back()->with('status', 'Stake increase applied.');
+    }
+
+    private function allQuestionsResolved(string $groupId): bool
+    {
+        $questionIds = DB::table('db_questions')
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })
+            ->pluck('id');
+        if ($questionIds->isEmpty()) return false;
+
+        $resolvedCount = DB::table('group_consensus')->where('group_id', $groupId)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
+        return $resolvedCount === $questionIds->count();
     }
 
     // Built 14 Oct 2026 -- Purchase Vote is retired (owner decision, see CLAUDE.md Still Open
@@ -85,15 +109,6 @@ class StakeFillController extends Controller
     // exists yet for this group.
     private function maybeFireAccordCard(string $groupId): void
     {
-        $questionIds = DB::table('db_questions')
-            ->whereNotIn('code', ['VAL', 'PUR'])
-            ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })
-            ->pluck('id');
-        if ($questionIds->isEmpty()) return;
-
-        $resolvedCount = DB::table('group_consensus')->where('group_id', $groupId)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
-        if ($resolvedCount !== $questionIds->count()) return;
-
         if (DB::table('accord_records')->where('group_id', $groupId)->exists()) return;
 
         \App\Jobs\GenerateAccordCard::dispatch($groupId);
