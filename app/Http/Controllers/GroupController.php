@@ -80,6 +80,9 @@ class GroupController extends Controller
             'stake_reconciliation' => ['label' => 'Stake Reconciliation — check WhatsApp', 'url' => null, 'btn' => false],
             'valuation'     => ['label' => 'Valuation Q — Vote Now →', 'url' => "/groups/{$groupId}/valuation", 'btn' => true],
             'purchase_vote' => ['label' => 'Cast Purchase Vote →', 'url' => "/groups/{$groupId}/purchase-vote", 'btn' => true],
+            // Built 14 Oct 2026 -- consensus resolved + stake back at 100%, no second vote
+            // (Purchase Vote retired). Seller joins the chat once admin admits them.
+            'seller_discussion' => ['label' => 'Deal Negotiation — Open Group Chat →', 'url' => "/groups/{$groupId}/chat", 'btn' => true],
             'communications'=> ['label' => 'Group Communications in progress', 'url' => null, 'btn' => false],
             'llp_formation' => ['label' => 'LLP-SPV Formation in progress', 'url' => null, 'btn' => false],
             'agreement'     => ['label' => 'Agreement and Payment →', 'url' => null, 'btn' => false],

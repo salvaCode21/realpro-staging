@@ -29,7 +29,10 @@ class FireMaq implements ShouldQueue
             ->whereNotIn("code", ["VAL", "PUR"])
             ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
             ->orderBy("sequence")->get();
-        $threshold = (float) config('consensus.maq_threshold_pct', 75);
+        // Pinned 14 Oct 2026 -- read the group's own snapshot so the notice text matches
+        // whatever evaluateMaq() actually resolves against, not a possibly-since-changed default.
+        $group = DB::table('groups')->where('id',$this->groupId)->first();
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
         $maqText = "MAJORITY ACCEPTANCE QUESTION\n\nThe group will proceed on the basis that all critical financial and ownership decisions are decided by the majority of active members, where {$threshold}% of cast votes constitutes a valid decision.\n\nFor the question(s) where you have not reached the consensus position — do you accept this ruling?\n\nYES — I accept majority governance. I remain a full active member.\nNO — I need more time. I will be placed on the Reserve List for this question only. I can rejoin at any time.";
         foreach ($members as $member) {
             foreach ($questions as $question) {

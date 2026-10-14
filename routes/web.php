@@ -43,6 +43,10 @@ Route::middleware('auth')->group(function () {
     // Stake Fill — 14 Oct 2026 (used for formation shortfall + post-MAQ reconciliation)
     Route::post('/groups/{id}/stake-fill', [\App\Http\Controllers\StakeFillController::class, 'store'])->name('stake.fill');
 
+    // Group Chat — 14 Oct 2026
+    Route::get('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'index'])->name('group.chat');
+    Route::post('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'store'])->name('group.chat.store');
+
     // Stage 1 — KR1 Vote
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
     Route::post('/groups/{groupId}/votes', [VoteController::class, 'store'])->name('vote.store');
@@ -125,9 +129,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Stage 5 — Valuation Q
     Route::post('/groups/{id}/trigger-valuation', [AdminController::class, 'triggerValuation'])->name('admin.trigger.valuation');
 
-    // Stage 6 — Purchase Vote
+    // Stage 6 — Purchase Vote (retired 14 Oct 2026 — route left in place, unlinked, see CLAUDE.md Still Open #15)
     Route::post('/groups/{id}/trigger-purchase', [AdminController::class, 'triggerPurchaseVote'])->name('admin.trigger.purchase');
     Route::post('/groups/{id}/record-go', [AdminController::class, 'recordGo'])->name('admin.record.go');
+
+    // Seller onboarding — built 14 Oct 2026
+    Route::post('/groups/{id}/admit-seller', [AdminController::class, 'admitSeller'])->name('admin.admit.seller');
 
     // Stage 7→8 — LLP
     Route::post('/groups/{id}/trigger-llp', [AdminController::class, 'triggerLlp'])->name('admin.trigger.llp');

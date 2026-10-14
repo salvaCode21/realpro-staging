@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class StakeFillController extends Controller
 {
+    use RecordsVoteHistory;
+
     // Shared "fill the gap to 100%" mechanism -- built 14 Oct 2026 per the
     // owner's design: any active member may voluntarily increase their own
     // stake, applied chronologically/real-time as requests arrive, each one
@@ -49,11 +52,50 @@ class StakeFillController extends Controller
                 'updated_at' => now(),
             ]);
 
+            // Fixed 14 Oct 2026 -- stake-fill requests wrote nothing to
+            // vote_history, so a share change had no audit trail at all.
+            $this->recordVoteHistory(
+                $groupId,
+                $member->id,
+                null,
+                null,
+                null,
+                'stake_change',
+                sprintf('%s -> %s', $member->stake_pct, $newStakePct)
+            );
+
             if (round($total + $applied, 2) >= 100 && $group->status === 'stake_reconciliation') {
-                DB::table('groups')->where('id', $groupId)->update(['status' => 'active', 'updated_at' => now()]);
+                // 'seller_discussion' already existed in the enum (unused, zero writers,
+                // already labeled "Seller Discussion" in Dashboard.vue) -- exactly the right
+                // existing value for the post-reconciliation buy process, not 'active' (which
+                // already means "fresh group, start voting" in GroupController::getNextAction()
+                // -- reusing it here would have shown the wrong message on screen).
+                DB::table('groups')->where('id', $groupId)->update(['status' => 'seller_discussion', 'updated_at' => now()]);
+                $this->maybeFireAccordCard($groupId);
             }
         });
 
         return back()->with('status', 'Stake increase applied.');
+    }
+
+    // Built 14 Oct 2026 -- Purchase Vote is retired (owner decision, see CLAUDE.md Still Open
+    // #15): the buy decision is the moment DB consensus resolves AND stake is back at 100%, not
+    // a separate GO/NO-GO poll. This is now where GenerateAccordCard dispatches from, instead of
+    // purchaseVoteSubmit(). Guarded against double-dispatch by checking no accord_records row
+    // exists yet for this group.
+    private function maybeFireAccordCard(string $groupId): void
+    {
+        $questionIds = DB::table('db_questions')
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })
+            ->pluck('id');
+        if ($questionIds->isEmpty()) return;
+
+        $resolvedCount = DB::table('group_consensus')->where('group_id', $groupId)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
+        if ($resolvedCount !== $questionIds->count()) return;
+
+        if (DB::table('accord_records')->where('group_id', $groupId)->exists()) return;
+
+        \App\Jobs\GenerateAccordCard::dispatch($groupId);
     }
 }

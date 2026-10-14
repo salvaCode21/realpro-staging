@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,8 @@ use Inertia\Inertia;
 
 class AdminController extends Controller
 {
+    use RecordsVoteHistory;
+
     private function requireAdmin()
     {
         $user = Auth::user();
@@ -98,13 +101,44 @@ class AdminController extends Controller
             DB::table('groups')->insert(['id'=>$groupId,'name'=>$request->name,'property_city'=>$request->property_city,'property_type'=>$request->property_type,'property_cost'=>$request->property_cost,'status'=>'forming','creation_permitted'=>false,'created_at'=>now(),'updated_at'=>now()]);
             $labels = ['M1','M2','M3','M4','M5','M6','M7','M8','M9','M10'];
             foreach ($request->members as $i => $m) {
-                DB::table('group_members')->insert(['id'=>Str::uuid()->toString(),'group_id'=>$groupId,'user_id'=>$m['user_id'],'stake_pct'=>$m['stake_pct'],'stake_inr'=>($m['stake_pct']/100)*$request->property_cost,'anonymous_label'=>$labels[$i] ?? 'M'.($i+1),'status'=>'active','joined_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+                $memberId = Str::uuid()->toString();
+                DB::table('group_members')->insert(['id'=>$memberId,'group_id'=>$groupId,'user_id'=>$m['user_id'],'stake_pct'=>$m['stake_pct'],'stake_inr'=>($m['stake_pct']/100)*$request->property_cost,'anonymous_label'=>$labels[$i] ?? 'M'.($i+1),'status'=>'active','joined_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+                // Fixed 14 Oct 2026 -- initial share assignment had no audit trail.
+                $this->recordVoteHistory($groupId, $memberId, null, null, null, 'stake_initial', (string) $m['stake_pct']);
             }
             if ($request->property_link_id) {
                 DB::table('property_links')->where('id',$request->property_link_id)->update(['group_id'=>$groupId,'is_selected'=>true,'updated_at'=>now()]);
             }
+            $this->pinThresholds($groupId);
         });
         return redirect()->route('admin.group.detail',$groupId)->with('status','Group created');
+    }
+
+    // Built 14 Oct 2026 -- owner requirement: a group must keep running on the
+    // consensus/MAQ thresholds that were in effect when it started, even if admin
+    // changes the defaults later for new groups. Snapshots config('consensus.
+    // maq_threshold_pct'/'min_consensus_bloc_pct') onto the group, and each
+    // currently-applicable DB question's own consensus_threshold into
+    // group_question_thresholds. Called once, at formation, from both real group
+    // creation paths (storeGroup() and approveInterest()'s auto-create branch).
+    private function pinThresholds(string $groupId): void
+    {
+        DB::table('groups')->where('id', $groupId)->update([
+            'pinned_maq_threshold_pct' => config('consensus.maq_threshold_pct', 75),
+            'pinned_min_consensus_bloc_pct' => config('consensus.min_consensus_bloc_pct', 50),
+        ]);
+
+        $questions = DB::table('db_questions')->whereNotIn('code', ['VAL', 'PUR'])->whereNull('group_id')->get();
+        foreach ($questions as $q) {
+            DB::table('group_question_thresholds')->insert([
+                'id' => Str::uuid()->toString(),
+                'group_id' => $groupId,
+                'question_id' => $q->id,
+                'consensus_threshold_pct' => $q->consensus_threshold,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     public function permitGroup($id)
@@ -195,11 +229,58 @@ class AdminController extends Controller
         return back()->with('status','Valuation Q triggered');
     }
 
+    // Retired 14 Oct 2026 by owner decision -- see CLAUDE.md Still Open #15. The buy decision
+    // is the moment DB consensus resolves and stake is back at 100%, not a separate GO/NO-GO
+    // poll. Left in place (dead route, unlinked) rather than deleted, same handling as the
+    // Discover.vue/Properties.vue duplication found the same session.
     public function triggerPurchaseVote($id)
     {
         $this->requireAdmin();
         DB::table('groups')->where('id',$id)->update(['status'=>'purchase_vote','updated_at'=>now()]);
         return back()->with('status','Purchase Vote triggered');
+    }
+
+    // Built 14 Oct 2026 -- the real post-consensus step per owner design: "purchase vote
+    // journey starts after two things are achieved: (i) the structured consensus... (ii) 100%
+    // share are achieved... AFTER THIS THERE IS NO VOTE. IT MOVES AS A PROCESS. THE GROUP CHAT
+    // ONBOARDS THE SELLER." Gated on both conditions rather than trusting admin judgement alone,
+    // since this is the same condition StakeFillController checks before dispatching
+    // GenerateAccordCard -- the two should never disagree about whether the group is ready.
+    public function admitSeller(Request $request, $id)
+    {
+        $this->requireAdmin();
+        $request->validate(['user_id' => 'required|uuid']);
+
+        $group = DB::table('groups')->where('id', $id)->first();
+        if (!$group) abort(404);
+
+        $questionIds = DB::table('db_questions')
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($id) { $q->whereNull('group_id')->orWhere('group_id', $id); })
+            ->pluck('id');
+        $resolvedCount = DB::table('group_consensus')->where('group_id', $id)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
+        if ($questionIds->isEmpty() || $resolvedCount !== $questionIds->count()) {
+            abort(422, 'DB consensus is not fully resolved for this group yet.');
+        }
+
+        $activeStake = DB::table('group_members')->where('group_id', $id)->where('status', 'active')->sum('stake_pct');
+        if (round($activeStake, 2) < 100) {
+            abort(422, 'Group stake is not yet reconciled to 100%.');
+        }
+
+        DB::table('groups')->where('id', $id)->update(['seller_user_id' => $request->user_id, 'updated_at' => now()]);
+
+        DB::table('group_messages')->insert([
+            'id' => Str::uuid()->toString(),
+            'group_id' => $id,
+            'sender_user_id' => $request->user_id,
+            'sender_role' => 'seller',
+            'body' => 'Seller has joined the group chat to discuss terms.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Seller admitted to group chat');
     }
 
     public function recordGo($id)
@@ -313,6 +394,8 @@ class AdminController extends Controller
                     'updated_at' => now(),
                 ]);
 
+                $this->pinThresholds($groupId);
+
                 $group = DB::table('groups')->where('id', $groupId)->first();
             }
 
@@ -336,9 +419,10 @@ class AdminController extends Controller
             }
 
             $stakeInr = $group->property_cost ? ($interest->requested_stake_pct / 100) * $group->property_cost : null;
+            $newMemberId = Str::uuid()->toString();
 
             DB::table('group_members')->insert([
-                'id' => Str::uuid()->toString(),
+                'id' => $newMemberId,
                 'group_id' => $groupId,
                 'user_id' => $interest->user_id,
                 'stake_pct' => $interest->requested_stake_pct,
@@ -349,6 +433,9 @@ class AdminController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            // Fixed 14 Oct 2026 -- initial share assignment had no audit trail.
+            $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_initial', (string) $interest->requested_stake_pct);
 
             DB::table('property_interests')->where('id', $id)->update([
                 'status' => 'approved',

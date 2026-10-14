@@ -63,6 +63,9 @@
         <div v-else-if="group.next_action" class="status-msg">
           {{ group.next_action.label }}
         </div>
+        <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/chat`)">
+          Group Chat →
+        </button>
       </div>
 
     </div>

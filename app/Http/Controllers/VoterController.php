@@ -338,8 +338,12 @@ class VoterController extends Controller
     // StakeFillController, not forced here).
     private function evaluateMaq(string $groupId, string $questionId): void
     {
-        $threshold = (float) config('consensus.maq_threshold_pct', 75);
-        $minBloc   = (float) config('consensus.min_consensus_bloc_pct', 50);
+        // Pinned 14 Oct 2026 -- read the group's own snapshot (taken at formation) so a later
+        // admin change to the config defaults never retroactively shifts an in-progress group.
+        // Falls back to live config for groups formed before this fix.
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
+        $minBloc   = (float) ($group->pinned_min_consensus_bloc_pct ?? config('consensus.min_consensus_bloc_pct', 50));
 
         $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
         $totalStake = $activeMembers->sum('stake_pct') ?: 1;

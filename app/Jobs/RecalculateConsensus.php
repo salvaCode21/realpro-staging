@@ -67,7 +67,13 @@ class RecalculateConsensus implements ShouldQueue
             $majorityOptionId = array_key_first($weightedByOption);
             $majorityPct = $majorityOptionId ? ($weightedByOption[$majorityOptionId] / $totalStake) * 100 : 0;
 
-            $threshold = $question->consensus_threshold ?? 90;
+            // Pinned 14 Oct 2026 -- a group must keep running on the threshold that applied
+            // when it was formed, even if admin later changes the default for new groups.
+            // Falls back to the question's live column for groups formed before this fix.
+            $pinned = DB::table('group_question_thresholds')
+                ->where('group_id', $this->groupId)->where('question_id', $question->id)
+                ->value('consensus_threshold_pct');
+            $threshold = $pinned ?? $question->consensus_threshold ?? 90;
             $resolved = $compatiblePct >= $threshold;
 
             DB::table("group_consensus")->updateOrInsert(

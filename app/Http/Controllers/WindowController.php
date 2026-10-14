@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +11,8 @@ use Inertia\Inertia;
 
 class WindowController extends Controller
 {
+    use RecordsVoteHistory;
+
     public function show($groupId)
     {
         $user = Auth::user();
@@ -127,6 +130,21 @@ class WindowController extends Controller
                     'created_at'    => now(),
                     'updated_at'    => now(),
                 ]);
+
+                // Fixed 14 Oct 2026 -- the 48hr revision never wrote to
+                // vote_history at all, so a self-correction change left no
+                // audit trail. Logged the same way VoteController::store()
+                // already logs every other round.
+                $this->recordVoteHistory(
+                    $groupId,
+                    $member->id,
+                    $this->questionCodeFor($questionId),
+                    2,
+                    $option?->code,
+                    'vote',
+                    $option?->code,
+                    $option?->deviance_score
+                );
             }
         }
 
