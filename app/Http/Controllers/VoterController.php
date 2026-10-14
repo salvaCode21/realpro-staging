@@ -35,10 +35,14 @@ class VoterController extends Controller
         return $group;
     }
 
-    private function activeQuestions()
+    private function activeQuestions(string $groupId)
     {
+        // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         return DB::table('db_questions')
-            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) {
+                $q->whereNull('group_id')->orWhere('group_id', $groupId);
+            })
             ->where('is_active', true)
             ->orderBy('sequence')
             ->get();
@@ -69,7 +73,7 @@ class VoterController extends Controller
         $member = $this->memberOrAbort($groupId);
         $group  = $this->groupOrAbort($groupId);
 
-        $questions = $this->activeQuestions();
+        $questions = $this->activeQuestions($groupId);
 
         // For each question, get member's KR2 position and BATNA personalised text
         $items = [];
@@ -121,7 +125,7 @@ class VoterController extends Controller
                         'code' => $anchorOption->code,
                         'name' => $anchorOption->display_name,
                     ] : null,
-                    'batna_text'    => $batnaAssignment?->personalised_text ?? '',
+                    'batna_text'    => $batnaAssignment?->kr_text_final ?? '',
                     'options'       => $this->optionsFor($q->id),
                     'responded'     => $existingResponse ? $existingResponse->response : null,
                     'chosen_option_id' => $existingResponse?->option_id,
@@ -209,7 +213,7 @@ class VoterController extends Controller
         $member = $this->memberOrAbort($groupId);
         $group  = $this->groupOrAbort($groupId);
 
-        $questions = $this->activeQuestions();
+        $questions = $this->activeQuestions($groupId);
 
         $items = [];
         foreach ($questions as $q) {
@@ -243,7 +247,7 @@ class VoterController extends Controller
                 'question_id'    => $q->id,
                 'question_code'  => $q->code,
                 'question_label' => $q->label,
-                'maq_text'       => $assignment->personalised_text,
+                'maq_text'       => $assignment->kr_text_final,
                 'majority_option'=> $majorityOption ? [
                     'id'   => $majorityOption->id,
                     'code' => $majorityOption->code,
@@ -273,8 +277,8 @@ class VoterController extends Controller
             'responses.*.response'   => 'required|in:yes,no',
         ]);
 
-        DB::transaction(function () use ($request, $groupId, $member) {
-            foreach ($request->responses as $r) {
+        foreach ($request->responses as $r) {
+            DB::transaction(function () use ($r, $groupId, $member) {
                 DB::table('maq_responses')->updateOrInsert(
                     [
                         'group_id'   => $groupId,
@@ -299,21 +303,8 @@ class VoterController extends Controller
                     $r['response']
                 );
 
-                // If NO — move to reserve_list status for that question
-                if ($r['response'] === 'no') {
-                    $wlq = json_decode($member->waiting_list_questions ?? '[]', true);
-                    if (!in_array($r['question_id'], $wlq)) {
-                        $wlq[] = $r['question_id'];
-                        DB::table('group_members')
-                            ->where('id', $member->id)
-                            ->update([
-                                'status'                 => 'reserve_list',
-                                'waiting_list_questions' => json_encode($wlq),
-                                'updated_at'             => now(),
-                            ]);
-                    }
-                } else {
-                    // YES — record in maq_accepted JSON too (legacy compat)
+                if ($r['response'] === 'yes') {
+                    // Legacy compat JSON -- the real yes/no of record is maq_responses.
                     $accepted = json_decode($member->maq_accepted ?? '[]', true);
                     $accepted[] = $r['question_id'];
                     DB::table('group_members')
@@ -323,11 +314,96 @@ class VoterController extends Controller
                             'updated_at'  => now(),
                         ]);
                 }
-            }
-        });
+
+                // Rebuilt 14 Oct 2026 -- a single "no" used to flip the
+                // member straight to reserve_list. Resolution is now
+                // stake-weighted across the whole non-aligned bloc on this
+                // question, re-evaluated every time a response comes in
+                // (responses arrive "in real time", there is no batch
+                // window timer for this).
+                $this->evaluateMaq($groupId, $r['question_id']);
+            });
+        }
 
         return redirect()->route('groups.show', $groupId)
             ->with('status', 'MAQ response recorded.');
+    }
+
+    // Phase 2/3 of the MAQ resolution. Phase 1 (firing the notice to
+    // non-aligned members) already happened in FireMaq -- the members with a
+    // round=4 goal_assignment on this question are exactly that non-aligned
+    // bloc. Full-pool denominator always stays the group's current 100%;
+    // it only ever shrinks through the single-tier Phase 3 trial below, and
+    // only once that shrink is actually realized via a stake-fill (left to
+    // StakeFillController, not forced here).
+    private function evaluateMaq(string $groupId, string $questionId): void
+    {
+        $threshold = (float) config('consensus.maq_threshold_pct', 75);
+        $minBloc   = (float) config('consensus.min_consensus_bloc_pct', 50);
+
+        $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+
+        $nonAlignedIds = DB::table('goal_assignments')
+            ->where('group_id', $groupId)->where('question_id', $questionId)->where('round', 4)
+            ->pluck('member_id');
+
+        if ($nonAlignedIds->isEmpty()) return; // MAQ was never fired for this question
+
+        $nonAligned = $activeMembers->whereIn('id', $nonAlignedIds);
+        $aligned    = $activeMembers->reject(fn($m) => $nonAlignedIds->contains($m->id));
+        $alignedStake = $aligned->sum('stake_pct');
+
+        $responses = DB::table('maq_responses')
+            ->where('group_id', $groupId)->where('question_id', $questionId)
+            ->whereIn('member_id', $nonAlignedIds)->get()->keyBy('member_id');
+
+        $pending = $nonAligned->filter(fn($m) => !isset($responses[$m->id]));
+        if ($pending->isNotEmpty()) return; // still waiting on someone — nothing to resolve yet
+
+        $yesStake  = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'yes')->sum('stake_pct');
+        $noMembers = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'no');
+
+        $alignedPlusYes = $alignedStake + $yesStake;
+        $fullPoolPct = ($alignedPlusYes / $totalStake) * 100;
+
+        if ($fullPoolPct >= $threshold) {
+            // Majority reached without the holdouts — their "no" is moot now.
+            $this->reserveForQuestion($groupId, $questionId, $noMembers->pluck('id'));
+            return;
+        }
+
+        if ($noMembers->isEmpty()) return; // nobody left to exclude, still short — genuinely stuck
+
+        // Phase 3 — single-tier trial: exclude only the single lowest-stake
+        // objector, never cascade into excluding more after that.
+        $mLow = $noMembers->sortBy('stake_pct')->first();
+        $trialPool = $totalStake - $mLow->stake_pct;
+        $trialPct = $trialPool > 0 ? ($alignedPlusYes / $trialPool) * 100 : 0;
+
+        if ($trialPct < $threshold) return; // doesn't work even excluding the smallest — stop here, declare not reached
+
+        if (($alignedPlusYes / $totalStake) * 100 < $minBloc) return; // bloc too small to legitimately drive an exclusion
+
+        $this->reserveForQuestion($groupId, $questionId, collect([$mLow->id]));
+    }
+
+    private function reserveForQuestion(string $groupId, string $questionId, $memberIds): void
+    {
+        if ($memberIds->isEmpty()) return;
+        foreach ($memberIds as $memberId) {
+            $m = DB::table('group_members')->where('id', $memberId)->first();
+            $wlq = json_decode($m->waiting_list_questions ?? '[]', true);
+            if (!in_array($questionId, $wlq)) $wlq[] = $questionId;
+            DB::table('group_members')->where('id', $memberId)->update([
+                'status'                 => 'reserve_list',
+                'waiting_list_questions' => json_encode($wlq),
+                'updated_at'             => now(),
+            ]);
+        }
+        // Reserving a member drops the group below 100% active stake —
+        // stake_reconciliation is where StakeFillController's gap-fill applies.
+        DB::table('groups')->where('id', $groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
     }
 
     // ──────────────────────────────────────────────────────────────────────────

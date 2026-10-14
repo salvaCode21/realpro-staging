@@ -17,23 +17,35 @@ class FireBatna implements ShouldQueue
     public function handle(): void
     {
         $members = DB::table("group_members")->where("group_id",$this->groupId)->where("status","active")->get();
-        $questions = DB::table("db_questions")->whereIn("code",["DB1","DB2","DB3"])->orderBy("sequence")->get();
+        $questions = DB::table("db_questions")
+            ->whereNotIn("code", ["VAL", "PUR"])
+            ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
+            ->orderBy("sequence")->get();
         foreach ($members as $member) {
             foreach ($questions as $question) {
                 $kr1Vote = DB::table("votes")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->where("round",1)->where("is_current",true)->first();
-                $kr2Vote = DB::table("votes")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->where("round",2)->where("is_current",true)->first();
-                if (!$kr1Vote || !$kr2Vote) continue;
-                $kr1Option = DB::table("options")->where("id",$kr1Vote->option_id)->first();
-                $kr2Option = DB::table("options")->where("id",$kr2Vote->option_id)->first();
-                if (!$kr1Option?->is_anchor && !$kr2Option?->is_anchor) {
-                    $anchorName = DB::table("options")->where("question_id",$question->id)->where("is_anchor",true)->value("display_name");
-                    $batnaText = "BATNA FINAL DIALOGUE\n\nYour group is ready to move forward on {$question->label}.\n\nThis is the final decision point.\n\nYour current position: {$kr2Option->display_name}\nGroup anchor: {$anchorName}\n\nPositive movement toward anchor = participation continues.\nNo movement = Reserve List.\n\nYou can rejoin at any time by accepting the current consensus.";
-                    DB::table("goal_assignments")->updateOrInsert(
-                        ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>3],
-                        ["id"=>Str::uuid()->toString(),"goal_code"=>"BATNA","kr_text_id"=>null,"personalised_text"=>$batnaText,"dispatched"=>false,"moved_after"=>false,"created_at"=>now(),"updated_at"=>now()]
-                    );
-                    Log::info("BATNA fired for {$member->anonymous_label} on {$question->code}");
-                }
+                if (!$kr1Vote) continue; // never voted on this question at all
+
+                // Fixed 14 Oct 2026 -- this previously required an explicit
+                // round-2 row to consider a member at all, so anyone who
+                // never revised during the 48hr window (the realistic
+                // majority, if they were comfortable with their round-1
+                // vote) was silently skipped, even when stuck off-anchor --
+                // the exact case BATNA exists to catch. Fixed to use each
+                // member's latest current vote, which naturally falls back
+                // to their round-1 position when no revision exists.
+                $latestVote = DB::table("votes")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->where("is_current",true)->orderByDesc("round")->first();
+                $currentOption = DB::table("options")->where("id",$latestVote->option_id)->first();
+                if ($currentOption?->is_anchor) continue;
+
+                $anchorName = DB::table("options")->where("question_id",$question->id)->where("is_anchor",true)->value("display_name");
+                $batnaText = "BATNA FINAL DIALOGUE\n\nYour group is ready to move forward on {$question->label}.\n\nThis is the final decision point.\n\nYour current position: {$currentOption->display_name}\nGroup anchor: {$anchorName}\n\nPositive movement toward anchor = participation continues.\nNo movement = Reserve List.\n\nYou can rejoin at any time by accepting the current consensus.";
+                // Same column-name fix as FireGoalEngine (14 Oct 2026).
+                DB::table("goal_assignments")->updateOrInsert(
+                    ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>3],
+                    ["id"=>Str::uuid()->toString(),"goal_code"=>"BATNA","goal_label"=>"BATNA Final Dialogue","kr_text_id"=>null,"kr_text_final"=>$batnaText,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
+                );
+                Log::info("BATNA fired for {$member->anonymous_label} on {$question->code}");
             }
         }
         DB::table("groups")->where("id",$this->groupId)->update(["status"=>"batna","updated_at"=>now()]);

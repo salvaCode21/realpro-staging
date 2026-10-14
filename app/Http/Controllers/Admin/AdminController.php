@@ -61,7 +61,11 @@ class AdminController extends Controller
             });
             return ['id'=>$m->id,'label'=>$m->anonymous_label,'stake_pct'=>$m->stake_pct,'status'=>$m->status,'user_name'=>$user?->name,'user_phone'=>$user?->phone,'votes'=>$votes,'maq_response'=>$m->maq_response ?? null];
         });
-        $questions = DB::table('db_questions')->whereIn('code',['DB1','DB2','DB3'])->orderBy('sequence')->get()->map(function($q) use ($id) {
+        // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
+        $questions = DB::table('db_questions')
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($id) { $q->whereNull('group_id')->orWhere('group_id', $id); })
+            ->orderBy('sequence')->get()->map(function($q) use ($id) {
             $options = DB::table('options')->where('question_id',$q->id)->orderBy('sequence')->get();
             $voteCounts = DB::table('votes')->where('group_id',$id)->where('question_id',$q->id)->where('round',1)->where('is_current',true)->select('option_id',DB::raw('count(*) as cnt'))->groupBy('option_id')->get()->keyBy('option_id')->map(fn($v) => ['cnt' => $v->cnt])->toArray();
             $totalMembers = DB::table('group_members')->where('group_id',$id)->where('status','active')->count();
@@ -157,6 +161,11 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         DB::table('groups')->where('id',$id)->update(['status'=>'batna','updated_at'=>now()]);
+        // Nothing dispatched FireBatna anywhere before this (confirmed 13
+        // Oct 2026 -- zero call sites) -- this button only ever flipped the
+        // status label; the goal_assignments rows Batna.vue reads were
+        // never created.
+        \App\Jobs\FireBatna::dispatch($id);
         return back()->with('status','BATNA triggered');
     }
 
@@ -164,6 +173,7 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         DB::table('groups')->where('id',$id)->update(['status'=>'maq','updated_at'=>now()]);
+        \App\Jobs\FireMaq::dispatch($id);
         return back()->with('status','MAQ dispatched');
     }
 
@@ -181,6 +191,7 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         DB::table('groups')->where('id',$id)->update(['status'=>'valuation','updated_at'=>now()]);
+        \App\Jobs\FireValuationQ::dispatch($id);
         return back()->with('status','Valuation Q triggered');
     }
 
@@ -194,7 +205,14 @@ class AdminController extends Controller
     public function recordGo($id)
     {
         $this->requireAdmin();
-        DB::table('groups')->where('id',$id)->update(['status'=>'communications','updated_at'=>now()]);
+        // 'communications' was never a valid groups.status value (confirmed
+        // 13 Oct 2026 -- the 13-value enum doesn't have it) -- would have
+        // thrown a real CHECK-constraint error. purchaseVoteSubmit() already
+        // sets 'agreement' automatically at the same moment; this manual
+        // admin action now matches it instead of inventing a separate value
+        // for the same event. Fixed 14 Oct 2026 (deferred from the earlier
+        // enum-fix pass, where this exact line was found but not yet edited).
+        DB::table('groups')->where('id',$id)->update(['status'=>'agreement','updated_at'=>now()]);
         return back()->with('status','GO decision recorded');
     }
 
@@ -301,6 +319,14 @@ class AdminController extends Controller
             $activeCount = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
             if ($activeCount >= $maxMembers) {
                 abort(422, "This group is already at its {$maxMembers}-member limit.");
+            }
+
+            // Fixed 14 Oct 2026 -- this had no overflow check at all, unlike
+            // storeGroup()'s equivalent >100 rejection; an approval could
+            // silently push the group's total stake past 100%.
+            $currentStake = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
+            if ($currentStake + $interest->requested_stake_pct > 100) {
+                abort(422, 'Approving this would push the group past 100% stake.');
             }
 
             $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label');

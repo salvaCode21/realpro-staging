@@ -19,7 +19,10 @@ class FireGoalEngine implements ShouldQueue
     {
         $group = DB::table("groups")->where("id", $this->groupId)->first();
         $members = DB::table("group_members")->where("group_id", $this->groupId)->where("status","active")->get();
-        $questions = DB::table("db_questions")->whereIn("code",["DB1","DB2","DB3"])->orderBy("sequence")->get();
+        $questions = DB::table("db_questions")
+            ->whereNotIn("code", ["VAL", "PUR"])
+            ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
+            ->orderBy("sequence")->get();
         $allOptions = DB::table("options")->get()->keyBy("id");
 
         foreach ($questions as $question) {
@@ -77,9 +80,18 @@ class FireGoalEngine implements ShouldQueue
                     $krText->template_text
                 );
 
+                // Fixed 14 Oct 2026 -- goal_assignments has no personalised_text/
+                // moved_after columns (confirmed against migration
+                // 2026_09_02_135218; real columns: kr_text_final,
+                // voter_moved_after), and goal_label is NOT NULL with no
+                // default, never supplied. Every one of these inserts would
+                // have thrown a real "column does not exist" / NOT NULL
+                // violation the first time a real group's votes reached
+                // this job -- caught by actually running it against
+                // Postgres, not by reading the code.
                 DB::table("goal_assignments")->updateOrInsert(
                     ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>$this->round],
-                    ["id"=>Str::uuid()->toString(),"goal_code"=>$goalCode,"kr_text_id"=>$krText->id,"personalised_text"=>$personalised,"dispatched"=>false,"moved_after"=>false,"created_at"=>now(),"updated_at"=>now()]
+                    ["id"=>Str::uuid()->toString(),"goal_code"=>$goalCode,"goal_label"=>$krText->title,"kr_text_id"=>$krText->id,"kr_text_final"=>$personalised,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
                 );
 
                 Log::info("GOAL-$goalCode assigned to {$member->anonymous_label} on {$question->code}");
@@ -87,6 +99,12 @@ class FireGoalEngine implements ShouldQueue
         }
 
         DB::table("groups")->where("id",$this->groupId)->update(["status"=>"goal_fired","updated_at"=>now()]);
+        // Nothing previously dispatched this for round 1 at all (confirmed
+        // 13 Oct 2026 -- zero ::dispatch( call sites anywhere) -- KR texts
+        // sat permanently un-sent. FireBatna/FireMaq already do the same
+        // dispatch for their own rounds (3/4); this generalises it to
+        // whichever round FireGoalEngine itself just fired for.
+        SendKrTexts::dispatch($this->groupId, $this->round);
         Log::info("GOAL Engine complete for group {$this->groupId}");
     }
 

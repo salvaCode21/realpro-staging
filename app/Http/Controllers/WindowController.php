@@ -18,9 +18,13 @@ class WindowController extends Controller
 
         $group = DB::table('groups')->where('id', $groupId)->first();
 
-        // Get questions with spread — only show questions needing revision
+        // Get questions with spread — only show questions needing revision.
+        // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')
-            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) {
+                $q->whereNull('group_id')->orWhere('group_id', $groupId);
+            })
             ->orderBy('sequence')
             ->get()
             ->map(function($q) use ($groupId, $member) {
@@ -137,6 +141,14 @@ class WindowController extends Controller
             'status'     => 'window_closed',
             'updated_at' => now(),
         ]);
+
+        // Nothing dispatched this before (confirmed 13 Oct 2026 -- zero
+        // WindowClosed::dispatch call sites anywhere), so the self-correction
+        // window never actually triggered a recalculation. Dispatching the
+        // job directly, same pattern purchaseVoteSubmit() already uses for
+        // GenerateAccordCard, rather than routing through the dead
+        // WindowClosed event.
+        \App\Jobs\RecalculateConsensus::dispatch($groupId, 2);
 
         return redirect()->route('groups.show', $groupId)
             ->with('status', 'Self-correction submitted. GOAL Engine will analyse shortly.');

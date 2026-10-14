@@ -14,27 +14,37 @@ class FireMaq implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
     public function __construct(public string $groupId) {}
 
+    // Rebuilt 14 Oct 2026 per the owner's design. This job's only job now is
+    // Phase 1 -- fire the MAQ notice to whoever said BATNA "no" (i.e. did not
+    // move to anchor). The old trigger checked votes.round=3, a row
+    // batnaSubmit() never writes (it writes to batna_responses) -- so this
+    // never actually fired before. Phase 2/3 (the stake-weighted resolution
+    // once responses come in) now lives in VoterController::evaluateMaq(),
+    // run after every response, since resolution happens "in real time" as
+    // responses arrive, not on a batch timer.
     public function handle(): void
     {
         $members = DB::table("group_members")->where("group_id",$this->groupId)->where("status","active")->get();
-        $questions = DB::table("db_questions")->whereIn("code",["DB1","DB2","DB3"])->orderBy("sequence")->get();
-        $maqText = "MAJORITY ACCEPTANCE QUESTION\n\nThe group will proceed on the basis that all critical financial and ownership decisions are decided by the majority of active members, where 75% of cast votes constitutes a valid decision.\n\nFor the question(s) where you have not reached the consensus position — do you accept this ruling?\n\nYES — I accept majority governance. I remain a full active member.\nNO — I need more time. I will be placed on the Reserve List for this question only. I can rejoin at any time.";
+        $questions = DB::table("db_questions")
+            ->whereNotIn("code", ["VAL", "PUR"])
+            ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
+            ->orderBy("sequence")->get();
+        $threshold = (float) config('consensus.maq_threshold_pct', 75);
+        $maqText = "MAJORITY ACCEPTANCE QUESTION\n\nThe group will proceed on the basis that all critical financial and ownership decisions are decided by the majority of active members, where {$threshold}% of cast votes constitutes a valid decision.\n\nFor the question(s) where you have not reached the consensus position — do you accept this ruling?\n\nYES — I accept majority governance. I remain a full active member.\nNO — I need more time. I will be placed on the Reserve List for this question only. I can rejoin at any time.";
         foreach ($members as $member) {
             foreach ($questions as $question) {
-                $batnaVote = DB::table("votes")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->where("round",3)->where("is_current",true)->first();
-                if (!$batnaVote) continue;
-                $batnaOption = DB::table("options")->where("id",$batnaVote->option_id)->first();
-                $kr2Vote = DB::table("votes")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->where("round",2)->where("is_current",true)->first();
-                $kr2Option = DB::table("options")->where("id",$kr2Vote?->option_id)->first();
-                $atAnchor = $batnaOption?->is_anchor ?? false;
-                $positiveDirection = ($batnaOption?->deviance_score ?? 0) >= ($kr2Option?->deviance_score ?? 0);
-                if ($question->code === "DB1" && $batnaOption?->code === "d") continue;
-                if ($atAnchor) continue;
-                if ($positiveDirection) continue;
-                if ($member->maq_response === "yes") continue;
+                $batnaResponse = DB::table("batna_responses")->where("group_id",$this->groupId)->where("member_id",$member->id)->where("question_id",$question->id)->first();
+                if (!$batnaResponse) continue; // never went through BATNA on this question yet
+                if ($batnaResponse->response === "yes") continue; // already moved to anchor via BATNA -- no MAQ needed
+
+                if ($question->code === "DB1" && $batnaResponse->option_id) {
+                    $optCode = DB::table("options")->where("id",$batnaResponse->option_id)->value("code");
+                    if ($optCode === "d") continue; // GOAL-D self-ownership pathway, not MAQ
+                }
+
                 DB::table("goal_assignments")->updateOrInsert(
                     ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>4],
-                    ["id"=>Str::uuid()->toString(),"goal_code"=>"MAQ","kr_text_id"=>null,"personalised_text"=>$maqText,"dispatched"=>false,"moved_after"=>false,"created_at"=>now(),"updated_at"=>now()]
+                    ["id"=>Str::uuid()->toString(),"goal_code"=>"MAQ","goal_label"=>"Majority Acceptance Question","kr_text_id"=>null,"kr_text_final"=>$maqText,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
                 );
                 Log::info("MAQ fired for {$member->anonymous_label} on {$question->code}");
             }

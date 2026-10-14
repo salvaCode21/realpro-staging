@@ -17,8 +17,12 @@ class PolisController extends Controller
 
         $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
 
+        // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')
-            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) {
+                $q->whereNull('group_id')->orWhere('group_id', $groupId);
+            })
             ->orderBy('sequence')
             ->get()
             ->map(function($q) use ($groupId, $totalMembers) {

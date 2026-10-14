@@ -40,6 +40,9 @@ Route::middleware('auth')->group(function () {
     // Group
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
 
+    // Stake Fill — 14 Oct 2026 (used for formation shortfall + post-MAQ reconciliation)
+    Route::post('/groups/{id}/stake-fill', [\App\Http\Controllers\StakeFillController::class, 'store'])->name('stake.fill');
+
     // Stage 1 — KR1 Vote
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
     Route::post('/groups/{groupId}/votes', [VoteController::class, 'store'])->name('vote.store');

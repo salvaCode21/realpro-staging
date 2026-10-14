@@ -74,9 +74,12 @@ class GroupController extends Controller
             'kr2'           => ['label' => 'Cast KR2 Vote →', 'url' => "/groups/{$groupId}/vote", 'btn' => true],
             'batna'         => ['label' => 'BATNA Round — check WhatsApp', 'url' => "/groups/{$groupId}/batna", 'btn' => true],
             'maq'           => ['label' => 'MAQ — Answer Required →', 'url' => "/groups/{$groupId}/maq", 'btn' => true],
-            'reserve_list'  => ['label' => 'You are on Reserve List — tap to view →', 'url' => "/reserve-list", 'btn' => true],
+            // Both URLs below were wrong (404) -- fixed 14 Oct 2026 to match
+            // the real routes in routes/web.php.
+            'reserve_list'  => ['label' => 'You are on Reserve List — tap to view →', 'url' => "/groups/{$groupId}/reserve-list", 'btn' => true],
+            'stake_reconciliation' => ['label' => 'Stake Reconciliation — check WhatsApp', 'url' => null, 'btn' => false],
             'valuation'     => ['label' => 'Valuation Q — Vote Now →', 'url' => "/groups/{$groupId}/valuation", 'btn' => true],
-            'purchase_vote' => ['label' => 'Cast Purchase Vote →', 'url' => "/groups/{$groupId}/purchase", 'btn' => true],
+            'purchase_vote' => ['label' => 'Cast Purchase Vote →', 'url' => "/groups/{$groupId}/purchase-vote", 'btn' => true],
             'communications'=> ['label' => 'Group Communications in progress', 'url' => null, 'btn' => false],
             'llp_formation' => ['label' => 'LLP-SPV Formation in progress', 'url' => null, 'btn' => false],
             'agreement'     => ['label' => 'Agreement and Payment →', 'url' => null, 'btn' => false],

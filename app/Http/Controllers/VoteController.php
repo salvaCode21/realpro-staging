@@ -23,10 +23,16 @@ class VoteController extends Controller
             ->first();
         if (!$member) abort(403);
 
-        // Get DB questions with options (exclude PUR — that comes later)
+        // Get DB questions with options (exclude VAL/PUR — those have their
+        // own screens later). Group-scoped (14 Oct 2026): includes any
+        // ad-hoc question admin has added for this specific group,
+        // alongside the global DB1-3 catalog.
         $questions = DB::table('db_questions')
             ->where('is_active', true)
-            ->whereIn('code', ['DB1', 'DB2', 'DB3'])
+            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where(function ($q) use ($groupId) {
+                $q->whereNull('group_id')->orWhere('group_id', $groupId);
+            })
             ->orderBy('sequence')
             ->get()
             ->map(function($q) {
