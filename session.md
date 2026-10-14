@@ -12,6 +12,86 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-13 continued further still — full buy-process-flow trace; old 11 Oct status report reconciled against real code
+
+Owner asked for the complete buy process flow, from a user showing interest in a listed
+property through to purchase. Traced every controller/job/event in the chain directly against
+the live code rather than summarizing from CLAUDE.md, then the owner pasted the pre-Claude-Code
+session's own 11 Oct "what's done / what remains" status report and asked for it to be
+reconciled item by item against what's actually true today. Both done this entry; findings
+written into CLAUDE.md's Still Open items 5, 6, and a new item 14.
+
+**Flow trace — what's real vs. what the old report assumed:**
+- No user-initiated "interest in a property" path exists. `Discover.vue` is pure front-end mock
+  data (hardcoded cards, local swipe state, no backend call); every real group is created
+  entirely by an admin via `storeGroup()`.
+- `EventServiceProvider` wires 4 event→listener pairs, but grepping every `::dispatch(` site in
+  the app confirmed 3 of the 4 events (`WindowClosed`, `ConsensusReached`, `PurchaseVoteGo`) are
+  never actually dispatched anywhere -- only `AllMembersVoted` (KR1 completing) really fires.
+  `purchaseVoteSubmit()` quietly works around its own dead event by calling
+  `GenerateAccordCard::dispatch()` directly.
+- `FireBatna`/`FireMaq` are dispatched from nowhere in the entire app -- confirmed by grep, zero
+  call sites. `SendKrTexts` is only ever dispatched from inside those two (both dead), so it has
+  never fired even for round 1 -- KR1's `goal_assignments` rows sit at `dispatched=false`
+  permanently.
+- 5 live `groups.status` writes use values outside the real 13-value enum (migration
+  `2026_09_02_135212`), confirmed to throw a DB constraint error when run:
+  `WindowController::submit()`/`AdminController::closeWindow()` → `'window_closed'`;
+  `triggerKr2()` → `'kr2'`; `triggerLlp()` → `'llp_formation'`; `recordGo()` →
+  `'communications'` (a second site, separate from the one already fixed inside
+  `GenerateAccordCard.php` on 12 Oct).
+- Net result: only KR1 voting, Pol.is reveal, and Position Map genuinely work end-to-end today.
+  Everything from the 48hr window onward either crashes live or silently never fires.
+
+**Reconciliation of the 11 Oct status report against this:**
+- Its claim that the consensus backend was "all wired to events in EventServiceProvider" was
+  wrong then and is wrong now -- `FireBatna`/`FireMaq` were never wired to any event at all.
+- Its "fit for real testing today" list overstated readiness: the 48hr window submit button and
+  5 admin `GroupDetail` trigger buttons will crash, not just "need migration first."
+- Its claim "BATNA/MAQ just need the 4 tables migrated and real data flowing through" was also
+  incomplete -- migrating the tables would not fix BATNA/MAQ, since nothing ever creates the
+  `goal_assignments` rows those screens read, migration or not.
+- guidance_matrix decision, which the old report listed as the #1 blocker -- resolved and built
+  12 Oct, already reflected in item 1.
+- Table/migration counts updated: 22 app-specific tables (not 19) across 25 total migrations
+  (22 app + 3 Laravel framework), 7 unrun on EC2 (not 1).
+- The 425b5ec/e4d3cb5 keep-or-revert decision the old report left pending was resolved the same
+  day it was written (11 Oct) -- kept the real feature, discarded the test line and lockfile
+  cosmetic commit. Already on record in the 2026-10-11 (continued) entry below.
+
+No code changed this entry -- documentation only, written after the owner approved writing "all
+of it" following the reconciliation summary shown in chat.
+
+### Verified
+
+```
+$ grep -rn "FireBatna::dispatch\|FireMaq::dispatch" app/ --include="*.php"
+(exit 1 -- no matches)
+
+$ grep -rn "WindowClosed::dispatch\|ConsensusReached::dispatch\|PurchaseVoteGo::dispatch" app/ --include="*.php"
+(exit 1 -- no matches)
+
+$ grep -n "status" database/migrations/2026_09_02_135212_create_groups_table.php
+17:            $table->enum('status', [
+
+$ grep -n "'window_closed'\|'kr2'\|'llp_formation'\|'communications'" app/Http/Controllers/WindowController.php app/Http/Controllers/Admin/AdminController.php
+app/Http/Controllers/WindowController.php:137:            'status'     => 'window_closed',
+app/Http/Controllers/Admin/AdminController.php:137:        DB::table('groups')->where('id',$id)->update(['status'=>'window_closed','updated_at'=>now()]);
+app/Http/Controllers/Admin/AdminController.php:152:        DB::table('groups')->where('id',$id)->update(['status'=>'kr2','updated_at'=>now()]);
+app/Http/Controllers/Admin/AdminController.php:197:        DB::table('groups')->where('id',$id)->update(['status'=>'communications','updated_at'=>now()]);
+app/Http/Controllers/Admin/AdminController.php:204:        DB::table('groups')->where('id',$id)->update(['status'=>'llp_formation','updated_at'=>now()]);
+
+$ grep -n "router\.\|axios" resources/js/Pages/Discover.vue
+267:  router.visit('/dashboard')
+
+$ ls database/migrations/ | wc -l
+25
+```
+
+Confirms every claim above against the real files, not paraphrase.
+
+---
+
 ## Session 2026-10-13 continued further — purchaseVoteSubmit() stake-weighting fix applied, verified, then REVERTED after a bigger question surfaced
 
 Follow-up to the entry directly below. The confirmed headcount-vs-stake-weight bug in

@@ -575,6 +575,15 @@ every time, no exceptions.
      building: at minimum a group-scoped message/document table (sender, body/file, timestamp)
      and a feed UI -- not attempted here without that decision, since it's new scope, not a bug
      fix.
+   - **[NEW 13 Oct 2026] 4 more invalid `groups.status` writes found, beyond `'valuation'`/
+     `'communications'` above -- confirmed by reading the real 13-value enum
+     (migration `2026_09_02_135212`) against every live write site.** All five throw a real
+     DB constraint error the moment that code path runs, not a silent no-op:
+     `WindowController::submit()` (the member-facing 48hr-window submit button) and
+     `AdminController::closeWindow()` both write `'window_closed'`; `triggerKr2()` writes
+     `'kr2'`; `triggerLlp()` writes `'llp_formation'`; `recordGo()` writes `'communications'`
+     -- a second, separate live site from the one already fixed inside
+     `GenerateAccordCard.php`. None of these five values exist in the enum. Not yet fixed.
 6. **[DONE]** Queue-worker infra question, found while investigating item 4: `QUEUE_CONNECTION=
    database` (`.env.example`/`config/queue.php`'s own default) -- every `ShouldQueue` job in
    this app (`GenerateAccordCard`, `FireGoalEngine`, `FireBatna`, `FireMaq`) only ever actually
@@ -584,6 +593,16 @@ every time, no exceptions.
    forever and nothing in the GOAL-engine/Accord-card pipeline ever actually fires in
    production. Needs confirming on the EC2 box directly (`sudo systemctl status <worker
    service>` or equivalent), not something checkable from a sandbox.
+   - **[NEW 13 Oct 2026] Correction -- the worker question turned out not to be the real
+     bottleneck for `FireBatna`/`FireMaq`.** Confirmed by grepping every `::dispatch(` call site
+     in the app: **nothing anywhere ever dispatches `FireBatna` or `FireMaq`** -- not an event,
+     not a controller, not another job. `AdminController::triggerBatna()`/`sendMaq()` only flip
+     `groups.status`; they never create the `goal_assignments` rows that `Batna.vue`/`Maq.vue`
+     read. A queue worker running on EC2 would not fix this -- there is nothing queued to run.
+     Same for `SendKrTexts`: it's only ever dispatched from inside `FireBatna`/`FireMaq` (both
+     dead), so it has never fired even for round 1 -- KR1's `goal_assignments` rows sit at
+     `dispatched=false` permanently, and the WhatsApp-send placeholder inside it
+     (`Log::info(...)`, real API call never wired) has never actually executed in production.
 7. `escrow_records` — migration builds a genuinely well-designed schema (Razorpay order/payment
    ids, a `dormant→pending→held→release_requested→released/refunded/referred_back` status
    workflow, requester/approver/remarks) but has ZERO code anywhere reading or writing it
@@ -651,3 +670,39 @@ every time, no exceptions.
     found there. The one real, concrete finding is the stake-weighting bug now folded into item
     3 above (`purchaseVoteSubmit()` should be stake-weighted like the rest of the engine, not a
     headcount ratio) -- not yet coded.
+14. **[NEW 13 Oct 2026] Full buy-process-flow trace, user's request ("what happens from a user
+    showing interest in a listed property" through to purchase) -- confirmed the automatic
+    stage-progression wiring is structurally broken, well beyond the enum gaps in items 5/6
+    above.** Read every controller/job/event in the chain directly, not inferred from this file:
+    - **No user-initiated path from "browsing a property" to "forming a group" exists.**
+      `Discover.vue` (the swipe-card screen) is pure front-end mock data -- hardcoded cards,
+      local swipe state, no backend call at all; "Begin Your Investment Journey" just navigates
+      to `/dashboard`. Every real group today is created entirely by an admin
+      (`AdminController::storeGroup()`), hand-picking members and stakes. Not a bug -- just
+      confirming the gap explicitly, since it reads as more built than it is.
+    - **`EventServiceProvider` wires 4 event -> listener pairs
+      (`AllMembersVoted->TriggerGoalEngine`, `WindowClosed->TriggerRecalculate`,
+      `ConsensusReached->TriggerValuationQ`, `PurchaseVoteGo->TriggerAccordCard`) -- but 3 of
+      the 4 events are never actually dispatched anywhere in the app** (confirmed by grepping
+      every `::dispatch(` site). Only `AllMembersVoted` (KR1 completing) really fires.
+      `purchaseVoteSubmit()` works around its own dead event by calling
+      `GenerateAccordCard::dispatch()` directly -- the one place in the app that does this.
+    - Net effect, confirmed by tracing each stage: **only KR1 voting, Pol.is reveal, and
+      Position Map genuinely work end-to-end today.** Everything from the 48hr window onward is
+      either a live DB crash (item 5's five invalid enum writes) or a stage that silently never
+      fires (BATNA, MAQ, Valuation Q -- item 6's dispatch gap; KR2's `triggerKr2()` is also a
+      crash, not just unimplemented). Migrating the 4 pending voter-response tables, by itself,
+      would not fix BATNA/MAQ -- the screens would still render empty, because nothing creates
+      the `goal_assignments` rows they read.
+    - Reconciled against the pre-Claude-Code status report from 11 Oct 2026 (the "what's done /
+      what remains" summary from the session that built the voter screens): that report's claim
+      "FireBatna, FireMaq... all wired to events in EventServiceProvider" was not accurate then
+      and is not accurate now -- `FireBatna`/`FireMaq` were never wired to any event. Its "fit
+      for testing today" list also overstated readiness: the 48hr self-correction window submit
+      button and 5 separate admin `GroupDetail` trigger buttons will throw a real DB error when
+      clicked, not just "need the new tables migrated first."
+    - Current real table/migration count, for the record: 22 app-specific tables (the 19
+      documented above, plus `guidance_content`/`vote_history` from item 1's build, plus the 4
+      voter-response tables) across 25 total migration files (22 app + 3 Laravel framework), 7
+      of which are still unrun on EC2 -- not 19 tables / 1 pending migration as the 11 Oct report
+      had it.
