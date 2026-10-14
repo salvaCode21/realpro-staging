@@ -12,6 +12,186 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-14 — Checkpoint 2 + MAQ/BATNA rebuild pushed; Purchase Vote retired by owner decision; seller/chat/threshold-pinning/group-added-questions designed, none yet built; vote_history gaps fixed (not yet pushed)
+
+Picked up from Checkpoint 1 (property interest → admin approval → group formation, pushed
+`8dca9e7`). This entry covers: finishing and pushing Checkpoint 2, a full MAQ/BATNA rebuild
+built on top of it in the same push, three further rounds of owner clarification that settled
+real architecture questions left open in the previous entry, and a record-keeping fix — all
+grounded in real Postgres 16 verification, same discipline as every prior entry.
+
+### Checkpoint 2 — pushed as part of `5c1a138`
+
+`recordGo()`'s invalid `'communications'` status fixed to `'agreement'`; `triggerBatna()`/
+`sendMaq()`/`triggerValuation()` now actually dispatch `FireBatna`/`FireMaq`/`FireValuationQ`
+(previously only flipped `groups.status` — confirmed by grep these jobs had never run);
+`db_questions` lookups made group-scoped everywhere (`VoteController`, `WindowController`,
+`PolisController`, `VoterController`, `FireGoalEngine`, `FireBatna`, `FireMaq`,
+`RecalculateConsensus`), with an explicit VAL/PUR exclusion guard on the KR1/window/Pol.is paths;
+`GroupController::getNextAction()`'s broken reserve-list/purchase-vote URLs fixed, `stake_
+reconciliation` case added; `RecalculateConsensus` rewritten onto the real `group_consensus`
+columns (previously wrote to nonexistent `compatible_pct`/`threshold`/`is_resolved`/
+`winning_option_id` and matched a nonexistent `round` column — would have crashed on first real
+run), now counts every member's latest vote across rounds instead of excluding non-revisers, and
+transitions `groups.status` to `stake_reconciliation` once every DB question resolves;
+`FireValuationQ`'s identical `is_resolved`→`status` column fix; `FireGoalEngine`/`FireBatna`'s
+`goal_assignments` writes fixed to the real columns (`kr_text_final`/`voter_moved_after`/
+`goal_label`, not the nonexistent ones they wrote before — caught by actually executing
+`VoteController::store()` via tinker, not by `php -l`); the 5-value `groups.status` enum fix
+(`window_closed`/`kr2`/`stake_reconciliation`/`valuation`/`llp_formation` — these were being
+written by live code before the enum had them, a real DB-constraint crash, item 5's finding from
+the previous entry).
+
+### MAQ/BATNA full rebuild — same push
+
+Owner walked through several rounds of refining what BATNA/MAQ should actually do, each round
+checked against the real screen code/text (`Batna.vue`/`Maq.vue`) rather than assumed, and
+checked for logical consistency with concrete numeric examples before being accepted. Settled
+design: for each DB question, offer MAQ to every non-aligned member at once (not sequentially);
+if the aligned+yes bloc's full-pool stake reaches `maq_threshold_pct` (config, default 75%),
+remaining objectors move to reserve, no further negotiation; if not, try excluding only the
+single lowest-stake objector (never cascading to exclude more) and check again, gated by
+`min_consensus_bloc_pct` (config, default 50%) so a minority can't outvote a majority into
+reserve; if that still falls short, nothing is forced — status quo holds, history retained for
+the next BATNA/MAQ run. This directly resolves the denominator question left open in the
+previous entry's item 3: the denominator is always the full original 100%, and only ever shrinks
+through this one explicit, gated exclusion event — never silently.
+
+Built: `FireMaq.php` rewritten to trigger off `batna_responses` (what `batnaSubmit()` actually
+writes) instead of a `votes.round=3` row that is never written — confirmed this was the reason
+MAQ had never actually fired before, a different root cause from the dispatch-wiring gap already
+on record. `VoterController::evaluateMaq()`/`reserveForQuestion()` implement the resolution
+above, re-run after every MAQ response (resolution happens "in real time," not on a batch
+timer, per the owner). `StakeFillController` (new) is the shared voluntary stake-increase
+mechanism — any active member may submit `increase_pct`, applied chronologically as requests
+arrive, each capped against the gap remaining at that moment so the request that closes it lands
+exactly on 100%; used both for this exclusion's resulting gap and for a group-formation/
+interest-approval shortfall. Also fixed while rebuilding this: `batna()`/`maq()` were reading a
+nonexistent `personalised_text` column instead of the real `kr_text_final` — BATNA/MAQ notice
+text had been silently blank on screen this whole time, confirmed by checking the read side
+against the write side directly. `approveInterest()` had no overflow check at all (unlike
+`storeGroup()`'s existing one) — fixed.
+
+### Owner clarification rounds — three real architecture questions settled
+
+1. **Purchase Vote retired.** Owner's own words: "purchase vote journey starts after two things
+   are achieved: (i) the structured consensus... 90%... or 75% if diluted... (ii) 100% share are
+   achieved... AFTER THIS THERE IS NO VOTE. IT MOVES AS A PROCESS FOR BUY PROCESS. THE GROUP
+   CHAT ONBOARDS THE SELLER IN THAT CHAT GROUP AND THEY DISCUSS THE NEGOTIATION, TERMS ETC."
+   This resolves the previous entry's item 3 question directly — no second vote.
+   `purchase_votes`/`PurchaseVote.vue`/`purchaseVoteSubmit()` confirmed dead going forward, not
+   yet removed from code.
+2. **Seller onboarding.** Seller registers as a normal platform user; admin adds them to the
+   specific group once DB consensus + 100% stake are both finalized. A `member_role`/stake-math
+   safeguard was initially proposed for this, then found unnecessary by re-checking
+   `storeGroup()`'s own existing "Welcome aboard" chat message — it already inserts with the
+   admin's user id, which is never a `group_members` row, proving chat participation is already
+   decoupled from stake/consensus accounting. Corrected in chat before any code was written.
+3. **Threshold pinning.** Owner: "the 90% and 75% are admin given values... but the group which
+   started with what 90%/75% value get run by that historic value." Confirmed real gap:
+   `consensus_threshold`/`maq_threshold_pct`/`min_consensus_bloc_pct` are all read live today: an
+   admin changing a default later would retroactively shift every in-progress group. Not yet
+   built — needs a per-group snapshot taken at formation.
+
+Also settled, lower-stakes: a real chat feature needs building (`group_messages` is a table with
+one seeded message, no controller/route/screen at all), with messages tagged by a server-
+determined `sender_role` (owner/admin/seller) — admin-side messages display as **"Coordinator"**,
+not a named individual, so any staff account can fill that role; group-added questions get a
+concrete workflow (member-or-admin floats a question, group votes it in stake-weighted at 75%,
+admin manually populates it); `Discover.vue` vs `Properties/Browse.vue` resolved as two
+*intentional* UI skins (Gen-Z swipe vs. millennial plain) over the identical business flow, with
+a concrete, confirmed problem found while checking it: `GroupHome.vue`'s only "Browse properties"
+button points at `/discover` (the fake, unwired one) — nothing in the app links to `/properties`
+(the real one) at all.
+
+### Record-keeping — two real gaps found and fixed (not yet pushed)
+
+Owner: "the records have to be kept for each stage of response: share, initial, kr1, kr2, any
+change by self at any point, share changes to, batna, maq... this is essential to check if
+things are working OK... if any complaint/grievance on website misbehaving." Checked the
+existing `vote_history`/`RecordsVoteHistory` mechanism (built 12 Oct, already covering KR1/
+BATNA/MAQ) against this list directly rather than assuming coverage — found two real gaps:
+`WindowController::submit()` (48hr revisions) and `StakeFillController`/`AdminController`'s
+`storeGroup()`/`approveInterest()` (stake changes, initial share) wrote nothing to `vote_history`
+at all. All three fixed and verified live. **Not yet pushed** — see commits table below.
+
+### Documentation pass
+
+This entry + a full CLAUDE.md update (Stage Flow table, Database Schema section — added the
+previously-undocumented `vote_history`/`property_interests`/`group_messages` tables and the
+`groups`/`group_members`/`db_questions` column additions, a new "Admin-Configurable Settings"
+section for `config/consensus.php`, a new "Stake Fill" section, the Discover/Properties
+resolution, and Still Open items 15/16) written and double-checked against this session's actual
+commits/code before being pushed — per the owner's explicit instruction this round: docs first,
+double-checked, pushed; the next checkpoint's build starts only after.
+
+### Verified
+
+```
+$ git log --oneline -3
+5c1a138 Rebuild consensus-engine wiring: dispatch fixes, group-scoped questions, stake-weighted MAQ
+8dca9e7 Checkpoint 1: property interest, admin approval, group formation
+ba4a08e Add schema for property-interest group formation, chat, stake reconciliation
+
+$ git diff --stat HEAD~1 HEAD
+ app/Http/Controllers/Admin/AdminController.php |  30 +++++-
+ app/Http/Controllers/GroupController.php       |   7 +-
+ app/Http/Controllers/PolisController.php       |   6 +-
+ app/Http/Controllers/StakeFillController.php   |  59 ++++++++++++
+ app/Http/Controllers/VoteController.php        |  10 +-
+ app/Http/Controllers/VoterController.php       | 126 ++++++++++++++++++++-----
+ app/Http/Controllers/WindowController.php      |  16 +++-
+ app/Jobs/FireBatna.php                         |  40 +++++---
+ app/Jobs/FireGoalEngine.php                    |  22 ++++-
+ app/Jobs/FireMaq.php                           |  40 +++++---
+ app/Jobs/FireValuationQ.php                    |   9 +-
+ app/Jobs/RecalculateConsensus.php              | 106 ++++++++++++++++-----
+ config/consensus.php                           |  10 ++
+ routes/web.php                                 |   3 +
+ 14 files changed, 394 insertions(+), 90 deletions(-)
+
+$ git push origin main
+   8dca9e7..5c1a138  main -> main
+
+$ git status --short     (immediately before this entry's own docs commit; vote_history fixes
+                           still pending, not part of this push)
+ M app/Http/Controllers/Admin/AdminController.php
+ M app/Http/Controllers/StakeFillController.php
+ M app/Http/Controllers/WindowController.php
+```
+
+Plus, from the MAQ/BATNA rebuild's own verification pass (disposable Postgres 16, created and
+torn down within the session, same role/database-drop discipline as every prior entry):
+4 numeric scenarios reproduced through the real `VoterController::maqSubmit()`/`evaluateMaq()`
+end to end — outright success (90% full pool), a single-tier trial exclusion (70%→77.8% after
+excluding the one lowest-stake objector, with the other, larger "no" voter correctly left
+active — no cascading), a genuinely-stuck case (45%, still <75% even excluding the smallest,
+nothing forced), and the `min_consensus_bloc_pct` floor correctly blocking an exclusion that was
+mathematically viable but would have let a 45%-stake minority exclude a 55%-stake majority.
+`StakeFillController`'s overshoot-capping (a request for more than the remaining gap lands
+exactly on 100%) and the `approveInterest()` overflow fix were also exercised live. Test
+role/database dropped and `.env` removed after each pass, same as every prior entry.
+
+### Commits this entry
+
+| Hash | What | Permission |
+|---|---|---|
+| `5c1a138` | Checkpoint 2 + MAQ/BATNA rebuild (14 files) | Yes — explicit ("push to github all pending") |
+| (pending) | 3 `vote_history` logging fixes (`WindowController`/`StakeFillController`/`AdminController`) | Not yet requested |
+| (this entry) | session.md + CLAUDE.md update | Yes — explicit ("update... double check... push it") |
+
+### Next
+
+Owner's explicit instruction: build only after this doc update is pushed. Queued next
+(consolidated into one checkpoint, per the owner's "do not confuse" clarification sequence):
+threshold pinning (per-group snapshot of `consensus_threshold`/`maq_threshold_pct`/
+`min_consensus_bloc_pct`), seller onboarding (`groups.seller_user_id`), a real group chat
+(`GroupMessageController` + screen + `sender_role`), and retiring `purchase_votes`/
+`PurchaseVote.vue` in favor of dispatching `GenerateAccordCard` from the moment
+`StakeFillController` closes the last gap to 100%.
+
+---
+
 ## Session 2026-10-13 continued further still — full buy-process-flow trace; old 11 Oct status report reconciled against real code
 
 Owner asked for the complete buy process flow, from a user showing interest in a listed

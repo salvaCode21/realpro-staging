@@ -30,24 +30,29 @@ consensus engine to align members on three deal-breaker questions before purchas
 
 ## Consensus Engine — Stage Flow
 
-KR1 → Pol.is → Doodle → 48hr window → KR2 → BATNA → MAQ → Valuation Q → Purchase Vote → GO → Accord Card
+**[REBUILT 14 Oct 2026]** KR1 → Pol.is → Doodle → 48hr window → KR2 → BATNA → MAQ → **stake
+reconciliation** → buy process (seller onboarded, no vote) → Accord Card.
+
+"Purchase Vote" as a separate GO/NO-GO poll is **retired by owner decision** (14 Oct 2026, see
+Still Open #15) — not yet removed from code, but confirmed dead: the buy decision is the moment
+every applicable DB question resolves (90% straight, or the diluted MAQ-compromise bar) AND the
+group's stake is back at 100%. After that there is no further vote; it becomes a process (seller
+added to the group's chat for price/terms negotiation, then a normal deal close).
 
 | Stage | Round | Who receives | Threshold | groups.status value |
 |---|---|---|---|---|
 | KR1 | 1 | All voters | — (GOAL engine fires) | voting / goal_fired |
-| 48hr self-correction | 2 | All voters | — | window_open |
-| KR2 | 2 | All voters | 90% weighted | goal_fired |
-| BATNA | 3 | Non-anchor voters | — (positive direction check) | batna |
-| MAQ | 4 | BATNA non-movers only | 75% of cast votes | maq |
-| Valuation Q | — | All active members | 80% weighted by stake | (not in enum — gap) |
-| Purchase Vote | — | All active members | 75% of active group | purchase_vote |
+| 48hr self-correction | 2 | All voters | — | window_open → window_closed |
+| KR2 | 2 | All voters | 90% weighted | kr2 → goal_fired |
+| BATNA | 3 | Non-anchor voters (writes to `batna_responses`, not `votes`) | — | batna |
+| MAQ | 4 | Non-anchor-after-BATNA voters | `maq_threshold_pct` (config, default 75%) full-pool stake-weighted; single-tier lowest-stake-objector exclusion trial gated by `min_consensus_bloc_pct` (config, default 50%) if full pool falls short | maq → stake_reconciliation (once any exclusion happens) |
+| Stake reconciliation | — | Any active member (voluntary, chronological, capped) | gap closed to exactly 100% | stake_reconciliation → active |
+| Buy process (no vote) | — | Seller + members, via group chat | — (process, not a threshold) | NOT YET BUILT — see Still Open #15 |
 | Accord Card | — | All | — | agreement |
 
-MAQ does NOT fire when:
-- Voter already at anchor (GOAL-E handles)
-- Voter showed positive direction movement in BATNA
-- Voter is on DB1 option (d) self-ownership (GOAL-D pathway)
-- Voter already answered MAQ=YES on that question in a prior round
+MAQ's old per-individual trigger model (checked at BATNA-vote time: at-anchor / positive-
+direction / DB1-option-d / already-yes) is retired — rebuilt 14 Oct 2026 into the stake-weighted
+Phase 1-3 model above. See Still Open #15 for full detail and what's still not pinned down.
 
 ---
 
@@ -84,11 +89,26 @@ UUID PK. Core group record.
 - property_city varchar(50) nullable
 - property_type varchar(30) nullable — residential/commercial/mixed
 - property_cost decimal(12,2) nullable — current agreed cost in INR
-- status enum(14): forming, active, voting, polis_shown, doodle_shown, window_open, goal_fired, batna, maq, purchase_vote, seller_discussion, agreement, complete (note: valuation missing — gap)
+- status enum(19) as of migration `2026_10_14_000001`: forming, active, voting, polis_shown,
+  doodle_shown, window_open, goal_fired, batna, maq, purchase_vote, seller_discussion, agreement,
+  complete, **window_closed, kr2, stake_reconciliation, valuation, llp_formation** (5 added 14
+  Oct 2026 — these 5 values were being written by live code before the enum had them, a real
+  DB-constraint crash; see Still Open #5, now fixed)
 - total_stake_allocated decimal(5,2) default 0
 - creation_permitted bool default false
 - permitted_at timestamp nullable
 - permitted_by UUID nullable
+- property_id UUID nullable FK → properties (added 14 Oct 2026, migration `2026_10_14_000002`)
+- business_head_user_id UUID nullable FK → users (added 14 Oct 2026, same migration — the admin
+  who approved the group into existence)
+- seller_user_id UUID nullable FK → users — **NOT YET BUILT**, design settled 14 Oct 2026 (see
+  Still Open #15): set by admin once DB consensus + 100% stake are both finalized; the seller is
+  a real registered platform user, added to the group's chat at that point, never a
+  `group_members` row (no stake, not part of consensus)
+- **Still open, not yet built**: per-group snapshot of the thresholds that applied at formation
+  time (`consensus_threshold` per DB question, `maq_threshold_pct`, `min_consensus_bloc_pct`) —
+  owner requirement (14 Oct 2026): a group must keep running on the historic values in effect
+  when it started, even if admin changes the defaults later for new groups. See Still Open #15.
 
 ### group_members
 UUID PK. One row per user per group.
@@ -99,10 +119,13 @@ UUID PK. One row per user per group.
 - stake_inr_input decimal(12,2) nullable
 - stake_entered_as_inr bool default false
 - anonymous_label varchar(10) — M1/M2/M3/M4/M5
-- status enum: active, waiting_list, reserve_list, exited
+- status enum: active, waiting_list, reserve_list, exited, **exit_request_pending** (added 14
+  Oct 2026, migration `2026_10_14_000005`)
+- stake_confirmed_at timestamp nullable (added same migration)
 - waiting_list_questions JSON nullable
 - maq_accepted JSON nullable
-- joined_at timestamp
+- joined_at timestamp — doubles as the registration-priority order for the stake-fill mechanism
+  (first-joined gets first priority); see `StakeFillController` below
 - Unique: (group_id, user_id), (group_id, anonymous_label)
 
 ### db_questions
@@ -111,9 +134,16 @@ UUID PK. Seeded via xlsx import.
 - label varchar(100)
 - question_text text
 - anchor_option_code varchar(5)
-- consensus_threshold decimal(5,2) default 90.00
+- consensus_threshold decimal(5,2) default 90.00 — **read live by the engine today, not pinned
+  per group**; see the groups table note above and Still Open #15
 - sequence smallint
 - is_active bool
+- group_id UUID nullable FK → groups, cascade delete (added 14 Oct 2026, migration
+  `2026_10_14_000006`) — NULL = global catalog (DB1/DB2/DB3/VAL/PUR), set = an admin-added,
+  group-scoped ad-hoc question. Every engine query (`VoteController`, `WindowController`,
+  `PolisController`, `VoterController`, `FireGoalEngine`, `FireBatna`, `FireMaq`,
+  `RecalculateConsensus`) was made group-scoped against this column on 14 Oct 2026 — previously
+  every query was hardcoded to the global DB1-3 set only.
 
 ### options
 UUID PK. Seeded via xlsx import. Options per question (a–h).
@@ -249,7 +279,86 @@ UUID PK. unique(group_id, member_id, question_id). response enum(yes/no).
 UUID PK. unique(group_id, member_id). option_id FK. increment_pct decimal(5,2). stake_weight decimal(5,2). is_current bool.
 
 ### purchase_votes (NOT YET RUN ON EC2)
-UUID PK. unique(group_id, member_id). vote enum(go/no). reason text nullable.
+UUID PK. unique(group_id, member_id). vote enum(go/no). reason text nullable. **Retired by owner
+decision 14 Oct 2026** — see Still Open #15. Not yet removed from code; dead going forward.
+
+### vote_history (built 12 Oct 2026, migration `2026_10_12_000002` — undocumented in this
+section until 14 Oct 2026 despite being in real use since the Guidance Matrix build)
+UUID PK. Append-only audit log — every stage of a member's journey, for correctness-checking
+and grievance/complaint review (owner requirement, 14 Oct 2026: "essential to check if things
+are working OK... if any complaint/grievance on website misbehaving").
+- member_id, group_id UUIDs
+- question_code varchar nullable, round smallint nullable, option_code varchar nullable — all
+  null for non-question events (e.g. a stake change)
+- response_type varchar — free-form tag: `vote` (KR1 + 48hr window revisions), `batna`, `maq`,
+  `stake_initial` (at group formation / interest-approval), `stake_change` (via
+  `StakeFillController`)
+- response_value varchar nullable — option code for votes; `"{old} -> {new}"` for stake changes;
+  the raw stake_pct for `stake_initial`
+- deviance_score smallint nullable
+- recorded_at, created_at, updated_at timestamps
+- Write sites as of 14 Oct 2026: `VoteController::store()` (KR1),
+  `VoterController::batnaSubmit()`/`maqSubmit()`, `WindowController::submit()` (48hr revisions —
+  added 14 Oct 2026, was missing entirely before: a real gap, revisions left no trail),
+  `StakeFillController::store()` (added 14 Oct 2026 — was missing entirely), `AdminController::
+  storeGroup()`/`approveInterest()` (added 14 Oct 2026 — initial share assignment was unlogged).
+  **These three additions are verified against real Postgres but NOT YET PUSHED** — see Still
+  Open #16.
+- `RecordsVoteHistory` trait (`app/Traits/RecordsVoteHistory.php`) is the single write path —
+  every controller above uses the same `recordVoteHistory()` method, never a raw insert.
+
+### property_interests (built 14 Oct 2026, migration `2026_10_14_000003` — undocumented in this
+section until now despite being live since Checkpoint 1)
+UUID PK. The pre-group interest-expression holding table.
+- property_id, user_id UUIDs
+- requested_stake_pct decimal(5,2)
+- status enum: pending, approved, rejected
+- group_id UUID nullable — filled only at approval (`approveInterest()`), always null going in;
+  looking it up by `property_id` instead of this column was a real bug found and fixed in
+  Checkpoint 1 (every 2nd approval on the same property was creating a duplicate group)
+- decided_by, decided_at
+
+### group_messages (built 14 Oct 2026, migration `2026_10_14_000004` — table only; **no
+controller, no route, no screen exist yet** — see Still Open #15)
+UUID PK. Group chat.
+- group_id, sender_user_id UUIDs
+- body text, attachment_url nullable
+- Confirmed 14 Oct 2026: chat participation is already decoupled from `group_members` —
+  `AdminController::storeGroup()`'s "Welcome aboard" seed message inserts with the admin's own
+  user id, which is never a `group_members` row. This is why the seller doesn't need a
+  `group_members` row either (see Still Open #15) — a `sender_role` column (`owner`/`admin`/
+  `seller`), server-determined and never client-supplied, is the planned addition, not a new
+  participants table.
+
+---
+
+## Admin-Configurable Settings (`config/consensus.php`)
+
+Named, env-adjustable values instead of hardcoded numbers — owner requirement: "these are
+variables which admin may be changing from time to time," not magic numbers in code.
+- `max_group_members` (default 20, `MAX_GROUP_MEMBERS`) — added 14 Oct 2026, pre-dates this
+  session's MAQ rebuild.
+- `maq_threshold_pct` (default 75, `MAQ_THRESHOLD_PCT`) — the MAQ compromise bar, separate from
+  each DB question's own `consensus_threshold` (90%).
+- `min_consensus_bloc_pct` (default 50, `MIN_CONSENSUS_BLOC_PCT`) — the floor: the aligned+yes
+  bloc must hold at least this much stake before a single lowest-stake objector can be excluded
+  via MAQ's Phase 3 trial. Prevents a minority from outvoting a majority into reserve.
+- **Both added 14 Oct 2026. Still open: these are read live from config, not pinned per group —
+  see Still Open #15.**
+
+## Stake Fill (`StakeFillController`, built 14 Oct 2026)
+
+Shared mechanism for closing a gap to 100% stake — used both for a group-formation/interest-
+approval shortfall and for the gap a MAQ Phase 3 exclusion leaves behind. Any active member may
+submit `increase_pct`; applied chronologically as requests arrive (no batching), each one capped
+against whatever gap remains at that moment, so the request that closes the gap lands exactly on
+100% even if it asked for more. If nobody fills it, nothing is forced — the group simply stays
+open, normally closed instead by new members via the `property_interests` approval pipeline.
+Route: `POST /groups/{id}/stake-fill`. Logs every change to `vote_history` (`stake_change`).
+
+Real, separate gap found and fixed in the same session: `AdminController::approveInterest()` had
+no overflow check at all (unlike `storeGroup()`'s existing `>100` rejection) — an approval could
+silently push a group's total stake past 100%. Fixed 14 Oct 2026.
 
 ---
 
@@ -294,6 +403,26 @@ Bug fixed 2026-10-11: $vSeq++ replaces array_search for option_values sequence.
 
 accordSign() is a stub — touches group_member.updated_at only.
 valuationQ() has hardcoded fallback options (A=SDCR, B=CMA, C=Professional, D=Increment) if no VAL question in db_questions.
+
+### Property browsing — two screens exist, by design, not accident (resolved 14 Oct 2026)
+
+| Screen | Vue file | Backed by | Status |
+|---|---|---|---|
+| Discover (swipe) | Pages/Discover.vue | nothing — hardcoded mock cards, no backend call | Real, but not wired to real data yet |
+| Properties (plain list) | Pages/Properties/Browse.vue + Show.vue | real `PropertyController`/`PropertyInterestController`, built Checkpoint 1 | Fully real and working |
+
+Owner confirmed (14 Oct 2026) these are two **intentional** UI skins over the identical business
+flow and process — the swipe/gamified `Discover.vue` for Gen-Z-style users, the plain
+`Properties/Browse.vue` for millennial-style users — with the user choosing their preferred flow,
+not an accident of two separate builds. **Concrete, confirmed problem right now**: the only
+in-app button leading to either screen — `GroupHome.vue`'s "Browse properties →" — points at
+`/discover`, the fake one; nothing links to `/properties`, the real one, at all. A real user
+today would land on a convincing-looking screen that records nothing. **Not yet built**: a
+per-user UI-flow preference (natural fit: alongside `liquidity_tier`/`investment_interest`/
+`joint_preference` in `ProfileSetup.vue`), rewiring `Discover.vue` off its mock data onto the
+real `PropertyController`/`PropertyInterestController` backend while keeping its swipe
+presentation, and routing "Browse properties" by that stored preference instead of the
+hardcoded `/discover`. See Still Open #15.
 
 ---
 
@@ -472,16 +601,10 @@ every time, no exceptions.
      own legitimacy is now in question. `purchaseVoteSubmit()` is back to its original
      headcount-based check -- **this is explicitly a known-wrong state, kept deliberately
      unfixed** until the real question is resolved, not an oversight.
-   - **The real open question, not yet answered**: is "Purchase Vote" meant to be its own
-     distinct stage at all (matching this file's own "Consensus Engine — Stage Flow" table,
-     which lists it as a separate step after KR1→Pol.is→Doodle→Window→KR2→BATNA→MAQ→Valuation
-     Q) -- or should the buy simply BE the moment DB1/DB2/DB3's consensus stake % (via
-     `votes`/`group_consensus`) crosses its own threshold, with no second vote layered on top?
-     This is the same underlying gap already recorded in item 4 below (`group_consensus.status`
-     never set to `'resolved'`, DB1-3's answers never written to `accord_records`) -- today's
-     exchange sharpens it further: the fix may not be "make Purchase Vote correct," it may be
-     "Purchase Vote as a separate vote might not belong in the flow at all." Needs the owner's
-     direct answer before any further code touches this area -- not guessed at.
+   - **[RESOLVED 14 Oct 2026, see item 15]** The question of whether "Purchase Vote" is its own
+     distinct stage, or whether the buy should simply be the moment DB consensus crosses
+     threshold with no second vote -- owner answered directly: **no second vote**. Full detail,
+     including what replaces it, in Still Open #15.
 4. `accordSign()` stub — owner confirmed (12 Oct 2026) the real intended flow is manual: the
    Accord Card is downloaded and shared with every member to sign/digitally-sign one by one,
    outside the platform -- so the stub not doing e-signature/blockchain is correct as designed.
@@ -509,7 +632,13 @@ every time, no exceptions.
      closing legal/contractual record doesn't actually capture what the group agreed to. Needs
      a decision on WHERE in the flow each of DB1/DB2/DB3 gets "locked in" (most likely: whenever
      a question's live consensus crosses its 90% threshold) and a real writer built for it --
-     not guessed at here.
+     not guessed at here. **[UPDATE 14 Oct 2026]** the natural write hook now exists and is
+     confirmed real: `RecalculateConsensus`'s `if ($resolved)` branch already sets
+     `group_consensus.status = 'resolved'` the instant a question crosses threshold -- the
+     missing write would sit right there. Still genuinely unanswered: is `accord_records` meant
+     to be a live running snapshot (overwritten if a later MAQ exclusion changes the mix before
+     stake reconciliation finishes) or a final lock (written once, never touched again)? Not
+     guessed at; needs the owner's call before this is built.
    - **Owner's 13 Oct 2026 clarification directly confirms and sharpens this finding, but
      doesn't close it.** The real trigger for "proceed to buy" is described as: DB1/DB2/DB3
      (and other questions voted upon) each reaching consensus among the full share-holding
@@ -648,7 +777,10 @@ every time, no exceptions.
     catalog every time it runs). There is currently zero runtime capability for an individual
     group to revise an existing question, add a new option, or raise a custom term of their
     own. Needed eventually per item 10's generalized framework; not designed or built yet --
-    schema would need real group-scoping, not guessed at blind.
+    schema would need real group-scoping, not guessed at blind. **[UPDATE 14 Oct 2026]** the
+    group-scoping half of this is now built (`db_questions.group_id`, see above) and the
+    workflow for *proposing* a new question is now specified -- see item 15's "Group-added
+    questions" bullet. Still not built: the proposal/voting mechanism itself.
 12. **[NEW 13 Oct 2026] The original design-conversation logs have NOT been read this session,
     and should be before guessing further on items 2/4/10/11 above.** Owner pointed at them
     directly ("FIRST FIND OUT WHERE THE WHOLE MANUSCRIPT OF DECISION REST"): `Claude_Log_
@@ -706,3 +838,92 @@ every time, no exceptions.
       voter-response tables) across 25 total migration files (22 app + 3 Laravel framework), 7
       of which are still unrun on EC2 -- not 19 tables / 1 pending migration as the 11 Oct report
       had it.
+15. **[NEW 14 Oct 2026] Checkpoint 2 + MAQ/BATNA rebuild pushed (`5c1a138`); Purchase Vote
+    retired by owner decision; seller onboarding, chat, group-added-questions, threshold pinning,
+    and the Discover/Properties resolution all designed this session, NONE yet built.**
+    - **Checkpoint 2, pushed**: dispatch wiring (`triggerBatna`/`sendMaq`/`triggerValuation` now
+      actually dispatch their jobs), every DB-question query made group-scoped (with an explicit
+      VAL/PUR exclusion guard on KR1/window/Pol.is), `GroupController::getNextAction()` URL
+      fixes + `stake_reconciliation` case, `RecalculateConsensus` rewritten onto real
+      `group_consensus` columns (now counts every member's latest vote across rounds, not just
+      revisers; transitions the group to `stake_reconciliation` once all DB questions resolve),
+      `FireValuationQ`'s same column-name fix, `FireGoalEngine`/`FireBatna`'s `goal_assignments`
+      column fixes (`kr_text_final`/`voter_moved_after`/`goal_label`, not the nonexistent columns
+      they wrote before), `recordGo()`'s `'communications'` -> `'agreement'` fix, the 5-value
+      `groups.status` enum fix (`window_closed`/`kr2`/`stake_reconciliation`/`valuation`/
+      `llp_formation`).
+    - **MAQ/BATNA rebuild, same push**: `FireMaq` now triggers off `batna_responses` (what
+      `batnaSubmit()` actually writes) instead of a `votes.round=3` row never written, so it had
+      never actually fired before this fix. `VoterController::evaluateMaq()` implements the real
+      resolution: full-pool stake-weighted check against `maq_threshold_pct`, falling back to a
+      **single-tier** trial that excludes only the lowest-stake objector (never cascading
+      further), gated by `min_consensus_bloc_pct` so a minority can't outvote a majority into
+      reserve. `StakeFillController` (new) is the shared voluntary stake-increase mechanism. Also
+      fixed: `batna()`/`maq()` were reading a nonexistent `personalised_text` column instead of
+      the real `kr_text_final` -- BATNA/MAQ notice text had been silently blank on screen this
+      whole time.
+    - **Verified**: all of the above exercised against real, disposable Postgres 16 (created and
+      torn down within the session) with the exact numeric scenarios discussed in chat --
+      outright MAQ success (90% full pool), a single-tier trial exclusion (70%->77.8% after
+      excluding the one lowest-stake objector, the other larger "no" voter correctly left
+      active, no cascading), a genuinely-stuck case (45%, even excluding the smallest, nothing
+      forced), and the `min_consensus_bloc_pct` floor correctly blocking an exclusion that was
+      mathematically viable but would have let a 45%-stake minority exclude a 55%-stake
+      majority. Stake-fill's overshoot-capping (a request for more than the remaining gap lands
+      exactly on 100%) also verified live.
+    - **Purchase Vote retired, owner's words**: "purchase vote journey starts after two things
+      are achieved: (i) the structured consensus... 90%... or 75% if diluted... (ii) 100% share
+      are achieved... AFTER THIS THERE IS NO VOTE. IT MOVES AS A PROCESS FOR BUY PROCESS. THE
+      GROUP CHAT ONBOARDS THE SELLER IN THAT CHAT GROUP AND THEY DISCUSS THE NEGOTIATION, TERMS
+      ETC." `purchase_votes`/`PurchaseVote.vue`/`purchaseVoteSubmit()` are confirmed dead code
+      going forward -- not yet removed. `GenerateAccordCard`'s dispatch trigger needs to move
+      from `purchaseVoteSubmit()` to the moment `StakeFillController` closes the last gap to
+      100%. NOT YET BUILT.
+    - **Threshold pinning, owner requirement, NOT YET BUILT**: "the 90% and 75% are admin given
+      values, a variable which may change... but the builds the group which started with what
+      90%/75% value get run by that historic value for that property group." Confirmed gap:
+      `db_questions.consensus_threshold` is one single global column (not per-group), and
+      `maq_threshold_pct`/`min_consensus_bloc_pct` are read live from config every time. If admin
+      changes any default later, every group already in progress would shift retroactively --
+      exactly what must not happen. Needs: a per-group snapshot of all three values taken at
+      formation time, with the engine reading the group's own snapshot from then on.
+    - **Seller onboarding, design settled, NOT YET BUILT**: seller registers as a normal
+      platform user; admin adds them to the specific group once DB consensus + 100% stake are
+      both finalized (`groups.seller_user_id`). Confirmed via re-reading `storeGroup()`'s own
+      existing "Welcome aboard" chat insert that chat participation is already decoupled from
+      `group_members` (the admin who posts that message is never a `group_members` row) -- so
+      the seller does NOT need a `group_members` row, a stake, or any `member_role` safeguard
+      against the stake/consensus math. That safeguard concern (raised, then corrected, this
+      session) was solving a problem that doesn't exist.
+    - **Group chat, design settled, NOT YET BUILT**: `group_messages` exists only as a table
+      with one seeded welcome message -- confirmed by grep, no controller, no route, no screen
+      exist. Needs: a real `GroupMessageController` + screen, and `group_messages.sender_role`
+      (`owner`/`admin`/`seller`), **server-determined, never client-supplied** (so nobody can
+      spoof the label). Admin-side messages display as **"Coordinator"** (owner's exact naming,
+      14 Oct 2026) regardless of which specific staff account is logged in -- "anyone from
+      website side" can fill that role; the chat shows the role, not the individual.
+    - **Group-added questions, design settled, NOT YET BUILT** (distinct from item 10/11's
+      broader lifecycle framework, which stays sequenced after the DB pipeline per owner: "life
+      cycle questions will be added... once the whole crucial and deal breaker questions
+      consensus resolution is formulated"): "it can be floated by any property group member or
+      admin and we can set rule that if 75% share vote agree to bring that question in db, admin
+      populates it." I.e. member-or-admin floats a question -> group votes it in (stake-weighted,
+      75% -- reusing `maq_threshold_pct` unless told otherwise) -> admin manually populates it on
+      passing. Not self-service end-to-end; admin still executes the final step.
+    - **`option_values` personalization**: owner confirmed, do after the whole checkpoint series
+      is built and pushed -- not before. No change to item 2's status.
+    - **Record-keeping, FIXED this session (see item 16 for push status)**: owner requirement,
+      "the records have to be kept for each stage of response: share, initial, kr1, kr2, any
+      change by self at any point, share changes to, batna, maq... this is essential to check if
+      things are working OK... if any complaint/grievance on website misbehaving." `vote_history`
+      + the `RecordsVoteHistory` trait already existed and covered KR1/BATNA/MAQ -- two real
+      gaps found and fixed: `WindowController::submit()` (48hr revisions) and
+      `StakeFillController`/`AdminController` (stake changes, initial share) were writing
+      nothing. All three fixed and verified live.
+    - **Discover.vue vs. Properties/Browse.vue, resolved**: see the new table in "Voter Screens
+      Built" above. Both stay, by design, not accident.
+16. **[NEW 14 Oct 2026] Three `vote_history` logging fixes verified but NOT yet pushed** --
+    `WindowController.php`, `StakeFillController.php`, `AdminController.php` (the additions
+    described in item 15's "Record-keeping" bullet). Verified live against real, disposable
+    Postgres 16 (torn down after). Awaiting explicit push permission, same standing rule as
+    always -- tracked here so this file doesn't imply they're already live on `origin/main`.
