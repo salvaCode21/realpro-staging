@@ -341,6 +341,18 @@ UUID PK. The pre-group interest-expression holding table.
   Checkpoint 1 (every 2nd approval on the same property was creating a duplicate group)
 - decided_by, decided_at
 
+### question_proposals / question_proposal_votes (built 15 Oct 2026, migration
+`2026_10_15_000001` — "Group-added questions," see Still Open #15)
+`question_proposals`: UUID PK. group_id, proposed_by (user_id) UUIDs FK. title varchar(100),
+question_text text. status enum: voting, approved, rejected, populated (default voting).
+populated_question_id UUID nullable FK → db_questions, set null on delete.
+`question_proposal_votes`: UUID PK. proposal_id FK (cascade), member_id FK → group_members
+(cascade), vote enum(yes/no). Unique: (proposal_id, member_id) — resubmitting updates the
+existing vote rather than stacking. Resolution (`QuestionProposalController::evaluateProposal()`)
+is stake-weighted against the group's own pinned `maq_threshold_pct`, re-run after every vote;
+crossing it only flips status to `approved` — admin still manually populates via
+`AdminController::populateProposal()`, never fully automated.
+
 ### group_question_thresholds (built 14 Oct 2026, migration `2026_10_14_000007`)
 UUID PK. group_id, question_id UUIDs FK. consensus_threshold_pct decimal(5,2). Unique:
 (group_id, question_id). One row per applicable DB question, populated at group formation by
@@ -447,25 +459,27 @@ Bug fixed 2026-10-11: $vSeq++ replaces array_search for option_values sequence.
 accordSign() is a stub — touches group_member.updated_at only.
 valuationQ() has hardcoded fallback options (A=SDCR, B=CMA, C=Professional, D=Increment) if no VAL question in db_questions.
 
-### Property browsing — two screens exist, by design, not accident (resolved 14 Oct 2026)
+### Property browsing — two screens exist, by design, not accident (resolved 14 Oct 2026, built & pushed 15 Oct 2026 — `dfc4151`)
 
 | Screen | Vue file | Backed by | Status |
 |---|---|---|---|
-| Discover (swipe) | Pages/Discover.vue | nothing — hardcoded mock cards, no backend call | Real, but not wired to real data yet |
+| Discover (swipe) | Pages/Discover.vue | real `PropertyController::discover()`, rewired 15 Oct 2026 | Fully real and working |
 | Properties (plain list) | Pages/Properties/Browse.vue + Show.vue | real `PropertyController`/`PropertyInterestController`, built Checkpoint 1 | Fully real and working |
 
 Owner confirmed (14 Oct 2026) these are two **intentional** UI skins over the identical business
 flow and process — the swipe/gamified `Discover.vue` for Gen-Z-style users, the plain
-`Properties/Browse.vue` for millennial-style users — with the user choosing their preferred flow,
-not an accident of two separate builds. **Concrete, confirmed problem right now**: the only
-in-app button leading to either screen — `GroupHome.vue`'s "Browse properties →" — points at
-`/discover`, the fake one; nothing links to `/properties`, the real one, at all. A real user
-today would land on a convincing-looking screen that records nothing. **Not yet built**: a
-per-user UI-flow preference (natural fit: alongside `liquidity_tier`/`investment_interest`/
-`joint_preference` in `ProfileSetup.vue`), rewiring `Discover.vue` off its mock data onto the
-real `PropertyController`/`PropertyInterestController` backend while keeping its swipe
-presentation, and routing "Browse properties" by that stored preference instead of the
-hardcoded `/discover`. See Still Open #15.
+`Properties/Browse.vue` for millennial-style users. **[DONE 15 Oct 2026]** Built: a per-user
+`users.ui_flow_preference` (`classic`/`swipe`, migration `2026_10_15_000002`), captured as a 4th
+`ProfileSetup.vue` question; `PropertyController::discover()` reuses the same `cardData()` as
+`browse()` (extended with `gross_yield_pct`/`agent_name`/`rera_certified` in the base, non-detail
+set too); `Discover.vue` rewired off its hardcoded mock cards onto the real `properties` prop,
+with swipe-right opening a genuine stake-% input that posts to the real
+`PropertyInterestController::store()` (no longer gated on a nonexistent `featured` flag);
+`GroupHome.vue`'s "Browse properties →" now routes by the member's own stored preference instead
+of the hardcoded `/discover`. Also fixed in the same pass, found by live execution: `store()`
+redirected unconditionally to `properties.show` on success, which would have yanked Discover's
+swipe flow away to a different page on every successful submit — changed to `back()`, correct
+for both call sites. Verified live against real Postgres 16 + a clean frontend build.
 
 ---
 
@@ -820,10 +834,12 @@ every time, no exceptions.
     catalog every time it runs). There is currently zero runtime capability for an individual
     group to revise an existing question, add a new option, or raise a custom term of their
     own. Needed eventually per item 10's generalized framework; not designed or built yet --
-    schema would need real group-scoping, not guessed at blind. **[UPDATE 14 Oct 2026]** the
-    group-scoping half of this is now built (`db_questions.group_id`, see above) and the
-    workflow for *proposing* a new question is now specified -- see item 15's "Group-added
-    questions" bullet. Still not built: the proposal/voting mechanism itself.
+    schema would need real group-scoping, not guessed at blind. **[DONE 15 Oct 2026]** The
+    group-scoping half (`db_questions.group_id`) and the propose/vote/populate mechanism itself
+    are both now built and pushed -- see item 15's "Group-added questions" bullet for full
+    detail. This item's original gap (zero runtime capability for a group to raise its own
+    question) is closed; item 10's broader lifecycle-questions framework remains separately
+    deferred.
 12. **[NEW 13 Oct 2026] The original design-conversation logs have NOT been read this session,
     and should be before guessing further on items 2/4/10/11 above.** Owner pointed at them
     directly ("FIRST FIND OUT WHERE THE WHOLE MANUSCRIPT OF DECISION REST"): `Claude_Log_
@@ -881,9 +897,9 @@ every time, no exceptions.
       voter-response tables) across 25 total migration files (22 app + 3 Laravel framework), 7
       of which are still unrun on EC2 -- not 19 tables / 1 pending migration as the 11 Oct report
       had it.
-15. **[DONE 14 Oct 2026, pushed `8f4efa8`] Checkpoint 2 + MAQ/BATNA rebuild pushed (`5c1a138`);
-    Purchase Vote retired; seller onboarding, chat, and threshold pinning all built and pushed.
-    Group-added questions and the Discover/Properties resolution remain designed but not built.**
+15. **[DONE — fully closed 15 Oct 2026] Checkpoint 2 + MAQ/BATNA rebuild pushed (`5c1a138`);
+    Purchase Vote retired, seller onboarding, chat, threshold pinning pushed (`8f4efa8`);
+    group-added questions and the Discover/Properties resolution pushed (`dfc4151`).**
     **Fact-checked 14 Oct 2026, after this item was first written** — two real bugs were found
     in the Checkpoint 3 build by deliberately re-verifying every claim against live code rather
     than trusting the original pass, both fixed and re-verified before this file was corrected;
@@ -955,14 +971,24 @@ every time, no exceptions.
       -- deliberately avoiding the exact "built but unreachable" mistake found with
       `Properties/Browse.vue` the same session. Verified live: owner/admin/seller roles all post
       and display correctly; a non-member is correctly rejected with 403.
-    - **Group-added questions, design settled, NOT YET BUILT** (distinct from item 10/11's
+    - **[DONE 15 Oct 2026, pushed `dfc4151`] Group-added questions** (distinct from item 10/11's
       broader lifecycle framework, which stays sequenced after the DB pipeline per owner: "life
       cycle questions will be added... once the whole crucial and deal breaker questions
-      consensus resolution is formulated"): "it can be floated by any property group member or
-      admin and we can set rule that if 75% share vote agree to bring that question in db, admin
-      populates it." I.e. member-or-admin floats a question -> group votes it in (stake-weighted,
-      75% -- reusing `maq_threshold_pct` unless told otherwise) -> admin manually populates it on
-      passing. Not self-service end-to-end; admin still executes the final step.
+      consensus resolution is formulated"): built exactly as specified — "it can be floated by
+      any property group member or admin and we can set rule that if 75% share vote agree to
+      bring that question in db, admin populates it." New `question_proposals`/
+      `question_proposal_votes` tables (migration `2026_10_15_000001`); `QuestionProposalController`
+      (member-or-admin floats, members vote, live stake-weighted tally re-evaluated after every
+      vote against the group's own *pinned* `maq_threshold_pct`, not a hardcoded 75%);
+      `AdminController::populateProposal()` creates the real group-scoped `db_questions`/
+      `options` rows plus a `group_question_thresholds` snapshot only once a proposal crosses
+      threshold — never self-service end-to-end, admin still executes the final step, exactly as
+      specified. `Groups/QuestionProposals.vue` + `Admin/QuestionProposals.vue`, both linked from
+      day one (`GroupHome.vue`'s "Propose a Question →", `GroupDetail.vue`'s "Proposals →").
+      **Real bug found by live execution, not static review**: `options.description` is NOT
+      NULL, not nullable as assumed — fixed to fall back to the option's own display name.
+      Verified live: the full float → vote → threshold-crossed → populate lifecycle, confirming
+      the new question is correctly group-scoped and visible alongside DB1-3 afterward.
     - **`option_values` personalization**: owner confirmed, do after the whole checkpoint series
       is built and pushed -- not before. No change to item 2's status.
     - **[DONE, pushed `8f4efa8`] Record-keeping**: owner requirement,
@@ -973,8 +999,9 @@ every time, no exceptions.
       gaps found and fixed: `WindowController::submit()` (48hr revisions) and
       `StakeFillController`/`AdminController` (stake changes, initial share) were writing
       nothing. All three fixed and verified live.
-    - **Discover.vue vs. Properties/Browse.vue, resolved**: see the new table in "Voter Screens
-      Built" above. Both stay, by design, not accident.
+    - **[DONE 15 Oct 2026, pushed `dfc4151`] Discover.vue vs. Properties/Browse.vue**: see the
+      updated table in "Voter Screens Built" above. Both stay, by design, not accident, and both
+      are now fully real and working.
 16. **[DONE 14 Oct 2026, pushed `8f4efa8`]** Three `vote_history` logging fixes --
     `WindowController.php`, `StakeFillController.php`, `AdminController.php` (the additions
     described in item 15's "Record-keeping" bullet). Verified live against real, disposable
@@ -998,3 +1025,14 @@ every time, no exceptions.
     resolves" case), then pushed together with this documentation correction. Recorded here
     rather than silently folded into item 15, per the owner's explicit instruction that factual
     corrections get dealt with openly, not glossed over.
+18. **[DONE 15 Oct 2026, pushed `dfc4151`] Group-added questions and the Discover/Properties
+    reconciliation built** — the last two "specified but not yet built" items from item 15. Full
+    detail recorded in item 15's own bullets (now updated) and the new `question_proposals`/
+    `question_proposal_votes` schema entries above; recorded here as its own item, not folded
+    silently into 15, matching item 17's precedent. Two real bugs caught by live execution, not
+    static review, both fixed before push: `options.description` is NOT NULL (assumed nullable);
+    `PropertyInterestController::store()`'s unconditional redirect to `properties.show` would
+    have yanked Discover.vue's swipe flow to a different page on every successful interest
+    submission. Verified against real, disposable Postgres 16 (the full proposal lifecycle, the
+    new question's group-scoping, profile-preference save/validation, `discover()`'s real data
+    shape) and a clean frontend build.

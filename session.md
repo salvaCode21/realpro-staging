@@ -12,6 +12,92 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-15 — Group-added questions and Discover/Properties reconciliation built and pushed; CLAUDE.md corrected to match
+
+Owner asked to build the two remaining "specified but not yet built" items from Still Open #15
+to coding level and push: group-added questions, and the Discover.vue ↔ Properties/Browse.vue
+reconciliation. Both built end to end, verified live, pushed as `dfc4151`; CLAUDE.md then
+updated on request to stop describing either as not-yet-built.
+
+### Group-added questions
+
+Built exactly to the owner's earlier spec: any member or admin floats a question; the group
+votes it in, stake-weighted, against the group's own *pinned* `maq_threshold_pct` (not a
+hardcoded 75%); crossing threshold only marks it `approved` — admin still manually populates the
+real `db_questions`/`options` rows via a new action, never self-service end-to-end. New
+`question_proposals`/`question_proposal_votes` tables, `QuestionProposalController` (float/vote),
+`AdminController::populateProposal()`, two new Vue screens (`Groups/QuestionProposals.vue`,
+`Admin/QuestionProposals.vue`), both linked from day one so neither repeats the earlier
+`Properties/Browse.vue` "built but unreachable" mistake.
+
+**Real bug caught by live execution, not static review**: `options.description` is NOT NULL —
+assumed nullable, the first populate attempt threw a real constraint error. Fixed to fall back
+to the option's own display name when admin doesn't supply one.
+
+### Discover.vue ↔ Properties/Browse.vue reconciliation
+
+A new `users.ui_flow_preference` (`classic`/`swipe`), captured as a 4th `ProfileSetup.vue`
+question, decides which of the two intentional UIs "Browse properties" sends someone to.
+`PropertyController::discover()` reuses the same `cardData()` helper as `browse()` (extended
+with `gross_yield_pct`/`agent_name`/`rera_certified` in the base set, not just the detail view).
+`Discover.vue` rewired entirely off its hardcoded mock cards onto the real `properties` prop;
+swipe-right now opens a real stake-% input and submits a real `property_interests` row instead
+of just a "match" animation gated on a fake `featured` flag.
+
+**Second real bug caught the same way**: `PropertyInterestController::store()` redirected
+unconditionally to `properties.show` on success — harmless for `Properties/Show.vue`'s own
+self-submit, but would have yanked `Discover.vue`'s swipe flow to a different page on every
+successful interest. Fixed to `back()`, correct for both call sites.
+
+### Documentation correction
+
+Per the owner's direct request after the push, went through CLAUDE.md line by line and corrected
+every reference to these two items that still said "NOT YET BUILT" — the "Property browsing"
+table and narrative, item 15's "Group-added questions" bullet, item 11's cross-reference — and
+added a new Still Open item (#18) recording the build and both bugs found, rather than folding
+them silently into the existing entry, matching the precedent set by item 17 the session before.
+
+### Verified
+
+```
+$ git log --oneline -3
+dfc4151 Build group-added questions and the Discover/Properties UI reconciliation
+bbcd4b5 Fix 2 real timing bugs found during a fact-check pass; correct CLAUDE.md to the true pushed state
+8f4efa8 Add threshold pinning, seller onboarding, group chat, and retire Purchase Vote trigger
+
+$ git diff --stat HEAD~1 HEAD
+ app/Http/Controllers/Admin/AdminController.php     | 114 ++++++++++++++++
+ app/Http/Controllers/ProfileController.php         |   2 +
+ app/Http/Controllers/PropertyController.php        |  25 +++-
+ app/Http/Controllers/PropertyInterestController.php|   7 +-
+ app/Http/Controllers/QuestionProposalController.php| 126 +++++++++++++++++
+ app/Http/Middleware/HandleInertiaRequests.php      |   1 +
+ database/migrations/2026_10_15_000001_... .php     |  48 +++++++
+ database/migrations/2026_10_15_000002_... .php     |  26 ++++
+ resources/js/Pages/Admin/GroupDetail.vue           |   1 +
+ resources/js/Pages/Admin/QuestionProposals.vue     | 121 ++++++++++++++++
+ resources/js/Pages/Discover.vue                    | 152 +++++++++------------
+ resources/js/Pages/GroupHome.vue                   |  16 ++-
+ resources/js/Pages/Groups/QuestionProposals.vue    | 113 +++++++++++++++
+ resources/js/Pages/ProfileSetup.vue                |  31 ++++-
+ routes/web.php                                     |  11 +-
+ 15 files changed, 694 insertions(+), 100 deletions(-)
+
+$ git push origin main
+   bbcd4b5..dfc4151  main -> main
+```
+
+Plus, from the feature's own verification pass (disposable Postgres 16, created and torn down
+within the session): the full proposal float → vote (50% yes, stays `voting`) → vote (80% yes,
+flips to `approved`) → admin populate (new group-scoped `db_questions` row with 2 options and a
+`group_question_thresholds` snapshot) lifecycle, confirmed the new question shows up correctly
+alongside DB1-3 in the group-scoped query every engine controller uses; profile preference save
++ invalid-value rejection; `PropertyController::discover()`'s real data shape. Frontend build
+(`npm run build`) verified clean, including both new Vue pages and the rewired `Discover.vue`.
+Test role/database dropped and `.env` removed after, same discipline as every prior entry.
+
+---
+
 ## Session 2026-10-14 continued — fact-check pass on Checkpoint 3 finds and fixes 2 real timing bugs before documenting it as done
 
 Owner, after Checkpoint 3 was built, verified, and reported complete, asked for a deliberate
