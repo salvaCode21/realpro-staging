@@ -642,4 +642,83 @@ class AdminController extends Controller
         $goalEffectiveness = DB::table('goal_assignments')->select('goal_code',DB::raw('count(*) as total'),DB::raw('sum(case when moved_after then 1 else 0 end) as moved'))->groupBy('goal_code')->get();
         return Inertia::render('Admin/Analytics',['ml_predictions'=>$mlPredictions,'goal_effectiveness'=>$goalEffectiveness]);
     }
+
+    // Seller Listing Pipeline v2 -- built 15 Oct 2026. The admin-side review queue for
+    // properties submitted through the real 3-stage seller form, finally wiring the
+    // admin_status/approved_by/approved_at gate that existed in schema since 6 Sept 2026
+    // but had no writer before this build.
+    public function propertyListings()
+    {
+        $this->requireAdmin();
+        $listings = DB::table('properties')
+            ->where('admin_status', '!=', 'rejected')
+            ->orderByDesc('created_at')
+            ->get(['id','seller_name','seller_phone','property_type','city','expected_price_lacs','submission_stage','admin_status','live_status','created_at']);
+        return Inertia::render('Admin/PropertyListings', ['listings' => $listings]);
+    }
+
+    public function propertyListingDetail($id)
+    {
+        $this->requireAdmin();
+        $property = DB::table('properties')->where('id', $id)->first();
+        if (!$property) abort(404);
+
+        return Inertia::render('Admin/PropertyListingDetail', [
+            'property' => $property,
+            'neighbourhood' => DB::table('property_neighbourhood_entries')->where('property_id', $id)->get(),
+            'ownershipChain' => DB::table('property_ownership_chain')->where('property_id', $id)->orderBy('owner_sequence')->get(),
+            'documents' => DB::table('property_documents')->where('property_id', $id)->get(),
+            'media' => DB::table('property_media')->where('property_id', $id)->orderBy('sequence')->get(),
+            'paymentPlan' => DB::table('property_payment_plan_stages')->where('property_id', $id)->orderBy('sequence')->get(),
+            'queries' => DB::table('property_admin_queries')->where('property_id', $id)->orderByDesc('created_at')->get(),
+        ]);
+    }
+
+    public function raisePropertyQuery(Request $request, $id)
+    {
+        $admin = $this->requireAdmin();
+        $request->validate([
+            'stage' => 'required|integer|min:1|max:3',
+            'field_key' => 'required|string|max:100',
+            'admin_query' => 'required|string',
+        ]);
+
+        DB::table('property_admin_queries')->insert([
+            'id' => Str::uuid()->toString(), 'property_id' => $id,
+            'stage' => $request->stage, 'field_key' => $request->field_key,
+            'admin_query' => $request->admin_query, 'status' => 'open',
+            'raised_by' => $admin->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Query raised with seller.');
+    }
+
+    public function approveListing($id)
+    {
+        $this->requireAdmin();
+        $property = DB::table('properties')->where('id', $id)->first();
+        if (!$property) abort(404);
+        if ($property->submission_stage < 3) {
+            abort(422, 'Seller has not completed all 3 stages yet.');
+        }
+
+        DB::table('properties')->where('id', $id)->update([
+            'admin_status' => 'approved', 'is_active' => true,
+            'live_status' => 'live', 'live_start_date' => now()->toDateString(),
+            'approved_by' => Auth::id(), 'approved_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Listing approved and live.');
+    }
+
+    public function rejectListing(Request $request, $id)
+    {
+        $this->requireAdmin();
+        DB::table('properties')->where('id', $id)->update([
+            'admin_status' => 'rejected', 'is_active' => false,
+            'live_status' => 'closed', 'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Listing rejected.');
+    }
 }

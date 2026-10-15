@@ -1,0 +1,176 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="hdr">
+        <div class="back" @click="router.visit('/sell')">← My Sell</div>
+        <div class="title">Sell Your Property — Step 2 of 3</div>
+      </div>
+      <div class="progress"><div class="bar" style="width:66%"></div></div>
+      <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
+
+      <form @submit.prevent="submit">
+        <div class="section-label">LOCATION</div>
+        <div class="row2">
+          <input v-model="form.city" class="input" placeholder="City *" />
+          <input v-model="form.landmark" class="input" placeholder="Nearest landmark" />
+        </div>
+        <textarea v-model="form.property_address" class="input" rows="2" placeholder="Full address *"></textarea>
+        <div class="row2">
+          <label class="check"><input type="checkbox" v-model="form.on_road" /> Situated on NH/SH/City Road</label>
+        </div>
+        <div class="row2">
+          <input v-model.number="form.distance_from_main_road_km" class="input" type="number" step="0.1" placeholder="Distance from main road (km)" />
+          <input v-model.number="form.distance_from_highway_km" class="input" type="number" step="0.1" placeholder="Distance from highway (km)" />
+        </div>
+
+        <div class="section-label">OWNERSHIP</div>
+        <label class="check"><input type="checkbox" v-model="form.is_first_owner" /> I am the first/original owner</label>
+        <label class="check"><input type="checkbox" v-model="form.chain_of_ownership_docs" /> Entire chain of ownership documents available in original</label>
+        <div class="row2">
+          <input v-model.number="form.ownership_changes_count" class="input" type="number" placeholder="No. of ownership changes" />
+          <input v-model="form.current_owner_purchase_date" class="input" type="date" placeholder="Your purchase date" />
+        </div>
+        <div class="row2">
+          <input v-model.number="form.last_registered_sale_value_lacs" class="input" type="number" placeholder="Last registered sale value (₹ Lacs)" />
+          <input v-model="form.last_registered_sale_date" class="input" type="date" />
+        </div>
+        <label class="check"><input type="checkbox" v-model="form.registry_possible" /> Registry possible</label>
+        <input v-if="form.registry_possible === false" v-model="form.registry_blocker_reason" class="input" placeholder="Why not? (completion not given / No NOC / dispute / revenue rule / other)" />
+
+        <div class="section-label">LOAN STATUS</div>
+        <label class="check"><input type="checkbox" v-model="form.property_on_loan" /> Property is currently on loan/mortgage</label>
+        <div v-if="form.property_on_loan" class="row2">
+          <input v-model.number="form.loan_amount_lacs" class="input" type="number" placeholder="Loan amount (₹ Lacs)" />
+          <input v-model="form.loan_from" class="input" placeholder="Loan from (bank / NBFC / friends)" />
+        </div>
+        <template v-else>
+          <label class="check"><input type="checkbox" v-model="form.qualifies_for_loan" /> Property qualifies for a fresh loan</label>
+          <input v-if="form.qualifies_for_loan === false" v-model="form.loan_ineligible_reason" class="input" placeholder="Reason (registration not permitted / virtual space / unauthorised / etc.)" />
+        </template>
+
+        <div class="section-label">RERA</div>
+        <label class="check"><input type="checkbox" v-model="form.rera_certified" /> RERA certified</label>
+        <input v-if="form.rera_certified" v-model="form.rera_number" class="input" placeholder="RERA number" />
+        <input v-else-if="form.rera_certified === false" v-model="form.rera_not_certified_reason" class="input" placeholder="Reason (pre-RERA / applied / not applicable / applicable but not applied)" />
+
+        <div class="section-label">PRICE</div>
+        <div class="row2">
+          <input v-model.number="form.expected_price_lacs" class="input" type="number" placeholder="Expected price (₹ Lacs) *" />
+          <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price)" />
+        </div>
+        <label class="check"><input type="checkbox" v-model="form.price_negotiable" /> Price negotiable</label>
+
+        <div class="section-label">SIZE & GENERAL</div>
+        <div class="row3">
+          <input v-model.number="form.plot_size_sqyard" class="input" type="number" placeholder="Plot size (sq yd)" />
+          <input v-model.number="form.carpet_area_sqft" class="input" type="number" placeholder="Carpet area (sq ft)" />
+          <input v-model.number="form.built_up_area_sqft" class="input" type="number" placeholder="Built-up area (sq ft)" />
+        </div>
+        <div class="row3">
+          <input v-model.number="form.saleable_area_sqft" class="input" type="number" placeholder="Saleable area (sq ft)" />
+          <input v-model.number="form.total_floors_in_building" class="input" type="number" placeholder="Total floors in building" />
+          <input v-model.number="form.floor_no" class="input" type="number" placeholder="Floor no." />
+        </div>
+        <div class="row3">
+          <input v-model.number="form.bedrooms" class="input" type="number" placeholder="Bedrooms" />
+          <select v-model="form.open_sides" class="input"><option value="">Open sides</option><option v-for="n in [0,1,2,3,4]" :key="n" :value="n">{{ n }}</option></select>
+          <select v-model="form.facing_direction" class="input"><option value="">Facing direction</option><option v-for="d in ['N','S','E','W']" :key="d" :value="d">{{ d }}</option></select>
+        </div>
+        <label class="check"><input type="checkbox" v-model="form.has_stilt" /> Stilt</label>
+        <label class="check"><input type="checkbox" v-model="form.has_basement" /> Basement</label>
+        <label class="check"><input type="checkbox" v-model="form.vastu_amenable" /> Vastu amenable</label>
+        <select v-model="form.furnish_status" class="input">
+          <option value="">Furnish status</option>
+          <option value="fully_furnished">Fully furnished</option>
+          <option value="semi_furnished">Semi furnished</option>
+          <option value="unfurnished">Unfurnished</option>
+          <option value="to_be_done">To be done by user</option>
+        </select>
+
+        <div class="section-label">AMENITIES</div>
+        <div class="check-grid">
+          <label v-for="a in AMENITIES" :key="a.key" class="check">
+            <input type="checkbox" :value="a.key" v-model="selectedAmenities" /> {{ a.label }}
+          </label>
+        </div>
+
+        <button class="btn-main" type="submit">Continue →</button>
+      </form>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { router } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+const props = defineProps({ property: Object })
+
+const form = ref({
+  city: props.property.city || '', landmark: props.property.landmark || '',
+  property_address: props.property.property_address || '', on_road: !!props.property.on_road,
+  distance_from_main_road_km: props.property.distance_from_main_road_km,
+  distance_from_highway_km: props.property.distance_from_highway_km,
+  is_first_owner: props.property.is_first_owner, chain_of_ownership_docs: props.property.chain_of_ownership_docs,
+  ownership_changes_count: props.property.ownership_changes_count,
+  current_owner_purchase_date: props.property.current_owner_purchase_date,
+  last_registered_sale_value_lacs: props.property.last_registered_sale_value_lacs,
+  last_registered_sale_date: props.property.last_registered_sale_date,
+  registry_possible: props.property.registry_possible, registry_blocker_reason: props.property.registry_blocker_reason || '',
+  property_on_loan: props.property.property_on_loan, loan_amount_lacs: props.property.loan_amount_lacs,
+  loan_from: props.property.loan_from || '', qualifies_for_loan: props.property.qualifies_for_loan,
+  loan_ineligible_reason: props.property.loan_ineligible_reason || '',
+  rera_certified: props.property.rera_certified, rera_number: props.property.rera_number || '',
+  rera_not_certified_reason: props.property.rera_not_certified_reason || '',
+  expected_price_lacs: props.property.expected_price_lacs, price_basis: props.property.price_basis || '',
+  price_negotiable: props.property.price_negotiable,
+  plot_size_sqyard: props.property.plot_size_sqyard, carpet_area_sqft: props.property.carpet_area_sqft,
+  built_up_area_sqft: props.property.built_up_area_sqft, saleable_area_sqft: props.property.saleable_area_sqft,
+  total_floors_in_building: props.property.total_floors_in_building, floor_no: props.property.floor_no,
+  bedrooms: props.property.bedrooms, open_sides: props.property.open_sides ?? '',
+  facing_direction: props.property.facing_direction || '',
+  has_stilt: props.property.has_stilt, has_basement: props.property.has_basement,
+  vastu_amenable: props.property.vastu_amenable, furnish_status: props.property.furnish_status || '',
+  floor_allowed_construction: props.property.floor_allowed_construction || '',
+  road_width: props.property.road_width || '', visitor_parking: props.property.visitor_parking || '',
+  category_specific_data: {}, contact_preference: {}, custom_amenities: [],
+})
+
+const AMENITIES = [
+  {key:'cctv',label:'CCTV'},{key:'water_supply_24hr',label:'24hr Water'},{key:'atm_nearby',label:'ATM'},
+  {key:'wheelchair_friendly',label:'Wheelchair Friendly'},{key:'gymnasium',label:'Gym'},{key:'piped_gas',label:'Piped Gas'},
+  {key:'kids_play_area',label:'Kids Play Area'},{key:'swimming_pool',label:'Swimming Pool'},{key:'conference_hall',label:'Conference Hall'},
+  {key:'park_garden',label:'Park/Garden'},{key:'waste_disposal',label:'Waste Disposal'},{key:'lift',label:'Lift'},
+  {key:'service_lift',label:'Service Lift'},{key:'security',label:'Security'},{key:'entertainment_room',label:'Entertainment Room'},
+  {key:'cafeteria',label:'Cafeteria'},{key:'food_court',label:'Food Court'},{key:'health_club',label:'Health Club'},
+  {key:'central_cooling',label:'Central Cooling'},{key:'fitness_centre',label:'Fitness Centre'},{key:'lounge',label:'Lounge'},
+  {key:'zen_park',label:'Zen Park'},{key:'wifi',label:'Wi-Fi'},{key:'elec_backup',label:'Electricity Backup'},
+  {key:'amc_available',label:'AMC'},{key:'food_service',label:'Food Service'},{key:'ac_available',label:'AC'},
+  {key:'cleaning_service',label:'Cleaning Service'},{key:'wet_pantry',label:'Wet Pantry'},
+]
+const selectedAmenities = ref(AMENITIES.filter(a => props.property[a.key]).map(a => a.key))
+
+function submit() {
+  router.post(`/sell/${props.property.id}/stage2`, { ...form.value, amenities: selectedAmenities.value })
+}
+</script>
+
+<style scoped>
+.screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
+.hdr { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.back { font-size:12px; color:#444; cursor:pointer; }
+.back:hover { color:#00f5d4; }
+.title { font-size:16px; font-weight:900; color:#fff; flex:1; }
+.progress { height:4px; background:#1e1e1e; border-radius:4px; margin-bottom:20px; overflow:hidden; }
+.bar { height:100%; background:#00f5d4; }
+.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
+.section-label { font-size:9px; font-weight:700; color:#444; letter-spacing:.1em; margin:18px 0 8px; }
+.row2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:8px; }
+.row3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:8px; }
+.input { width:100%; background:#111; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family:inherit; }
+.input:focus { border-color:#00f5d4; }
+.check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:6px; margin-bottom:10px; }
+.check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+.btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
+</style>

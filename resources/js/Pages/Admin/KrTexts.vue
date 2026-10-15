@@ -10,6 +10,7 @@
         <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
         <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
         <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
+        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
         <button class="nav-btn active">KR Texts</button>
       </div>
 

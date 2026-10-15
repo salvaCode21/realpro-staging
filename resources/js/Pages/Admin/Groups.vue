@@ -14,6 +14,7 @@
         <button class="nav-btn active">Groups</button>
         <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
         <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
+        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
       </div>
 
       <!-- Stats -->

@@ -14,6 +14,7 @@ use App\Http\Controllers\VoterController;
 use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyInterestController;
+use App\Http\Controllers\SellerPropertyController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -36,6 +37,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
     Route::get('/properties/{id}', [PropertyController::class, 'show'])->name('properties.show');
     Route::post('/properties/{id}/interest', [PropertyInterestController::class, 'store'])->name('properties.interest');
+
+    // Seller Listing Pipeline v2 — 15 Oct 2026 (full 3-stage seller form)
+    Route::get('/sell', [SellerPropertyController::class, 'mySell'])->name('sell.my');
+    Route::get('/sell/new', [SellerPropertyController::class, 'stage1Show'])->name('sell.stage1.show');
+    Route::post('/sell/new', [SellerPropertyController::class, 'stage1Store'])->name('sell.stage1.store');
+    Route::get('/sell/{propertyId}/verify-otp', [SellerPropertyController::class, 'verifyOtpShow'])->name('sell.verify-otp');
+    Route::post('/sell/{propertyId}/verify-otp', [SellerPropertyController::class, 'verifyOtpStore'])->name('sell.verify-otp.store');
+    Route::get('/sell/{propertyId}/stage2', [SellerPropertyController::class, 'stage2Show'])->name('sell.stage2');
+    Route::post('/sell/{propertyId}/stage2', [SellerPropertyController::class, 'stage2Store'])->name('sell.stage2.store');
+    Route::get('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Show'])->name('sell.stage3');
+    Route::post('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Store'])->name('sell.stage3.store');
+    Route::post('/sell/queries/{queryId}/reply', [SellerPropertyController::class, 'replyQuery'])->name('sell.query.reply');
 
     // Group
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
@@ -160,6 +173,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/property-interests', [AdminController::class, 'propertyInterests'])->name('admin.property.interests');
     Route::post('/property-interests/{id}/approve', [AdminController::class, 'approveInterest'])->name('admin.property.interest.approve');
     Route::post('/property-interests/{id}/reject', [AdminController::class, 'rejectInterest'])->name('admin.property.interest.reject');
+
+    // Seller Listing Pipeline v2 — 15 Oct 2026 admin review queue
+    Route::get('/property-listings', [AdminController::class, 'propertyListings'])->name('admin.property.listings');
+    Route::get('/property-listings/{id}', [AdminController::class, 'propertyListingDetail'])->name('admin.property.listing.detail');
+    Route::post('/property-listings/{id}/query', [AdminController::class, 'raisePropertyQuery'])->name('admin.property.listing.query');
+    Route::post('/property-listings/{id}/approve', [AdminController::class, 'approveListing'])->name('admin.property.listing.approve');
+    Route::post('/property-listings/{id}/reject', [AdminController::class, 'rejectListing'])->name('admin.property.listing.reject');
 
     // Property Links — Stage 0.1
     Route::get('/property-links', [AdminController::class, 'propertyLinks'])->name('admin.property.links');

@@ -483,6 +483,90 @@ for both call sites. Verified live against real Postgres 16 + a clean frontend b
 
 ---
 
+## Seller Listing Pipeline v2 (built 15 Oct 2026)
+
+Built from the owner's full seller-data spec — `Seller_data_23May26.xlsx` (the full DB field
+list for a property record) + `SELL_Full_Page_Stages_1_2_3_14June26.xlsx` (the 3-stage seller
+form, field-by-field, color-coded mandatory-per-stage with an admin query/reply mechanic) — plus
+an earlier, less-detailed `Seller_Form.xlsx` and a `commonfloor.com` screenshot set used only as
+a rough screen-layout reference (per the owner's own note), not copied pixel-for-pixel. This
+replaces the three-field-group placeholder `properties` table had carried since 6 Sept 2026
+(whose own code comments already said "Stage I/II/III" — this build is the real version of
+that same intended structure, not a parallel system).
+
+**Confirmed first**: nothing like this pipeline existed before — no OTP re-verification gate, no
+multi-listing/exclusivity capture, no chain-of-title beyond the current owner, no per-field admin
+query/reply, no category taxonomy beyond the flat `property_type`/`property_sub_type` pair, and
+`admin_status`/`approved_by`/`approved_at` (in schema since the original `properties` migration)
+had zero writers anywhere in the codebase — any review gate they implied was never actually
+reachable. This build is what finally writes to that gate.
+
+### What's built
+- **`properties` table extended** (migration `2026_10_15_000003`) — ~75 new columns: OTP gate
+  (`mobile_verified_at`), submission workflow (`submission_stage` 1/2/3,
+  `stage1/2/3_submitted_at`), multi-listing/exclusivity, full RERA/loan detail, price basis,
+  size/amenities extensions (18 new flat amenity booleans, same convention as the original 11),
+  `property_categories` (multi-tick, JSON) and `category_specific_data` (JSON) for the long tail
+  of category-conditional micro-fields (e.g. farm house plot length/width, co-work cabin counts)
+  that would otherwise need dozens of sparsely-populated columns, and the admin-side business
+  parameters (chip/fractional-unit fields, investment profile, accessibility rating).
+- **6 new child tables** (migration `2026_10_15_000004`) for genuinely repeating data:
+  `property_neighbourhood_entries` (top-3 ranked per category), `property_lease_history`,
+  `property_ownership_chain` (full chain from original owner to current seller),
+  `property_documents`, `property_media`, `property_payment_plan_stages`, plus
+  `property_listing_history` and `property_admin_queries` (the AQ1/AQ2/AQ3 per-field
+  query/reply mechanic the spec calls for).
+- **`SellerPropertyController`** — `stage1Store` (creates the property row, fires the OTP),
+  `verifyOtpStore` (reuses the same `users.otp`/`otp_expires_at` columns the login flow already
+  has — the seller is already authenticated here, so this only sets
+  `properties.mobile_verified_at`, it doesn't re-login), `stage2Store` (location/ownership/
+  loan/RERA/price/size/amenities), `stage3Store` (description + all 5 repeating child tables,
+  replace-on-resubmit), `mySell` (the Phase 1 / Phase 2 / Live tabs seen in the owner's own UI
+  reference), `replyQuery` (seller's side of the admin query mechanic).
+- **`AdminController` additions** — `propertyListings` (review queue), `propertyListingDetail`,
+  `raisePropertyQuery`, `approveListing` (guarded: refuses to approve before
+  `submission_stage === 3`, verified live), `rejectListing`. `approveListing` is the first real
+  writer `admin_status`/`approved_by`/`approved_at`/`is_active` has ever had.
+- **Vue pages**: `Sell/Stage1.vue`, `Sell/VerifyOtp.vue`, `Sell/Stage2.vue`, `Sell/Stage3.vue`,
+  `Sell/MySell.vue`, `Admin/PropertyListings.vue`, `Admin/PropertyListingDetail.vue` — dark-UI
+  styled consistent with the rest of the app (the commonfloor-blue reference screenshots were
+  layout guidance only, not a style to copy).
+- **Entry points wired from day one** — `Dashboard.vue` now has a real "Sell a Property →"
+  button (the Properties/Browse.vue "built but unreachable" mistake from 15 Oct earlier this
+  session is not repeated here); the "Listings" tab was added to all 7 admin screens' nav bar.
+
+### Deliberate simplifications (not gaps found later — decided now, stated here)
+- **`category_specific_data` is a JSON blob, not ~30 separate named columns per sub-category.**
+  The spec's Residential/Commercial/Industrial/Others branches each cascade into their own
+  field set (e.g. Co-Work's cabin counts vs. Farm House's plot length/width vs. Advertisement
+  Space's area+location). Stage 2's form does not yet render category-specific input fields for
+  this JSON column — the column and the plumbing exist; the per-category dynamic sub-form does
+  not. Needs a follow-up pass once the owner confirms which categories are actually in near-term
+  use (building all ~15 sub-category field sets blind risks a lot of unused UI).
+- **File/photo/video uploads are URL-text-input, not a real upload widget.** No general-purpose
+  file-upload pipeline exists anywhere else in this app either (the one real example,
+  `DataImportController::upload()`, is admin-only xlsx import) — building one (storage disk,
+  validation, size limits) is its own piece of scope, not assumed here.
+- **Per-field admin query/reply (`property_admin_queries`) is built and verified working**, but
+  the spec's own stage-colored "becomes mandatory in next stage if not filled" escalation logic
+  (a field skipped at Stage I silently becomes required at Stage II, etc.) is not enforced
+  server-side yet — Stage 2/3 validation is a fixed required/optional list per stage, not a
+  dynamic one driven by what Stage 1 actually left blank.
+
+### Verified live (disposable Postgres 16, torn down after)
+Full lifecycle exercised end-to-end: Stage 1 create → OTP generate → OTP verify (sets
+`mobile_verified_at`) → Stage 2 update (confirmed amenity booleans set correctly, e.g.
+`cctv`/`lift`/`gymnasium` true, `swimming_pool` correctly left false) → Stage 3 (confirmed all 5
+child tables — neighbourhood, ownership chain, documents, media, payment plan — insert
+correctly) → admin raises a query → seller replies (`status` flips to `replied`) → admin
+approves → confirmed `admin_status='approved'`, `is_active=true`, `live_status='live'`, and the
+property becomes visible through the *exact* query `PropertyController::browse()`/`discover()`
+already use (no separate "is it live" logic to keep in sync). Also verified the approval guard:
+attempting to approve a listing still at `submission_stage=1` correctly throws a 422, not a
+silent pass. Frontend build clean (`npm run build`, all new pages compiled with no errors).
+
+---
+
 ## Admin Screens (pre-existing)
 
 Dashboard, Groups, GroupDetail, CreateGroup, Users, Analytics, KrTexts, PropertyLinks, DataImport — all in resources/js/Pages/Admin/.
@@ -1036,3 +1120,13 @@ every time, no exceptions.
     submission. Verified against real, disposable Postgres 16 (the full proposal lifecycle, the
     new question's group-scoping, profile-preference save/validation, `discover()`'s real data
     shape) and a clean frontend build.
+19. **[NEW 15 Oct 2026] Seller Listing Pipeline v2 — built, verified, 3 known follow-ups stated
+    deliberately rather than guessed at.** Full detail in its own section above. Still open,
+    in priority order the owner should decide: (a) which property categories need their
+    `category_specific_data` fields actually rendered as Stage 2 form inputs, rather than
+    sitting as an unused JSON column — building all ~15 sub-category field sets blind risks a
+    lot of dead UI; (b) a real file-upload pipeline for photos/videos/documents (currently
+    URL-text-input, matching the fact no general-purpose upload mechanism exists anywhere else
+    in this app either); (c) whether the spec's "becomes mandatory at next stage if not filled"
+    per-field escalation needs real server-side enforcement, or the current fixed
+    required/optional list per stage is sufficient for now.

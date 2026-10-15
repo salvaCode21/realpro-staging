@@ -70,6 +70,11 @@
             <div class="stat-lbl">Level</div>
           </div>
         </div>
+
+        <!-- Seller Listing Pipeline v2 -- 15 Oct 2026, entry point built alongside the
+             feature itself so it never ships "built but unreachable" (see CLAUDE.md's
+             Properties/Browse.vue precedent). -->
+        <button class="btn-sell" @click="router.visit('/sell')">Sell a Property →</button>
       </div>
     </div>
   </AppLayout>
@@ -249,6 +254,19 @@ function goToGroup(id) {
   transition: background .2s;
 }
 .btn-action:hover { background: rgba(0,245,212,.08); }
+
+.btn-sell {
+  width: 100%;
+  background: #00f5d4;
+  color: #0a0a0a;
+  border: none;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  margin-top: 24px;
+}
 
 .stats-grid {
   display: grid;
