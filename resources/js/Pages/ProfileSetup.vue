@@ -6,11 +6,11 @@
 
       <div class="inner">
         <div class="step-pills">
-          <div v-for="s in 3" :key="s" :class="['pill', { done: step > s, active: step === s }]"></div>
+          <div v-for="s in 4" :key="s" :class="['pill', { done: step > s, active: step === s }]"></div>
         </div>
 
         <div class="title">Your investor<br><em>profile</em></div>
-        <div class="sub">3 quick questions — helps us match you with the right group</div>
+        <div class="sub">4 quick questions — helps us match you with the right group</div>
 
         <!-- Q1 — Investment range -->
         <div v-show="step === 1" class="q-block">
@@ -62,7 +62,26 @@
           <div v-if="errors.joint_preference" class="err">{{ errors.joint_preference }}</div>
           <div class="btn-row">
             <button class="btn-back" @click="step = 2">← Back</button>
-            <button class="btn" :disabled="!form.joint_preference || form.processing" @click="submit">
+            <button class="btn" :disabled="!form.joint_preference" @click="step = 4">NEXT →</button>
+          </div>
+        </div>
+
+        <!-- Q4 — Browsing experience -->
+        <div v-show="step === 4" class="q-block">
+          <div class="q-label">Which browsing experience do you prefer?</div>
+          <div class="tiles">
+            <div v-for="opt in flowOptions" :key="opt.value"
+              :class="['tile', { selected: form.ui_flow_preference === opt.value }]"
+              @click="form.ui_flow_preference = opt.value">
+              <div class="tile-icon">{{ opt.icon }}</div>
+              <div class="tile-name">{{ opt.label }}</div>
+              <div class="tile-sub">{{ opt.sub }}</div>
+            </div>
+          </div>
+          <div v-if="errors.ui_flow_preference" class="err">{{ errors.ui_flow_preference }}</div>
+          <div class="btn-row">
+            <button class="btn-back" @click="step = 3">← Back</button>
+            <button class="btn" :disabled="!form.ui_flow_preference || form.processing" @click="submit">
               <span v-if="!form.processing">FINISH SETUP →</span>
               <span v-else>Saving...</span>
             </button>
@@ -84,6 +103,7 @@ const form = useForm({
   liquidity_tier: null,
   investment_interest: null,
   joint_preference: null,
+  ui_flow_preference: null,
 })
 
 const errors = ref({})
@@ -105,6 +125,11 @@ const jointOptions = [
   { value: 1, icon: '🤝', label: 'Yes — open to anyone', sub: 'Platform matches me' },
   { value: 2, icon: '🔍', label: 'I want to know more', sub: 'Tell me about the process' },
   { value: 3, icon: '👥', label: 'Flexible', sub: 'Depends on the property' },
+]
+
+const flowOptions = [
+  { value: 'swipe', icon: '💫', label: 'Swipe cards', sub: 'Quick, gamified browsing' },
+  { value: 'classic', icon: '📋', label: 'Classic list', sub: 'Plain, detailed listings' },
 ]
 
 function submit() {

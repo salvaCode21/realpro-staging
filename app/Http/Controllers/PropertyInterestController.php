@@ -50,7 +50,10 @@ class PropertyInterestController extends Controller
             DB::table('properties')->where('id', $propertyId)->increment('interest_count');
         });
 
-        return redirect()->route('properties.show', $propertyId)
-            ->with('status', 'Interest submitted — awaiting admin approval.');
+        // Fixed 15 Oct 2026 -- redirecting to properties.show unconditionally was fine for
+        // Properties/Show.vue's own self-submit, but would have yanked Discover.vue's swipe
+        // flow away to a different page mid-session once it started calling this same action.
+        // back() correctly returns to whichever screen actually submitted.
+        return back()->with('status', 'Interest submitted — awaiting admin approval.');
     }
 }

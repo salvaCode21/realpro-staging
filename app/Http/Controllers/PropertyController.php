@@ -31,6 +31,24 @@ class PropertyController extends Controller
         ]);
     }
 
+    // Built 15 Oct 2026 -- resolves the Discover.vue/Properties duplication (CLAUDE.md Still
+    // Open #15): same real data as browse(), same cardData() helper, rendered into the
+    // swipe-card page instead of the plain list. Route /discover now points here instead of a
+    // bare Inertia::render with no backend at all.
+    public function discover()
+    {
+        $properties = DB::table('properties')
+            ->where('admin_status', 'approved')
+            ->where('is_active', true)
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn($p) => $this->cardData($p));
+
+        return Inertia::render('Discover', [
+            'properties' => $properties,
+        ]);
+    }
+
     private function cardData($p, bool $detail = false): array
     {
         // Combined interest = still-pending interest expressions + already-
@@ -63,15 +81,18 @@ class PropertyController extends Controller
             'area_sqft'       => $p->carpet_area_sqft ?? $p->built_up_area_sqft,
             'member_count'    => $memberCount,
             'total_bid_pct'   => round($pendingPct + $approvedPct, 2),
+            // Added 15 Oct 2026 for Discover.vue's card display -- short enough to belong in
+            // the base (non-detail) set, unlike description/amenities below.
+            'gross_yield_pct' => $p->gross_yield_pct,
+            'agent_name'      => $p->agent_name,
+            'rera_certified'  => (bool) $p->rera_certified,
         ];
 
         if ($detail) {
             $data = array_merge($data, [
                 'bhk_type'           => $p->bhk_type,
                 'property_status'    => $p->property_status,
-                'gross_yield_pct'    => $p->gross_yield_pct,
                 'monthly_fixed_overheads' => $p->monthly_fixed_overheads,
-                'rera_certified'     => (bool) $p->rera_certified,
                 'property_condition' => $p->property_condition,
                 'property_description' => $p->property_description,
                 'amenities' => array_filter([

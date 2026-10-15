@@ -30,7 +30,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile-setup', fn() => Inertia::render('ProfileSetup'))->name('profile.setup');
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/discover', fn() => Inertia::render('Discover'))->name('discover');
+    Route::get('/discover', [PropertyController::class, 'discover'])->name('discover');
 
     // Property browse + interest (Checkpoint 1 — 14 Oct 2026)
     Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
@@ -46,6 +46,11 @@ Route::middleware('auth')->group(function () {
     // Group Chat — 14 Oct 2026
     Route::get('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'index'])->name('group.chat');
     Route::post('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'store'])->name('group.chat.store');
+
+    // Group-Added Questions — 15 Oct 2026
+    Route::get('/groups/{id}/proposals', [\App\Http\Controllers\QuestionProposalController::class, 'index'])->name('proposals.index');
+    Route::post('/groups/{id}/proposals', [\App\Http\Controllers\QuestionProposalController::class, 'store'])->name('proposals.store');
+    Route::post('/groups/{id}/proposals/{proposalId}/vote', [\App\Http\Controllers\QuestionProposalController::class, 'vote'])->name('proposals.vote');
 
     // Stage 1 — KR1 Vote
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
@@ -135,6 +140,10 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Seller onboarding — built 14 Oct 2026
     Route::post('/groups/{id}/admit-seller', [AdminController::class, 'admitSeller'])->name('admin.admit.seller');
+
+    // Group-Added Questions — 15 Oct 2026
+    Route::get('/groups/{id}/proposals', [AdminController::class, 'questionProposals'])->name('admin.proposals');
+    Route::post('/proposals/{proposalId}/populate', [AdminController::class, 'populateProposal'])->name('admin.proposals.populate');
 
     // Stage 7→8 — LLP
     Route::post('/groups/{id}/trigger-llp', [AdminController::class, 'triggerLlp'])->name('admin.trigger.llp');

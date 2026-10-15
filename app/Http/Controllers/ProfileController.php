@@ -14,12 +14,14 @@ class ProfileController extends Controller
             'liquidity_tier'      => 'required|integer|between:1,4',
             'investment_interest' => 'required|integer|between:1,3',
             'joint_preference'    => 'required|integer|between:1,3',
+            'ui_flow_preference'  => 'required|in:classic,swipe',
         ]);
 
         DB::table('users')->where('id', Auth::id())->update([
             'liquidity_tier'      => $request->liquidity_tier,
             'investment_interest' => $request->investment_interest,
             'joint_preference'    => $request->joint_preference,
+            'ui_flow_preference'  => $request->ui_flow_preference,
             'updated_at'          => now(),
         ]);
 

@@ -50,7 +50,7 @@
       </div>
       <div v-else class="empty-prop">
         <div class="empty-prop-text">No property selected yet</div>
-        <button class="btn-outline" @click="router.visit('/discover')">Browse properties →</button>
+        <button class="btn-outline" @click="browseProperties">Browse properties →</button>
       </div>
 
       <!-- Action -->
@@ -66,6 +66,9 @@
         <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/chat`)">
           Group Chat →
         </button>
+        <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/proposals`)">
+          Propose a Question →
+        </button>
       </div>
 
     </div>
@@ -74,10 +77,19 @@
 
 <script setup>
 import { computed } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({ group: Object })
+const page = usePage()
+
+// Built 15 Oct 2026 -- resolves the Discover.vue/Properties duplication (CLAUDE.md Still Open
+// #15): routes by the member's own stored ui_flow_preference instead of hardcoding /discover,
+// which previously sent everyone to the swipe screen regardless of whether /properties (the
+// real, working one at the time) was what they actually wanted.
+function browseProperties() {
+  router.visit(page.props.auth?.user?.ui_flow_preference === 'classic' ? '/properties' : '/discover')
+}
 
 const questSteps = [
   { label: 'Setup',    status: 'forming' },

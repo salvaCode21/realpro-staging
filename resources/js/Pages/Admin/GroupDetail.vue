@@ -7,6 +7,7 @@
       <div class="admin-hdr">
         <div class="back" @click="router.visit('/admin')">← Admin</div>
         <div class="admin-title">{{ group.name }}</div>
+        <div class="back" style="margin-right:8px" @click="router.visit(`/admin/groups/${group.id}/proposals`)">Proposals →</div>
         <div :class="['gc-status', group.status]">{{ stageLabel(group.status) }}</div>
       </div>
 

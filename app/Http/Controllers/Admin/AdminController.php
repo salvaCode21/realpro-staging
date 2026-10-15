@@ -283,6 +283,120 @@ class AdminController extends Controller
         return back()->with('status', 'Seller admitted to group chat');
     }
 
+    // Built 15 Oct 2026 -- the admin half of "Group-added questions" (CLAUDE.md Still Open
+    // #15): lists every proposal for a group, with its live stake-weighted yes% so admin can
+    // see which ones have crossed the group's pinned threshold and are ready to populate.
+    public function questionProposals($groupId)
+    {
+        $this->requireAdmin();
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        if (!$group) abort(404);
+
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
+        $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+
+        $proposals = DB::table('question_proposals')
+            ->join('users', 'users.id', '=', 'question_proposals.proposed_by')
+            ->where('question_proposals.group_id', $groupId)
+            ->orderByDesc('question_proposals.created_at')
+            ->select('question_proposals.*', 'users.name as proposed_by_name')
+            ->get()
+            ->map(function ($p) use ($activeMembers, $totalStake) {
+                $votes = DB::table('question_proposal_votes')->where('proposal_id', $p->id)->get()->keyBy('member_id');
+                $yesStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'yes')->sum('stake_pct');
+                return [
+                    'id' => $p->id, 'title' => $p->title, 'question_text' => $p->question_text,
+                    'proposed_by_name' => $p->proposed_by_name, 'status' => $p->status,
+                    'yes_pct' => round(($yesStake / $totalStake) * 100, 2),
+                ];
+            });
+
+        return Inertia::render('Admin/QuestionProposals', [
+            'groupId' => $groupId, 'groupName' => $group->name, 'threshold' => $threshold,
+            'proposals' => $proposals,
+        ]);
+    }
+
+    // Admin manually populates an approved proposal into a real, group-scoped db_questions row
+    // -- the vote only gates whether this should happen, per the owner's own spec ("admin
+    // populates it"), not a fully self-service pipeline.
+    public function populateProposal(Request $request, $proposalId)
+    {
+        $this->requireAdmin();
+        $proposal = DB::table('question_proposals')->where('id', $proposalId)->first();
+        if (!$proposal) abort(404);
+        if ($proposal->status !== 'approved') abort(422, 'This proposal has not crossed its approval threshold yet.');
+
+        $request->validate([
+            'anchor_option_code' => 'required|string|max:5',
+            'consensus_threshold' => 'nullable|numeric|min:1|max:100',
+            'options' => 'required|array|min:2',
+            'options.*.code' => 'required|string|max:5',
+            'options.*.display_name' => 'required|string|max:100',
+        ]);
+
+        $anchorCode = $request->anchor_option_code;
+        if (!collect($request->options)->pluck('code')->contains($anchorCode)) {
+            abort(422, 'anchor_option_code must match one of the supplied options.');
+        }
+
+        DB::transaction(function () use ($request, $proposal, $anchorCode) {
+            $questionId = Str::uuid()->toString();
+            $threshold = $request->consensus_threshold ?? 90.00;
+
+            DB::table('db_questions')->insert([
+                'id' => $questionId,
+                'code' => 'GQ-' . strtoupper(Str::random(6)),
+                'label' => $proposal->title,
+                'question_text' => $proposal->question_text,
+                'anchor_option_code' => $anchorCode,
+                'consensus_threshold' => $threshold,
+                'sequence' => 100,
+                'is_active' => true,
+                'group_id' => $proposal->group_id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            foreach ($request->options as $i => $opt) {
+                DB::table('options')->insert([
+                    'id' => Str::uuid()->toString(),
+                    'question_id' => $questionId,
+                    'code' => $opt['code'],
+                    'display_name' => $opt['display_name'],
+                    // options.description is NOT NULL (confirmed via live insert error, 15 Oct
+                    // 2026) -- fall back to the display name itself when admin doesn't supply one.
+                    'description' => $opt['description'] ?? $opt['display_name'],
+                    'deviance_score' => $opt['code'] === $anchorCode ? 0 : ($i + 1) * 10,
+                    'is_anchor' => $opt['code'] === $anchorCode,
+                    'is_anchor_compatible' => $opt['code'] === $anchorCode,
+                    'sequence' => $i + 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            // Same per-group threshold pinning RecalculateConsensus already reads for every
+            // other question (see pinThresholds()) -- a group-added question needs its own row
+            // too, since it didn't exist at the group's original formation time.
+            DB::table('group_question_thresholds')->insert([
+                'id' => Str::uuid()->toString(),
+                'group_id' => $proposal->group_id,
+                'question_id' => $questionId,
+                'consensus_threshold_pct' => $threshold,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('question_proposals')->where('id', $proposal->id)->update([
+                'status' => 'populated', 'populated_question_id' => $questionId, 'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('status', 'Question populated into the live consensus engine.');
+    }
+
     public function recordGo($id)
     {
         $this->requireAdmin();

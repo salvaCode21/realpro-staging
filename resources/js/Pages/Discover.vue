@@ -10,15 +10,6 @@
         <div class="hdr-sub">Swipe right to invest · left to skip</div>
       </div>
 
-      <!-- Preference chips -->
-      <div class="prefs">
-        <div v-for="pref in prefs" :key="pref.id"
-          :class="['pref-chip', { on: pref.active }]"
-          @click="pref.active = !pref.active">
-          {{ pref.label }}
-        </div>
-      </div>
-
       <!-- Card stack -->
       <div class="card-arena" ref="arena">
 
@@ -37,7 +28,7 @@
           <!-- Card image area -->
           <div class="pc-img" :style="{ background: card.gradient }">
             <span class="pc-type-badge">{{ card.type }}</span>
-            <span class="pc-slots">{{ card.slotsLeft }} slots left</span>
+            <span v-if="card.member_count" class="pc-slots">{{ card.member_count }} already in</span>
             <div class="pc-emoji">{{ card.emoji }}</div>
           </div>
 
@@ -46,20 +37,20 @@
             <div class="pc-loc">📍 {{ card.location }}</div>
             <div class="pc-name">{{ card.name }}</div>
             <div class="pc-yield-row">
-              <span class="pc-yield">{{ card.yield }}% yield</span>
-              <span class="pc-yield-lbl">gross / year</span>
+              <span v-if="card.yield" class="pc-yield">{{ card.yield }}% yield</span>
+              <span v-if="card.priceLacs" class="pc-yield-lbl">₹{{ card.priceLacs }}L</span>
             </div>
-            <!-- Compatibility bar -->
+            <!-- Combined interest already committed (real data, not a fake "match score") -->
             <div class="pc-compat">
               <div class="pc-compat-lbl">
-                <span>Match score</span>
-                <span :style="{ color: card.match >= 90 ? '#00f5d4' : '#888' }">{{ card.match }}%</span>
+                <span>Stake already interested</span>
+                <span :style="{ color: card.interestPct >= 90 ? '#00f5d4' : '#888' }">{{ card.interestPct }}%</span>
               </div>
               <div class="pc-compat-track">
-                <div class="pc-compat-fill" :style="{ width: card.match + '%' }"></div>
+                <div class="pc-compat-fill" :style="{ width: Math.min(100, card.interestPct) + '%' }"></div>
               </div>
             </div>
-            <div class="pc-agent">{{ card.agent }}</div>
+            <div v-if="card.agent" class="pc-agent">{{ card.agent }}</div>
           </div>
         </div>
 
@@ -81,14 +72,18 @@
 
       <div class="swipe-hint">← drag or use buttons</div>
 
-      <!-- Match overlay -->
+      <!-- Express-interest overlay -->
       <div :class="['match-overlay', { show: showMatch }]">
         <div class="match-inner">
-          <div class="match-icon">💍</div>
-          <div class="match-title">It's a Match!</div>
-          <div class="match-sub">You and <em>{{ matchedCard?.name }}</em> are a perfect fit</div>
-          <div class="match-detail">{{ matchedCard?.yield }}% yield · {{ matchedCard?.location }}</div>
-          <button class="match-btn" @click="startJourney">Begin Your Investment Journey →</button>
+          <div class="match-icon">🤝</div>
+          <div class="match-title">Express Interest</div>
+          <div class="match-sub"><em>{{ matchedCard?.name }}</em></div>
+          <div class="match-detail">{{ matchedCard?.yield ? matchedCard.yield + '% yield · ' : '' }}{{ matchedCard?.location }}</div>
+          <div v-if="interestError" class="match-error">{{ interestError }}</div>
+          <input v-model="pct" type="number" min="0.01" max="100" step="0.01" class="match-input" placeholder="Requested stake %" />
+          <button class="match-btn" :disabled="!pct || submitting" @click="submitInterest">
+            {{ submitting ? 'Submitting...' : 'Submit Interest →' }}
+          </button>
           <button class="match-skip" @click="showMatch = false; continueSwipe()">Keep browsing</button>
         </div>
       </div>
@@ -105,61 +100,30 @@ const props = defineProps({
   properties: { type: Array, default: () => [] }
 })
 
-// Sample properties — will come from DB later
-const allCards = ref([
-  {
-    id: 1,
-    name: 'Sector 18 Co-Work Space',
-    location: 'Sector 18, Noida UP',
-    type: '⭐ Top Match',
-    emoji: '🏢',
-    gradient: 'linear-gradient(135deg, #0a1a3e, #1a3a8f)',
-    yield: 4.4,
-    match: 94,
-    slotsLeft: 2,
-    agent: 'Agent: Vishal Kumar Sharma · RERA UP-2019-0418',
-    featured: true,
-  },
-  {
-    id: 2,
-    name: 'Cyber Park 2BHK',
-    location: 'Gurugram, Haryana',
-    type: 'Residential',
-    emoji: '🏠',
-    gradient: 'linear-gradient(135deg, #0a2e1a, #0f5c2e)',
-    yield: 3.8,
-    match: 81,
-    slotsLeft: 2,
-    agent: 'Agent: Priya Mehta · RERA HR-2020-0892',
-    featured: false,
-  },
-  {
-    id: 3,
-    name: 'IT Park Office',
-    location: 'Sector 62, Noida UP',
-    type: 'Commercial',
-    emoji: '🏗',
-    gradient: 'linear-gradient(135deg, #1e1b4b, #3730a3)',
-    yield: 4.1,
-    match: 74,
-    slotsLeft: 4,
-    agent: 'Agent: Rohit Sharma · RERA UP-2021-1204',
-    featured: false,
-  },
-  {
-    id: 4,
-    name: 'Green Valley Retail',
-    location: 'Greater Noida West',
-    type: 'Retail',
-    emoji: '🏪',
-    gradient: 'linear-gradient(135deg, #1a0a00, #3d1a00)',
-    yield: 5.1,
-    match: 68,
-    slotsLeft: 3,
-    agent: 'Agent: Amit Gupta · RERA UP-2022-0567',
-    featured: false,
-  },
-])
+// Rewired 15 Oct 2026 off hardcoded mock data onto the real `properties` prop (the same
+// PropertyController::cardData() shape Properties/Browse.vue already uses) -- see CLAUDE.md
+// Still Open #15. Gradient/emoji stay as presentation-only flourishes keyed off the real
+// property_type, since the database has no such decorative fields.
+const GRADIENTS = {
+  residential: 'linear-gradient(135deg, #0a2e1a, #0f5c2e)',
+  commercial: 'linear-gradient(135deg, #0a1a3e, #1a3a8f)',
+  mixed: 'linear-gradient(135deg, #1e1b4b, #3730a3)',
+}
+const EMOJIS = { residential: '🏠', commercial: '🏢', mixed: '🏗' }
+
+const allCards = computed(() => props.properties.map(p => ({
+  id: p.id,
+  name: p.property_address || `${p.property_type || 'Property'} — ${p.city || ''}`,
+  location: p.city || '—',
+  type: p.property_type ? p.property_type.charAt(0).toUpperCase() + p.property_type.slice(1) : 'Property',
+  emoji: EMOJIS[p.property_type] || '🏢',
+  gradient: GRADIENTS[p.property_type] || GRADIENTS.mixed,
+  yield: p.gross_yield_pct,
+  priceLacs: p.expected_price_lacs,
+  interestPct: p.total_bid_pct ?? 0,
+  member_count: p.member_count,
+  agent: p.agent_name ? `Agent: ${p.agent_name}` : null,
+})))
 
 const currentIndex = ref(0)
 const swipeX = ref(0)
@@ -167,14 +131,9 @@ const isDragging = ref(false)
 const dragStartX = ref(0)
 const showMatch = ref(false)
 const matchedCard = ref(null)
-
-const prefs = ref([
-  { id: 1, label: 'Commercial', active: true },
-  { id: 2, label: '4%+ Yield', active: true },
-  { id: 3, label: 'Residential', active: false },
-  { id: 4, label: 'Noida NCR', active: true },
-  { id: 5, label: 'Under ₹50L', active: false },
-])
+const pct = ref('')
+const submitting = ref(false)
+const interestError = ref('')
 
 const visibleCards = computed(() => {
   return allCards.value.slice(currentIndex.value).slice(0, 3)
@@ -231,8 +190,10 @@ function doSwipe(dir) {
   const card = visibleCards.value[0]
   if (!card) return
 
-  if (dir === 'right' && card.featured) {
+  if (dir === 'right') {
     matchedCard.value = card
+    pct.value = ''
+    interestError.value = ''
     swipeX.value = 400
     setTimeout(() => {
       showMatch.value = true
@@ -242,7 +203,7 @@ function doSwipe(dir) {
     return
   }
 
-  swipeX.value = dir === 'right' ? 400 : -400
+  swipeX.value = -400
   setTimeout(() => {
     currentIndex.value++
     swipeX.value = 0
@@ -263,8 +224,15 @@ function showInfo() {
   alert(`${card.name}\n\nYield: ${card.yield}% gross/year\nLocation: ${card.location}\n${card.agent}\n\nSwipe right to invest!`)
 }
 
-function startJourney() {
-  router.visit('/dashboard')
+function submitInterest() {
+  if (!pct.value || !matchedCard.value) return
+  submitting.value = true
+  interestError.value = ''
+  router.post(`/properties/${matchedCard.value.id}/interest`, { requested_stake_pct: pct.value }, {
+    onSuccess: () => { showMatch.value = false; continueSwipe() },
+    onError: (e) => { interestError.value = e.requested_stake_pct || 'Could not submit interest.' },
+    onFinish: () => { submitting.value = false },
+  })
 }
 </script>
 
@@ -501,6 +469,9 @@ function startJourney() {
 .match-sub { font-size: 14px; color: #888; margin-bottom: 4px; }
 .match-sub em { font-style: normal; color: #fff; }
 .match-detail { font-size: 12px; color: #bbb; margin-bottom: 24px; }
+.match-error { font-size: 11px; color: #ef4444; margin-bottom: 10px; }
+.match-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 12px; font-size: 13px; margin-bottom: 10px; outline: none; box-sizing: border-box; font-family: inherit; text-align: center; }
+.match-input:focus { border-color: #00f5d4; }
 .match-btn {
   width: 100%;
   background: #00f5d4;
@@ -513,6 +484,7 @@ function startJourney() {
   cursor: pointer;
   margin-bottom: 10px;
 }
+.match-btn:disabled { opacity: .4; cursor: not-allowed; }
 .match-skip {
   background: transparent;
   border: none;

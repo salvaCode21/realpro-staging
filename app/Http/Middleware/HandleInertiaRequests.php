@@ -26,6 +26,7 @@ class HandleInertiaRequests extends Middleware
                     'xp'                  => $request->user()->consensus_score ?? 0,
                     'kyc_complete'        => $request->user()->kyc_complete,
                     'rounds_completed'    => $request->user()->rounds_completed,
+                    'ui_flow_preference'  => $request->user()->ui_flow_preference,
                 ] : null,
             ],
             'flash' => [
