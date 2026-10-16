@@ -34,7 +34,7 @@
           <input v-model.number="form.last_registered_sale_value_lacs" class="input" type="number" placeholder="Last registered sale value (₹ Lacs)" />
           <input v-model="form.last_registered_sale_date" class="input" type="date" />
         </div>
-        <label class="check"><input type="checkbox" v-model="form.registry_possible" /> Registry possible</label>
+        <label class="check"><input type="checkbox" v-model="form.registry_possible" /> Registry possible <span class="esc-hint">(optional here — flagged for follow-up if left blank)</span></label>
         <input v-if="form.registry_possible === false" v-model="form.registry_blocker_reason" class="input" placeholder="Why not? (completion not given / No NOC / dispute / revenue rule / other)" />
 
         <div class="section-label">LOAN STATUS</div>
@@ -49,14 +49,14 @@
         </template>
 
         <div class="section-label">RERA</div>
-        <label class="check"><input type="checkbox" v-model="form.rera_certified" /> RERA certified</label>
+        <label class="check"><input type="checkbox" v-model="form.rera_certified" /> RERA certified <span class="esc-hint">(optional here — flagged for follow-up if left blank)</span></label>
         <input v-if="form.rera_certified" v-model="form.rera_number" class="input" placeholder="RERA number" />
         <input v-else-if="form.rera_certified === false" v-model="form.rera_not_certified_reason" class="input" placeholder="Reason (pre-RERA / applied / not applicable / applicable but not applied)" />
 
         <div class="section-label">PRICE</div>
         <div class="row2">
           <input v-model.number="form.expected_price_lacs" class="input" type="number" placeholder="Expected price (₹ Lacs) *" />
-          <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price)" />
+          <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price) — optional, flagged if left blank" />
         </div>
         <label class="check"><input type="checkbox" v-model="form.price_negotiable" /> Price negotiable</label>
 
@@ -94,6 +94,8 @@
           </label>
         </div>
 
+        <DynamicCategoryFields :categories="selectedCategories" v-model="form.category_specific_data" />
+
         <button class="btn-main" type="submit">Continue →</button>
       </form>
     </div>
@@ -101,11 +103,20 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import DynamicCategoryFields from './DynamicCategoryFields.vue'
 
 const props = defineProps({ property: Object })
+
+function parseJson(v, fallback) {
+  if (v == null) return fallback
+  if (typeof v === 'object') return v
+  try { return JSON.parse(v) } catch { return fallback }
+}
+
+const selectedCategories = computed(() => parseJson(props.property.property_categories, []))
 
 const form = ref({
   city: props.property.city || '', landmark: props.property.landmark || '',
@@ -134,7 +145,9 @@ const form = ref({
   vastu_amenable: props.property.vastu_amenable, furnish_status: props.property.furnish_status || '',
   floor_allowed_construction: props.property.floor_allowed_construction || '',
   road_width: props.property.road_width || '', visitor_parking: props.property.visitor_parking || '',
-  category_specific_data: {}, contact_preference: {}, custom_amenities: [],
+  category_specific_data: parseJson(props.property.category_specific_data, {}),
+  contact_preference: parseJson(props.property.contact_preference, {}),
+  custom_amenities: parseJson(props.property.custom_amenities, []),
 })
 
 const AMENITIES = [
@@ -172,5 +185,6 @@ function submit() {
 .input:focus { border-color:#00f5d4; }
 .check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:6px; margin-bottom:10px; }
 .check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+.esc-hint { font-size:10px; color:#f59e0b; font-weight:400; }
 .btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
 </style>

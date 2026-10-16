@@ -37,7 +37,11 @@
 
       <div class="section-label">ADMIN QUERIES</div>
       <div v-for="q in queries" :key="q.id" class="query-card">
-        <div class="query-field">Stage {{ q.stage }} · {{ q.field_key }} <span :class="['qstatus', q.status]">{{ q.status }}</span></div>
+        <div class="query-field">
+          Stage {{ q.stage }} · {{ q.field_key }}
+          <span v-if="q.auto_raised" class="auto-badge">auto-flagged</span>
+          <span :class="['qstatus', q.status]">{{ q.status }}</span>
+        </div>
         <div class="query-text">{{ q.admin_query }}</div>
         <div v-if="q.seller_reply" class="query-reply">Seller: {{ q.seller_reply }}</div>
       </div>
@@ -105,7 +109,8 @@ function reject() {
 .chip { font-size:11px; color:#00f5d4; background:rgba(0,245,212,.1); padding:4px 10px; border-radius:6px; text-decoration:none; text-transform:capitalize; }
 .chain-row { font-size:12px; color:#ccc; background:#111; border:1px solid #1e1e1e; border-radius:8px; padding:8px 12px; margin-bottom:6px; }
 .query-card { background:#111; border:1px solid #1e1e1e; border-radius:8px; padding:10px 12px; margin-bottom:6px; }
-.query-field { font-size:11px; color:#888; margin-bottom:4px; display:flex; justify-content:space-between; }
+.query-field { font-size:11px; color:#888; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.auto-badge { font-size:9px; color:#f59e0b; background:rgba(245,158,11,.1); padding:2px 8px; border-radius:8px; margin-right:auto; margin-left:8px; }
 .qstatus { text-transform:capitalize; }
 .query-text { font-size:12px; color:#fff; }
 .query-reply { font-size:12px; color:#00f5d4; margin-top:4px; }

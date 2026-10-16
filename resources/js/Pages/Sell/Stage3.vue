@@ -34,27 +34,36 @@
         </div>
         <button type="button" class="btn-add" @click="form.ownership_chain.push({owner_sequence: form.ownership_chain.length+1, owner_name:'', purchase_cost:null, purchase_date:'', document_type:'', document_url:''})">+ Add owner</button>
 
-        <div class="section-label">DOCUMENTS</div>
+        <div class="section-label">DOCUMENTS <span class="hint-sm">(PDF/image, max 10MB each)</span></div>
         <div v-for="(d, i) in form.documents" :key="i" class="row-dyn">
           <select v-model="d.doc_type" class="input">
             <option value="">Document type</option>
             <option v-for="t in DOC_TYPES" :key="t" :value="t">{{ t }}</option>
           </select>
-          <input v-model="d.file_url" class="input" placeholder="File URL" />
+          <input type="file" class="input file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+            @change="e => uploadDoc(i, e.target.files[0])" />
+          <span v-if="d.uploading" class="existing-file">uploading…</span>
+          <span v-else-if="d.file_url" class="existing-file">file saved ✓</span>
+          <span v-if="d.error" class="upload-error">{{ d.error }}</span>
           <button type="button" class="btn-del" @click="form.documents.splice(i,1)">✕</button>
         </div>
-        <button type="button" class="btn-add" @click="form.documents.push({doc_type:'', file_url:''})">+ Add document</button>
+        <button type="button" class="btn-add" @click="form.documents.push({doc_type:'', file_url:'', uploading:false, error:''})">+ Add document</button>
 
-        <div class="section-label">MEDIA</div>
+        <div class="section-label">MEDIA <span class="hint-sm">(images max 2MB, video max 50MB)</span></div>
         <div v-for="(m, i) in form.media" :key="i" class="row-dyn">
           <select v-model="m.media_type" class="input">
             <option value="">Type</option>
             <option v-for="t in ['photo','video','virtual_tour','map','floor_plan','building_plan','layout_plan']" :key="t" :value="t">{{ t }}</option>
           </select>
-          <input v-model="m.url" class="input" placeholder="URL" />
+          <input v-if="m.media_type === 'virtual_tour'" v-model="m.url" class="input" placeholder="YouTube / video URL" />
+          <input v-else type="file" class="input file-input" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm"
+            @change="e => uploadMedia(i, e.target.files[0])" />
+          <span v-if="m.uploading" class="existing-file">uploading…</span>
+          <span v-else-if="m.url && m.media_type !== 'virtual_tour'" class="existing-file">file saved ✓</span>
+          <span v-if="m.error" class="upload-error">{{ m.error }}</span>
           <button type="button" class="btn-del" @click="form.media.splice(i,1)">✕</button>
         </div>
-        <button type="button" class="btn-add" @click="form.media.push({media_type:'', url:''})">+ Add media</button>
+        <button type="button" class="btn-add" @click="form.media.push({media_type:'', url:'', uploading:false, error:''})">+ Add media</button>
 
         <div class="section-label">PAYMENT PLAN</div>
         <div v-for="(p, i) in form.payment_plan" :key="i" class="row-dyn">
@@ -88,10 +97,59 @@ const form = ref({
   property_description: props.property.property_description || '',
   neighbourhood: props.neighbourhood?.length ? [...props.neighbourhood] : [],
   ownership_chain: props.ownershipChain?.length ? [...props.ownershipChain] : [],
-  documents: props.documents?.length ? [...props.documents] : [],
-  media: props.media?.length ? [...props.media] : [],
+  documents: props.documents?.length ? props.documents.map(d => ({ ...d, uploading: false, error: '' })) : [],
+  media: props.media?.length ? props.media.map(m => ({ ...m, uploading: false, error: '' })) : [],
   payment_plan: props.paymentPlan?.length ? [...props.paymentPlan] : [],
 })
+
+// Dedicated AJAX upload -- files go up immediately on pick, ahead of the final Stage 3
+// submit, so a seller sees a rejected file right away instead of after filling the whole
+// form. Plain fetch() needs the CSRF token itself (unlike router.post, which Inertia handles).
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+
+async function uploadToServer(file, kind, subdir) {
+  const body = new FormData()
+  body.append('file', file)
+  body.append('kind', kind)
+  body.append('subdir', subdir)
+  const res = await fetch(`/sell/${props.property.id}/upload`, {
+    method: 'POST',
+    headers: { 'X-CSRF-TOKEN': csrfToken, Accept: 'application/json' },
+    body,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.message || 'Upload failed')
+  return data.url
+}
+
+async function uploadDoc(i, file) {
+  if (!file) return
+  const d = form.value.documents[i]
+  d.error = ''
+  d.uploading = true
+  try {
+    d.file_url = await uploadToServer(file, 'document', 'documents')
+  } catch (e) {
+    d.error = e.message
+  } finally {
+    d.uploading = false
+  }
+}
+
+async function uploadMedia(i, file) {
+  if (!file) return
+  const m = form.value.media[i]
+  m.error = ''
+  m.uploading = true
+  try {
+    const kind = m.media_type === 'video' ? 'video' : 'image'
+    m.url = await uploadToServer(file, kind, 'media')
+  } catch (e) {
+    m.error = e.message
+  } finally {
+    m.uploading = false
+  }
+}
 
 function submit() {
   router.post(`/sell/${props.property.id}/stage3`, form.value)
@@ -112,6 +170,10 @@ function submit() {
 .input:focus { border-color:#00f5d4; }
 .row-dyn { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
 .row-dyn .input { margin-bottom:0; }
+.hint-sm { font-size:9px; color:#444; font-weight:400; letter-spacing:0; text-transform:none; }
+.file-input { padding:6px; font-size:11px; color:#888; }
+.existing-file { font-size:10px; color:#00f5d4; white-space:nowrap; flex-shrink:0; }
+.upload-error { font-size:10px; color:#ef4444; white-space:nowrap; flex-shrink:0; }
 .btn-del { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer; flex-shrink:0; }
 .btn-add { background:transparent; border:1px dashed #1e1e1e; color:#00f5d4; border-radius:8px; padding:8px; font-size:12px; cursor:pointer; width:100%; margin-bottom:12px; }
 .btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }

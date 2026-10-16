@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
@@ -16,6 +17,54 @@ use Inertia\Inertia;
 // but never wired to any writer until now.
 class SellerPropertyController extends Controller
 {
+    // Follow-up (b), revised 16 Oct 2026 -- switched from Inertia-bundled multipart (files
+    // riding along inside the big Stage 3 submit) to a dedicated AJAX endpoint, after
+    // discussing the tradeoff directly: immediate per-file feedback (a seller sees a bad file
+    // the moment they pick it, not after filling the whole form), and the same request shape a
+    // future real API would need. Stored to the local public disk since no cloud storage
+    // exists anywhere else in this app. Limits match the spec's own commonfloor reference
+    // (images <=2MB).
+    private function storeUploadedFile($file, string $subdir, string $kind, string $propertyId): string
+    {
+        $limitsKb = ['image' => 2048, 'video' => 51200, 'document' => 10240];
+        $allowedExt = [
+            'image' => ['jpg', 'jpeg', 'png', 'webp'],
+            'video' => ['mp4', 'mov', 'avi', 'webm'],
+            'document' => ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
+        ];
+        $maxKb = $limitsKb[$kind] ?? 10240;
+
+        if ($file->getSize() > $maxKb * 1024) {
+            abort(422, ucfirst($kind) . " file too large (max {$maxKb}KB).");
+        }
+        $ext = strtolower($file->getClientOriginalExtension());
+        if (!in_array($ext, $allowedExt[$kind] ?? [], true)) {
+            abort(422, "Invalid file type for {$kind}: .{$ext}");
+        }
+
+        $path = $file->store("seller-uploads/{$propertyId}/{$subdir}", 'public');
+        return Storage::disk('public')->url($path);
+    }
+
+    // The dedicated upload endpoint itself -- called immediately when a seller picks a file in
+    // Stage 3, before the rest of the form is filled in or submitted. Returns a plain JSON
+    // {url} (relies on the caller sending Accept: application/json so Laravel's own exception
+    // handler renders abort(422, ...) as JSON rather than an HTML error page -- no custom
+    // exception handling needed here).
+    public function uploadFile(Request $request, $propertyId)
+    {
+        $this->requireOwned($propertyId);
+        $request->validate([
+            'file' => 'required|file',
+            'kind' => 'required|in:image,video,document',
+            'subdir' => 'required|in:documents,media',
+        ]);
+
+        $url = $this->storeUploadedFile($request->file('file'), $request->subdir, $request->kind, $propertyId);
+
+        return response()->json(['url' => $url]);
+    }
+
     private function requireOwned($propertyId)
     {
         $property = DB::table('properties')->where('id', $propertyId)->first();
@@ -300,22 +349,27 @@ class SellerPropertyController extends Controller
                 ]);
             }
 
+            // Files are no longer bundled into this submission -- they're uploaded ahead of
+            // time via the dedicated AJAX endpoint (uploadFile()), which returns a URL that's
+            // already sitting in $d['file_url']/$m['url'] by the time this request arrives.
             DB::table('property_documents')->where('property_id', $propertyId)->delete();
-            foreach ($request->input('documents', []) as $d) {
-                if (empty($d['file_url'])) continue;
+            foreach ($request->input('documents', []) as $i => $d) {
+                $fileUrl = $d['file_url'] ?? null;
+                if (empty($fileUrl) || empty($d['doc_type'])) continue;
                 DB::table('property_documents')->insert([
                     'id' => Str::uuid()->toString(), 'property_id' => $propertyId,
-                    'doc_type' => $d['doc_type'], 'file_url' => $d['file_url'],
+                    'doc_type' => $d['doc_type'], 'file_url' => $fileUrl,
                     'uploaded_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
 
             DB::table('property_media')->where('property_id', $propertyId)->delete();
             foreach ($request->input('media', []) as $i => $m) {
-                if (empty($m['url'])) continue;
+                $url = $m['url'] ?? null;
+                if (empty($url) || empty($m['media_type'])) continue;
                 DB::table('property_media')->insert([
                     'id' => Str::uuid()->toString(), 'property_id' => $propertyId,
-                    'media_type' => $m['media_type'], 'url' => $m['url'], 'sequence' => $i + 1,
+                    'media_type' => $m['media_type'], 'url' => $url, 'sequence' => $i + 1,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
@@ -330,9 +384,55 @@ class SellerPropertyController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
+            $this->autoRaiseEscalationQueries($propertyId);
         });
 
         return redirect()->route('sell.my')->with('status', 'Property submitted for RealPra review.');
+    }
+
+    // Follow-up (c), 16 Oct 2026 -- the spec's own stated escalation: a field that's optional
+    // through Stage II becomes required by Stage III; if the seller still leaves it blank,
+    // submission is NOT blocked ("if seller still doesn't fill, admin insists or fills it
+    // himself") -- instead a system-raised admin query appears in the review queue. Seeded
+    // with the clearest cases the spec calls out explicitly (RERA certification status,
+    // price basis, registry possibility, the title-establishment explanation when papers
+    // aren't available, loan eligibility when not already on loan) -- not a literal field-by-
+    // field mapping of the entire spec's stage-mandatory legend, which spans admin-UI
+    // rendering hints as much as strict validation rules.
+    private function autoRaiseEscalationQueries(string $propertyId): void
+    {
+        $p = DB::table('properties')->where('id', $propertyId)->first();
+        if (!$p) return;
+
+        $checks = [
+            'rera_certified' => is_null($p->rera_certified),
+            'price_basis' => empty($p->price_basis),
+            'registry_possible' => is_null($p->registry_possible),
+        ];
+        if ($p->ownership_papers_available === 'no') {
+            $checks['papers_unavailable_explanation'] = empty($p->papers_unavailable_explanation);
+        }
+        if ($p->property_on_loan === false && is_null($p->qualifies_for_loan)) {
+            $checks['qualifies_for_loan'] = true;
+        }
+
+        foreach ($checks as $field => $isBlank) {
+            if (!$isBlank) continue;
+
+            $already = DB::table('property_admin_queries')
+                ->where('property_id', $propertyId)->where('field_key', $field)
+                ->where('auto_raised', true)->exists();
+            if ($already) continue;
+
+            DB::table('property_admin_queries')->insert([
+                'id' => Str::uuid()->toString(), 'property_id' => $propertyId,
+                'stage' => 3, 'field_key' => $field,
+                'admin_query' => "Seller left \"{$field}\" blank through Stage 3 — chase up or fill in directly.",
+                'status' => 'open', 'raised_by' => null, 'auto_raised' => true,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
     }
 
     // ---- Seller reply to an admin query (any stage, any time before approval) ----

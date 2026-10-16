@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sell/{propertyId}/stage2', [SellerPropertyController::class, 'stage2Store'])->name('sell.stage2.store');
     Route::get('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Show'])->name('sell.stage3');
     Route::post('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Store'])->name('sell.stage3.store');
+    Route::post('/sell/{propertyId}/upload', [SellerPropertyController::class, 'uploadFile'])->name('sell.upload');
     Route::post('/sell/queries/{queryId}/reply', [SellerPropertyController::class, 'replyQuery'])->name('sell.query.reply');
 
     // Group

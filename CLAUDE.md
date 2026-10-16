@@ -535,23 +535,112 @@ reachable. This build is what finally writes to that gate.
   button (the Properties/Browse.vue "built but unreachable" mistake from 15 Oct earlier this
   session is not repeated here); the "Listings" tab was added to all 7 admin screens' nav bar.
 
-### Deliberate simplifications (not gaps found later — decided now, stated here)
-- **`category_specific_data` is a JSON blob, not ~30 separate named columns per sub-category.**
-  The spec's Residential/Commercial/Industrial/Others branches each cascade into their own
-  field set (e.g. Co-Work's cabin counts vs. Farm House's plot length/width vs. Advertisement
-  Space's area+location). Stage 2's form does not yet render category-specific input fields for
-  this JSON column — the column and the plumbing exist; the per-category dynamic sub-form does
-  not. Needs a follow-up pass once the owner confirms which categories are actually in near-term
-  use (building all ~15 sub-category field sets blind risks a lot of unused UI).
-- **File/photo/video uploads are URL-text-input, not a real upload widget.** No general-purpose
-  file-upload pipeline exists anywhere else in this app either (the one real example,
-  `DataImportController::upload()`, is admin-only xlsx import) — building one (storage disk,
-  validation, size limits) is its own piece of scope, not assumed here.
-- **Per-field admin query/reply (`property_admin_queries`) is built and verified working**, but
-  the spec's own stage-colored "becomes mandatory in next stage if not filled" escalation logic
-  (a field skipped at Stage I silently becomes required at Stage II, etc.) is not enforced
-  server-side yet — Stage 2/3 validation is a fixed required/optional list per stage, not a
-  dynamic one driven by what Stage 1 actually left blank.
+### Follow-ups (built 16 Oct 2026, all 3 verified live)
+- **(a) Category-specific dynamic fields — DONE.** Owner chose "all categories now." All ~20
+  sub-categories from the spec (`resources/js/categoryFields.js`) now render real Stage 2 form
+  inputs via the new `DynamicCategoryFields.vue` component, keyed off whichever categories the
+  seller ticked in Stage 1, storing into `properties.category_specific_data`. Verified live: a
+  seller who ticked Apartment/Flat + Farm House got both category field-groups rendered, and
+  both saved correctly as a keyed JSON object.
+- **(b) Real file-upload pipeline — DONE, then revised 16 Oct 2026 onto a dedicated AJAX
+  endpoint.** Stage 3's document/media rows are real `<input type="file">` fields (virtual-tour
+  media stays a URL field, matching the spec's own "YouTube/Mov URL" language for that one
+  case), validated (size: images ≤2MB, video ≤50MB, documents ≤10MB; extension allow-list per
+  kind) and stored to the local public disk (`storage/app/public`, matching the one existing
+  precedent in this app, `DataImportController::upload()`; no cloud storage exists anywhere
+  else). **Originally built riding on Inertia's native multipart support (`forceFormData`) —
+  changed the same day after the owner asked directly why that mechanism was chosen without
+  being flagged as a decision, given the site is also the mobile interface (no native app
+  until the project succeeds, both iOS and Android targeted via the website itself).** After
+  discussing the real tradeoff — immediate per-file feedback (a bad file rejected the moment
+  it's picked, not after the whole form is filled) vs. the one real cost (a second endpoint to
+  maintain) — owner's explicit final call: **"dedicated AJAX endpoint for uploads... is finally
+  decided."** Rebuilt: a new `SellerPropertyController::uploadFile()` (`POST
+  /sell/{propertyId}/upload`) accepts one file at a time, returns `{url}` as JSON, and is called
+  immediately on `@change` from `Stage3.vue` (plain `fetch()`, CSRF token read from a new
+  `<meta name="csrf-token">` tag in `app.blade.php` since there's no axios/bootstrap.js setup in
+  this app to attach it automatically) — the final Stage 3 submit now carries only the
+  already-uploaded URLs, no raw files. `stage3Store()`'s document/media loops simplified to
+  match (drop the old per-row `$request->file(...)` lookup). `php artisan storage:link` now
+  required as a deploy step (not yet run on EC2 — see Still Open). Verified live: a real
+  uploaded file lands on disk at the expected path and the stored URL resolves there; an
+  oversized file is correctly rejected by the upload call itself, before Stage 3 submission.
+
+### Mobile strategy — PWA, built 16 Oct 2026
+
+Same discussion as above, decided together as one piece: the website itself (not a native app)
+is the mobile interface for the foreseeable future, for both iOS and Android, and should feel
+app-like. Owner's final call covered both halves at once: **"dedicated AJAX endpoint for
+uploads + PWA for the overall app-like experience — both, independently... is finally
+decided."** Native app (Capacitor/TWA wrapping this same PWA, or a full rebuild) stays
+explicitly deferred — not needed "till the project succeeds."
+
+Built: `vite-plugin-pwa` (manifest + service worker generation), wired into the existing
+Laravel+Vite build rather than a separate pipeline:
+- `vite.config.js` — `VitePWA({...})`: manifest (`name`/`short_name` "WeGrowTogetherr",
+  `background_color`/`theme_color` `#0a0a0a` matching the dark UI, `display: 'standalone'`,
+  `start_url: '/dashboard'`, `scope: '/'`, 3 icons incl. one `purpose: 'maskable'`),
+  `injectRegister: null` (no auto-injected `<script>`/`<link>` — there's no Vite-built
+  `index.html` for the plugin to inject into; Blade owns the page shell), `registerType:
+  'autoUpdate'`. **Deliberately left at the plugin's default `outDir`/`base`** (Vite's own
+  `build.outDir`, i.e. `public/build/`) rather than the site root — tried moving `sw.js` to the
+  root first to get `scope: '/'`, but vite-plugin-pwa always points its generated
+  `manifest.webmanifest` precache entry at a bare filename assumed to sit next to `sw.js`;
+  splitting them into different directories made that fetch 404 and silently failed the whole
+  SW install (confirmed live: registration entered `installing`, then vanished a second later
+  with no console error — the swallowed rejection inside the plugin's own generated
+  `.catch(e=>{s?.(e)})`, since no `onRegisterError` callback was wired). Reverted to the
+  default, co-located layout — harmless here because `workbox.navigateFallback: null` means
+  this worker only ever precaches fingerprinted JS/CSS (all genuinely under `/build/` anyway),
+  never full-page navigations, so scope `/build/` costs nothing. **Why `navigateFallback` is
+  off at all**: this app is session-auth'd and server-rendered first on every route (Inertia
+  hydrates, it doesn't own routing the way a pure SPA shell does) — caching an HTML shell for
+  offline navigation risked silently serving a stale authenticated page to the wrong session;
+  only static build assets are precached.
+- `resources/js/app.js` — `registerSW({ immediate: true })` from the `virtual:pwa-register`
+  module (manual registration, matching `injectRegister: null` above).
+- `resources/views/app.blade.php` — `<link rel="manifest" href="/build/manifest.webmanifest">`
+  plus the iOS-specific tags Safari needs since it ignores the manifest's own `display`/icons
+  (`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`,
+  `apple-mobile-web-app-title`, `apple-touch-icon`) — standard since iOS Safari 11.3; no
+  automatic install prompt on iOS either way, only manual Share → Add to Home Screen.
+- `public/icons/` — `icon-192.png`/`icon-512.png`/`maskable-512.png`/`apple-touch-icon.png`,
+  generated via ImageMagick (dark `#0a0a0a` background, `#00f5d4` "W" mark) since no existing
+  logo asset exists in this repo beyond `public/favicon.ico`. Placeholder branding, not a design
+  pass — swap in real artwork whenever one exists.
+
+Verified live (disposable Postgres + a real `php artisan serve` + headless Chromium via
+Playwright): `npm run build` emits `public/build/sw.js` + `manifest.webmanifest` cleanly; the
+service worker registers, installs, and reaches `activated` within ~1s with zero console
+errors; `manifest.webmanifest` serves as valid JSON with the correct icons/scope; all icon
+assets return 200.
+
+**Not done / explicitly out of scope for this pass**: no push-notification wiring (iOS only
+supports PWA push since 16.4, Android has supported it for years — not asked for yet), no
+offline page-shell experience (ruled out above, on purpose), no Capacitor/TWA native wrapper
+(the explicitly deferred next step if app-store presence is ever needed — cheap, days not
+months, since it would wrap this same PWA rather than requiring a rebuild).
+- **(c) Stage-escalation validation — DONE, scoped explicitly, not a literal field-by-field
+  spec mapping.** `SellerPropertyController::autoRaiseEscalationQueries()` runs at the end of
+  Stage 3 submission: for a seeded set of fields the spec explicitly calls "optional through
+  Stage II, mandatory by Stage III" (RERA certification status, price basis, registry
+  possibility, the title-establishment explanation when papers aren't available, loan
+  eligibility when the seller said the property isn't currently on loan) — any still blank gets
+  a system-raised `property_admin_queries` row (`auto_raised=true`, `raised_by=null`, needed a
+  small migration to make that column nullable) rather than blocking submission, exactly
+  matching the owner's stated rule ("if seller still doesn't fill, admin insists or fills it
+  himself"). Admin review screen shows an "auto-flagged" badge to tell these apart from queries
+  a human admin raised. **Real bug caught by live testing, not static review**: the loan-
+  eligibility check originally used `!$p->property_on_loan`, which is PHP-truthy for both
+  "explicitly said not on loan" (`false`) and "never answered the question" (`null`) —
+  wrongly flagging sellers who simply hadn't reached that field yet. Fixed to
+  `$p->property_on_loan === false` (strict), re-verified: a seller who filled every escalating
+  field correctly gets zero auto-queries, and re-submitting Stage 3 doesn't duplicate
+  already-raised ones.
+- **Still not attempted, stated plainly**: this is a seeded set of the spec's clearest-called-
+  out escalation examples, not an exhaustive field-by-field mapping of the entire xlsx's
+  stage-mandatory color legend (which mixes real validation rules with admin-UI rendering
+  hints) — extending the seed list is cheap if the owner names more fields that should escalate.
 
 ### Verified live (disposable Postgres 16, torn down after)
 Full lifecycle exercised end-to-end: Stage 1 create → OTP generate → OTP verify (sets
@@ -1120,13 +1209,25 @@ every time, no exceptions.
     submission. Verified against real, disposable Postgres 16 (the full proposal lifecycle, the
     new question's group-scoping, profile-preference save/validation, `discover()`'s real data
     shape) and a clean frontend build.
-19. **[NEW 15 Oct 2026] Seller Listing Pipeline v2 — built, verified, 3 known follow-ups stated
-    deliberately rather than guessed at.** Full detail in its own section above. Still open,
-    in priority order the owner should decide: (a) which property categories need their
-    `category_specific_data` fields actually rendered as Stage 2 form inputs, rather than
-    sitting as an unused JSON column — building all ~15 sub-category field sets blind risks a
-    lot of dead UI; (b) a real file-upload pipeline for photos/videos/documents (currently
-    URL-text-input, matching the fact no general-purpose upload mechanism exists anywhere else
-    in this app either); (c) whether the spec's "becomes mandatory at next stage if not filled"
-    per-field escalation needs real server-side enforcement, or the current fixed
-    required/optional list per stage is sufficient for now.
+19. **[DONE 16 Oct 2026] Seller Listing Pipeline v2 — built, verified, pushed (`4bcc0b9`); all 3
+    follow-ups now also built and verified.** Full detail in the "Seller Listing Pipeline v2"
+    section above, including its own "Follow-ups" subsection. Owner answered the one genuine
+    fork (category scope) at the start of this session: **"all categories now."** All three —
+    (a) dynamic category-specific fields for all ~20 sub-categories, (b) real file uploads with
+    size/type validation to local disk, (c) stage-escalation auto-queries — built and verified
+    live against disposable Postgres, including a real bug caught and fixed in (c)'s loan-
+    eligibility check (see that section for detail).
+    - **[NEW 16 Oct 2026, same day] (b)'s upload mechanism revised onto a dedicated AJAX
+      endpoint, and PWA basics built — both per the owner's explicit final decision** ("dedicated
+      AJAX endpoint for uploads + PWA for the overall app-like experience... is finally
+      decided"), reached after a direct question about why the original Inertia-bundled-upload
+      choice wasn't flagged, given this site is also the mobile interface (no native app until
+      the project succeeds, both iOS and Android targeted via the website itself). Full detail
+      in the "Mobile strategy — PWA" section and (b)'s own updated bullet above. Verified live:
+      the new upload endpoint (incl. its oversized-file rejection path) and the simplified
+      `stage3Store()` against disposable Postgres; the generated service worker installing and
+      reaching `activated` with zero console errors via headless Chromium.
+    - Not yet committed/pushed as of this writing — needs the owner's explicit go-ahead per the
+      standing rule, same as always. One new EC2 deploy-step dependency introduced by (b):
+      `php artisan storage:link` has not been run on the production box yet — needed before any
+      real seller-uploaded file would actually resolve there.
