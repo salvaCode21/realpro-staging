@@ -794,8 +794,30 @@ code where possible before being recorded here — not guessed at.
     Lease → links the existing top-bar Lease tab (not fully developed, link kept for flow);
     Valuation → links the existing Financial Agent entry; Innovative Financing → links the
     existing "Let's explore RealPra" hero block.
-  None of this is built yet — recorded here in full so the footer build has a complete, owner-
-  confirmed spec to start from whenever it's sequenced in.
+  **[DONE 18 Oct 2026] Built**, per this exact spec — `resources/js/Components/SiteFooter.vue`
+  (new), wired into `AppLayout.vue` so it appears site-wide (not page-specific), directly closing
+  the gap originally flagged on the Property Detail page. 4 columns exactly as above; every item
+  with a real existing destination today links there (`Buy Properties`→`/properties`, `Sell
+  Properties`/`Bring Your Own Property`→`/sell`, `Agent and Brokers`/`Agent / Brokers`→
+  `/resources/broker`, `Legals`→`/resources/legal`, `Valuation`→`/resources/finance`, `What We
+  Do`/`Innovative Financing`→`/dashboard`, the closest real equivalent to "home"/the hero block
+  since this app has no separate public marketing landing page — confirmed by reading
+  `routes/web.php`, `/` itself renders the Register screen). Everything the owner said to "keep
+  the tab" without a build (Lease Properties, Become an Affiliate, Restructured Sale, Divest Part
+  of a Property, Our Team, Our Partners, How It Works, Portfolio Investments, Learning Centre,
+  Financing, Fund Partners, FAQs, Property Loans, Lease) renders as a visibly dimmed, non-
+  navigating item — never a fake link to a page that doesn't exist, same honest-placeholder
+  convention used throughout this project. "Divest Part of a Property" (the new partial-sale
+  mechanism flagged above) stays inert here too — only the footer entry was in scope, not the
+  new flow behind it.
+
+  **Verified live** (disposable Postgres 16, created and torn down within this build, via a real
+  `php artisan serve` + real OTP-authenticated headless-Chromium session): the footer renders
+  correctly on both `/dashboard` and `/properties/{id}` (the originally-flagged page) with all 4
+  column headings present; clicking a real link ("Sell Properties") correctly navigated to
+  `/sell`; clicking an inert item ("FAQs") correctly did nothing (URL unchanged); zero console
+  errors. `npm run build` clean. Disposable DB dropped, server stopped, temp files removed.
+  **Not committed/pushed** — same standing rule as always.
 
 ### Property listing card + detail page — design mockup built, paused for owner review
 

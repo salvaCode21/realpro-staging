@@ -22,12 +22,15 @@
     <main class="page-content">
       <slot />
     </main>
+
+    <SiteFooter />
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import SiteFooter from '@/Components/SiteFooter.vue'
 
 const page = usePage()
 const xp = computed(() => page.props.auth?.user?.xp ?? 0)
