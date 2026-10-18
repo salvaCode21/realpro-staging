@@ -743,27 +743,59 @@ code where possible before being recorded here — not guessed at.
   form (date, time slot, visitor name/phone pre-filled, optional note) off a property's "Plan a
   Visit" button, landing in an admin/coordinator queue to confirm or counter-propose a slot, with
   an immediate on-screen confirmation plus later in-app notification once actually confirmed.
-- **Listings page — multi-row sort bands, clarified further**: each row is its own independent
-  sort criterion (e.g. "Recent Launches," "Highest Sold," "Cheapest" — the owner's own retail
-  reference example), each row scrollable on its own via `<`/`>` arrows, plus up/down arrows at
-  the row level. **One genuinely open question, not yet resolved**: do the row-level up/down
-  arrows mean collapse/expand that row, or flip that row's own sort direction (e.g. Highest Sold
-  ↔ Lowest Sold)? Not guessed at — ask before building this part.
-- **Language + UI-mode selectors**: a language selector (Hindi/English/Tamil/etc.) belongs in
-  the top corner of the front/landing page. Separately, registration should offer a
-  Classic/Gen Z/Gaming UI-mode choice — Classic maps to the "Edit_to_Post_on_Claude_June26"
-  reference material already reviewed (see Resource Providers section above); Gen Z and Gaming
-  both currently route to the **same existing experience** ("the mix of both experience we have
-  created," owner's words) — almost certainly the already-built swipe-based `Discover.vue` flow,
-  which the existing `users.ui_flow_preference` column already splits from `classic` as
-  `swipe`. Not yet confirmed as the literal mapping; owner intends to re-share the original
-  Gen-Z/gaming UI source file (said to be in the pre-Claude-Code chat history, see Still Open
-  #12) before this is finalized.
+- **Listings page — multi-row sort bands, [ANSWERED 18 Oct 2026, not yet built]**: each row is
+  its own independent sort criterion (e.g. "Recent Launches," "Highest Sold," "Cheapest" — the
+  owner's own retail reference example), each row scrollable on its own via `<`/`>` arrows.
+  **The row-level up/down arrows question is resolved: both behaviors are wanted** — up/down
+  collapse/expands that row, AND separately, below the first 2 rows shown on initial load, a
+  Previous / page-numbers / Next control pages through any further sort-band rows (not a flip of
+  a row's own sort direction). Not yet built.
+- **Language + UI-mode selectors [CONFIRMED 18 Oct 2026]**: a language selector (Hindi/English/
+  Tamil/etc.) belongs in the top corner of the front/landing page. Separately, registration
+  should offer a Classic/Gen Z/Gaming UI-mode choice — Classic maps to the
+  "Edit_to_Post_on_Claude_June26" reference material already reviewed (see Resource Providers
+  section above). **Owner confirmed directly: Gen Z and Gaming both route to the existing
+  swipe-based `Discover.vue` flow** — the `users.ui_flow_preference` column's existing
+  `classic`/`swipe` split already covers this mapping correctly. Not yet built (still needs a
+  3-way UI-mode capture at registration instead of today's 2-way `classic`/`swipe`); the
+  original Gen-Z/gaming UI source file referenced earlier turned out not to exist as a separate
+  RealPro artifact (see the correction to Still Open #12) — nothing further to wait on here.
 - **Admin photo curation, new finding**: for the property card/detail redesign, the primary
   photo isn't necessarily just "whatever the seller uploaded first" — admin approval is the
   real gate, and admin may also send their own team to shoot an exclusive photo that supersedes
   the seller's own uploads. Not yet built: needs an `is_primary` flag (or equivalent) on
   `property_media` plus an admin-side upload/selection control on the listing review screen.
+- **Footer content [NEW 18 Oct 2026, not yet built]** — the Property Detail page was confirmed
+  earlier (17 Oct real-build verification) to have zero footer content at all. Owner gave the
+  full site-footer nav/link map directly, column by column:
+  - **Our Products**: Buy Properties → the existing Invest/Buy flow; Sell Properties → the
+    existing top-bar Sell tab; Lease Properties → the existing (not-fully-built) Lease tab,
+    link it in for flow even though the feature itself isn't fully built yet; Agent and Brokers
+    → the existing Services-dropdown Legal/Agent entries; Become an Affiliate → not yet
+    developed, keep the tab but no link target yet; Restructured Sale → keep the tab, no build
+    yet, owner will specify later; **Divest per sale of property → a genuinely new, not-yet-
+    built mechanism**: a full 100% owner who wants to sell only part of their stake (e.g. sell
+    50%, keep 50%) — this is really a variant of the Sell flow with a new "what % do you want to
+    sell?" entry field, which then opens a direct listing where the original owner is already
+    seeded as a 50%-stake member and group formation proceeds from there. Recorded for a future
+    build, not started.
+  - **About Us**: "What We Do" → the "Let's explore RealPra" hero block near the top of the
+    home page; Our Team → a new founders bio/photo page, not yet built (a better layout than the
+    old reference is fine, owner's call deferred); Our Partners → the existing top-bar
+    "Resources" dropdown.
+  - **Resources** (new dropdown, not yet built): How It Works → links the existing "Learn more
+    about co-investing" tab; Portfolio Investments → a new scroll section under Resources, not
+    yet built; Learning Centre → links FAQ; Markets → not required, drop it; Financing → a new
+    entry under Resources alongside Portfolio Investments, not yet built; Bring Your Own Property
+    → links the existing "Sell a Property" top-bar tab; Fund Partners → folds into Portfolio
+    Investments for now; FAQs → links FAQ.
+  - **Services**: Legals → links the existing Legal Agent entry; Property Loans → keep the tab,
+    no further build yet; Agent/Brokers → links the existing populated Agent/Brokers screen;
+    Lease → links the existing top-bar Lease tab (not fully developed, link kept for flow);
+    Valuation → links the existing Financial Agent entry; Innovative Financing → links the
+    existing "Let's explore RealPra" hero block.
+  None of this is built yet — recorded here in full so the footer build has a complete, owner-
+  confirmed spec to start from whenever it's sequenced in.
 
 ### Property listing card + detail page — design mockup built, paused for owner review
 
@@ -1383,16 +1415,17 @@ every time, no exceptions.
     detail. This item's original gap (zero runtime capability for a group to raise its own
     question) is closed; item 10's broader lifecycle-questions framework remains separately
     deferred.
-12. **[NEW 13 Oct 2026] The original design-conversation logs have NOT been read this session,
-    and should be before guessing further on items 2/4/10/11 above.** Owner pointed at them
-    directly ("FIRST FIND OUT WHERE THE WHOLE MANUSCRIPT OF DECISION REST"): `Claude_Log_
-    June26.docx`, `Claude_Log_July_2026.docx`, `August_2026_Log.docx`, `Claude_upto_17Sep26_
-    from_May26.docx` -- the full original design conversation from before this project moved to
-    Claude Code, uploaded to the chat session but never yet converted/mined for this file. This
-    is very likely where the real answers to item 10's full original question list, and several
-    of item 4's open sub-questions, already exist on record -- rather than being re-derived or
-    guessed from code archaeology alone. **Standing next action, highest priority, before any
-    further schema design on items 2/10/11.**
+12. **[CORRECTED 18 Oct 2026 -- the original framing of this item was simply wrong.** The four
+    `.docx` log file names below were never RealPro material at all -- that reference was a
+    mix-up carried over from this project's sibling (`pro-engineering`), not something the owner
+    ever provided here. Owner confirmed directly: the real original background document for
+    this project is the one already pasted directly into this session early on (the "input data
+    format and UI decisions" material), which has been in active use this whole time -- there is
+    no separate, unread manuscript to go mine. ~~`Claude_Log_June26.docx`, `Claude_Log_
+    July_2026.docx`, `August_2026_Log.docx`, `Claude_upto_17Sep26_from_May26.docx`~~ do not apply
+    to this project; struck through rather than deleted so the correction itself stays on record.
+    Items 2/4/10/11's open sub-questions are NOT blocked on any unread file -- they're blocked on
+    direct owner decisions, same as everything else in this file.
 13. **[NEW 13 Oct 2026] Demo/reference files reviewed, mostly confirm existing design, one real
     bug found.** Owner shared a working UI reference set: `WeGrowTogetherr — Interactive
     Platform Demo.html` (a standalone, static HTML/CSS/vanilla-JS mockup, zero backend, zero
@@ -1711,6 +1744,204 @@ every time, no exceptions.
     needing the owner's explicit go-ahead to commit/push, same as the still-uncommitted
     `VoterController.php` MAQ fix from the previous handoff (both are independent, non-
     overlapping changes to the same file area and do not conflict).
+22. **[DONE 18 Oct 2026] Second full-chain re-verification — one continuous pass chaining the
+    KR1→BATNA→MAQ→Accord run with the 3-stage document system, and specifically engineering the
+    scenario so MAQ's single-tier exclusion-trial branch fires (not just the full-pool-threshold
+    branch the first full-chain run happened to exercise).** A background fork had been asked to
+    run this; it was still showing "running" after 17+ minutes with zero filesystem evidence of
+    real work (no disposable Postgres process, no file changes, no CLAUDE.md update) — stalled or
+    never actually running, not confirmable either way from outside it. Re-run synchronously
+    instead, start to finish, no further background hand-off, against a fresh disposable
+    Postgres 16 (created and torn down within this run). Scenario: 4 real members, stakes
+    engineered as M1=40%/M2=30%/M3=20%/M4=10% — the exact numbers behind the "70%→77.8%"
+    single-tier exclusion case documented in Still Open #15's MAQ rebuild — on DB1 only (DB2/DB3
+    resolved cleanly via a straight 100% KR1 anchor vote, no BATNA/MAQ needed for them).
+    - **Full stage-by-stage result, every stage real HTTP with real OTP auth (except the one UI
+      step, below) — ALL PASSED**: real Playwright click on "Want to Invest" (Property Detail
+      page, Buy Process tab) for M1 using a real authenticated session (cookies from a real
+      `/register`→`/verify-otp` OTP login, not a bypass) → admin approval (`approveInterest`,
+      auto-creates the group, pins thresholds 75%/50%) ×4 members → KR1 (DB2/DB3 100% anchor;
+      DB1 70% anchor — M1+M2 on anchor `c`, M3 on `d`, M4 on `a`) → 48hr window (M1 submits,
+      triggers `RecalculateConsensus`: DB2/DB3 resolve at 100%, DB1 stays open at 70%) → KR2
+      (status transition clean, no crash) → BATNA (fires for M3/M4 on DB1 only, both respond
+      "no") → **MAQ — full-pool check fails (70% < pinned 75% threshold); the single-tier trial
+      then fires for the first time together with the `resolveConsensusViaMaq` fix: excludes
+      only M4 (10%, the lowest-stake objector), trial pool 90%, aligned 70%/90% = 77.78% ≥ 75% ✓,
+      min-bloc floor 70% ≥ 50% ✓ — M4 correctly moved to `reserve_list`, M3 (the larger "no"
+      voter, 20%) correctly stays active, no cascading** → `group_consensus` for DB1 confirmed
+      written as `status='resolved'`, `majority_pct=77.78`, matching exactly → stake
+      reconciliation (M1 fills the 10% gap, 40%→50%, closing to exactly 100%) → group correctly
+      advances straight to `seller_discussion` → Accord Card auto-generated, confirmed via direct
+      SQL: `db1_option_id`/`db2_option_id`/`db3_option_id` all populated with the real resolved
+      anchor options (DB1's via the MAQ path specifically) → seller admitted (`admitSeller`'s
+      server-side re-check passed) → **Stage 1 Consensus Record**: admin generates with a real
+      comment, `pdftotext` confirmed correct property/member/term/comment content, 3 members
+      sign, PDF re-render confirmed via `pdftotext` showing all 3 real signer names/timestamps →
+      **Stage 2 Deal Record**: seller taps `in_process`, a member taps `succeeded` with company
+      registration/price/payment-terms, PDF generated immediately (`pdftotext` confirmed it
+      correctly carries forward Stage 1's terms), a second `succeeded` tap correctly rejected
+      (422, locked), seller + a member both sign, PDF re-render confirmed both signers (one
+      `signed_as_seller=true`) → **Stage 3 Registration Record**: a member uploads a real file
+      with a registration number, PDF generated immediately (`pdftotext` confirmed it correctly
+      carries forward both Stage 1 and Stage 2's terms), a second upload attempt correctly
+      rejected (422, locked), a member signs, PDF re-render confirmed the real signer.
+    - **`regeneratePdfAfterSign` reconfirmed working across all 3 stages in this chained run**,
+      not just the original isolated 3-stage-system verification — each stage's PDF, re-rendered
+      after a sign, showed the correct real signer name/timestamp every time.
+    - **No new bug found this pass** — both bugs fixed in the two prior verification rounds
+      (`resolveConsensusViaMaq`'s missing `group_consensus` write, `regeneratePdfAfterSign`'s
+      missing re-render) held correctly under the harder, previously-unexercised exclusion-trial
+      path.
+    - One pre-existing, unrelated-to-this-pass limitation surfaced by the minimal disposable
+      seeding used for speed: the property row was inserted directly (not via the real Seller
+      Listing Pipeline), so `reference_code` and seller-contact fields were never populated —
+      every generated PDF correctly shows "N/A"/"-" for those fields rather than fabricating
+      them. Not a code bug; a known artifact of this test's own shortcut seeding, noted for
+      honesty rather than silently omitted.
+    - Disposable Postgres 16 dropped and `php artisan serve` test process stopped after this run;
+      `git status` confirmed clean (no new commits, no uncommitted changes) both before and after.
+      The background fork from the first attempt at this task was left alone (a stop request on
+      it was declined) rather than force-stopped; its outcome, if any, is unknown and unrelated
+      to this synchronous result.
+23. **[NEW 18 Oct 2026] MAQ exclusion methodology corrected by the owner — what's actually built
+    today (the single-tier lowest-stake-objector trial described in item 15 and exercised in
+    item 22) is confirmed NOT the full intended design. NOT YET REBUILT — spec recorded here,
+    two open implementation questions below, before any code change.** Owner's own words, laid
+    out in full:
+
+    The process runs only as a **hypothetical trial calculation** when BATNA hasn't resolved a
+    question — nobody is actually moved to reserve just from running it:
+    1. Take the single lowest-stake member who voted "no" on that question. Recalculate that
+       question's consensus % as (remaining aligned stake) ÷ (total stake minus that member's
+       stake) — a "what if we set them aside" number only.
+    2. Reaching 75% on that recalculated number is not enough by itself — the *remaining*
+       (non-sidelined) members must also explicitly agree to proceed on that diluted basis for
+       that specific question. If they don't agree, this candidate fails even though the math
+       worked ("the above example with 20% staying with 'no' does not help consensus
+       possibilities" — if the math succeeds but the remaining members don't actually agree to
+       use the diluted result, nothing is resolved).
+    3. Tie-break when multiple members share the same lowest stake: try them one at a time,
+       ordered by whose consensus on the group's *other* questions is worst first; if still
+       tied on that too, the most-recently-joined member is tried first.
+    4. If no member at the lowest-stake tier produces a success, move up to the next-higher
+       stake tier and repeat the same single-member trial process there, with the same
+       tie-break ordering.
+    5. If no tier at any stake level ever produces a success, MAQ is not viable right now —
+       nobody is sidelined, nobody moves to reserve, every active member stays active. The
+       group simply waits for members to change their vote, or for new stake/members to join,
+       and the same trial process re-runs automatically whenever something changes.
+    6. MAQ should only even be **raised to the group as a real, visible option** if this
+       hypothetical trial shows a viable candidate exists somewhere (some tier where excluding
+       one member reaches 75% *and* leaves remaining stake ≥50% of the original total).
+       Otherwise MAQ is never surfaced — the group just continues waiting.
+
+    **Two open questions, owner's call, before this is buildable** (asked, not yet answered as
+    of this entry):
+    - Is each trial always a **single-member removal** — lowest tier one-by-one, then the next
+      tier one-by-one, never two-or-more members removed together in the same trial? (Read this
+      way from the spec, but "iteration... to next higher share member" could in principle mean
+      cumulative removal — needs explicit confirmation since it changes the algorithm.)
+    - Is "all the remaining members have to agree" a literal **unanimous headcount** consent (every
+      remaining member individually agrees), or is it itself stake-weighted like every other
+      threshold in this engine? This would be the one place in the whole consensus engine where
+      a headcount rule is deliberately different from the stake-weighted convention everywhere
+      else, if that's what's meant.
+
+    **What this replaced**: the single-tier, lowest-stake-only trial with no tier iteration, no
+    remaining-member consent step, no "don't raise MAQ at all if no candidate exists" guard —
+    live-working for that narrower model in items 15/20/22, now superseded by the rebuild below.
+
+    **[DONE 18 Oct 2026, rebuilt]** Owner answered both open questions directly, after first
+    rejecting a self-selection alternative that had been proposed in its place ("this approach is
+    already part of KR rounds... does not anyway make[] efforts from website side to improve the
+    consensus" — the website has to actively drive the resolution, not just wait for volunteers):
+    - **Cumulative sidelining is allowed**, not single-member-only — add dissenters to the
+      sidelined set one at a time, lowest-stake first (same tie-break order as before: worst
+      consensus on the group's other questions, then most-recently-joined), stopping the moment
+      the diluted threshold is reached, and never growing the set past the point where remaining
+      active stake would drop below the pinned floor.
+    - **Back-consent is a literal per-individual (headcount) consent, not stake-weighted** —
+      owner's words: "it is not share % basis but every one individually... this is wrong
+      behaviour to push change of people who are sitting and consented... you must ask and not
+      force. They may in reaction leave." Every remaining (non-sidelined) active member must
+      individually agree to run the question on the diluted 75% bar instead of the 90% they
+      originally signed up for; a decline is never overridden, and the candidate simply stays
+      unresolved (same "waiting" state as a math shortfall) rather than being forced through.
+
+    **Built**: migration `2026_10_18_000006_create_maq_exclusion_consents_table.php` (one row
+    per group/question/candidate-signature/member — the signature is the sorted, comma-joined
+    sidelined-member-id list, so consents never carry over if the candidate set changes).
+    `VoterController::findMaqExclusionCandidate()` (new, pure computation, no writes) builds the
+    minimal cumulative sidelined set; `otherQuestionsDevianceScore()` (new) reuses the existing
+    `votes.deviance_score` column for the "worst consensus on other questions" tie-break, rather
+    than inventing a new scoring mechanism. `evaluateMaq()` rewritten to call the candidate
+    finder and gate on full consent from every remaining member before actually reserving anyone
+    or writing `group_consensus`. New `maqConsentSubmit()` endpoint (`POST
+    /groups/{id}/maq/{questionId}/consent`) + route; `maq()`'s own display extended so ANY
+    currently-active member (not just the original non-anchor-after-BATNA pool) sees a live
+    consent prompt whenever they're a remaining member for an open exclusion candidate.
+    `Groups/Maq.vue` gained the consent block (sidelined members named, live agreed-count,
+    agree/decline buttons, "nobody is forced" messaging).
+
+    **Verified live** (disposable Postgres 16, created and torn down within this build, via
+    direct reflection calls against `evaluateMaq()`/`findMaqExclusionCandidate()` rather than
+    full HTTP — the new logic itself was the thing under test, not the surrounding request
+    plumbing, which is unchanged):
+    - **Cumulative exclusion, exact worked numbers**: aligned 60% (M1 40% + M5 20%), 3 dissenters
+      (M2 10%/M3 15%/M4 15%). Full pool 60% < 75% fails. Candidate finder correctly sidelines
+      M2 first (lowest stake), then M3 (80% ≥ 75%, floor 75% ≥ 50% both satisfied) — and
+      correctly stops there, leaving M4 (also a "no" voter, same 15% stake as M3) in the
+      remaining/consenting pool rather than sidelining both tied-stake members.
+    - **Consent gating, same scenario**: 1-of-3 remaining members consenting → correctly stays
+      unresolved. M4 explicitly declining → correctly stays unresolved (`groups.status` stays
+      `maq`, nothing forced). M4 then changing to agree + the 3rd remaining member agreeing →
+      correctly resolves (`group_consensus.status='resolved'`, `majority_pct=80.00`), M2/M3
+      correctly moved to `reserve_list`, **M4 correctly stays `active`** despite having voted
+      "no" throughout — they were never sidelined, only asked to consent.
+    - **Not-viable case**: aligned 30%, 3 dissenters whose stake can never be sidelined past the
+      50% floor while reaching 75% (two can be sidelined to 53.3% remaining at 56.3% trial, a
+      third would breach the floor) — candidate finder correctly returns null, nothing resolves,
+      `groups.status` stays `maq` (the "MAQ raising time has not come" case).
+    - **Full-pool success, unchanged**: aligned 60% + 20% MAQ-yes = 80% ≥ 75% with no exclusion
+      needed at all — resolves directly as before, no consent step required (correctly, since
+      nobody's stake is being set aside).
+    - `npm run build` clean after the `Maq.vue` changes. Disposable Postgres dropped, service
+      stopped, temp test scripts removed; `git status` confirmed only the expected files touched
+      (the new migration, `VoterController.php`, `Maq.vue`, `routes/web.php`, this file).
+    **[DONE 18 Oct 2026] Full HTTP/UI pass, closing the one gap above** — real `php artisan
+    serve` + 5 real users registered and OTP-logged-in via the actual `/register`→`/verify-otp`
+    flow (curl with per-user cookie jars for most of it, a real headless-Chromium Playwright
+    session for the browser-click half), against a fresh disposable Postgres 16.
+    - **Real bug found and fixed, live, not by static review**: the first real consent
+      submission threw a `500` — `vote_history.response_type` is `varchar(20)`, and the new tag
+      `'maq_exclusion_consent'` is 21 characters, overflowing it. Shortened to `'maq_consent'`
+      (11 chars, matching the existing short-tag convention like `stake_change`/`stake_initial`).
+      Re-verified clean after the fix.
+    - **M1 (a remaining, aligned member with no MAQ vote of their own) GET `/groups/{id}/maq`**:
+      the real Inertia page payload showed the consent block correctly — `sidelined_labels:
+      ["M2","M3"]`, `trial_pct: 80`, `agreed_count: 0`, `remaining_count: 3` — confirming the
+      display fix (any active member, not just the original BATNA/MAQ pool, sees a live
+      candidate) works over real HTTP, not just in isolated method calls.
+    - **M2 (a sidelined member) `POST .../consent`**: correctly rejected `403` — a member being
+      proposed for exclusion cannot vote on their own exclusion.
+    - **M1 agrees, M4 declines**: `agreed_count` stayed at 1, `group_consensus` stayed
+      unresolved, `groups.status` stayed `maq` — a decline is never forced through. M4's own next
+      page load correctly showed "✗ You declined this exclusion."
+    - **M4 changes their mind to agree, M5 agrees**: all 3 remaining members now consenting →
+      resolved live — `group_consensus.status='resolved'`, `majority_pct=80.00`,
+      `groups.status` advanced to `stake_reconciliation`, M2/M3 moved to `reserve_list`, M1/M4/M5
+      stayed `active`. M1's next page load correctly showed zero pending items (nothing left to
+      do once resolved).
+    - **Real browser pass (headless Chromium via Playwright)**: registered and OTP-logged-in as
+      M4 through the actual UI (typed into the real 6-digit OTP boxes), loaded the real MAQ page,
+      confirmed the rendered consent block's exact text and both members' own independent MAQ-
+      vote status and the separate consent prompt appear together correctly (screenshot
+      confirmed), clicked the real "AGREE" button, reloaded, and confirmed the page now showed
+      "1 of 3 have agreed" and "✓ You agreed to this exclusion." Zero browser console errors.
+    - Disposable Postgres dropped, `php artisan serve` stopped, all temp scripts/cookie jars
+      removed. `git status` confirmed only the same 5 files touched as before this pass (the
+      `response_type` fix landed in the same `VoterController.php`).
+    - Not committed/pushed — same standing rule as every build this session.
 
 ---
 

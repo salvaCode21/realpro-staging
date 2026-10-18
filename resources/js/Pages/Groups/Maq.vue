@@ -44,7 +44,7 @@
             <div v-if="item.majority_pct" class="majority-pct">{{ item.majority_pct }}% of group</div>
           </div>
 
-          <div v-if="item.responded" class="already-responded">
+          <div v-if="item.has_vote && item.responded" class="already-responded">
             <div v-if="item.responded === 'yes'" class="responded-yes">
               ✓ You accepted majority governance for {{ item.question_label }}
             </div>
@@ -53,7 +53,7 @@
             </div>
           </div>
 
-          <div v-else class="choice-block">
+          <div v-else-if="item.has_vote" class="choice-block">
             <div class="choice-label">YOUR DECISION</div>
             <div class="choice-row">
               <button
@@ -69,6 +69,31 @@
                 <div class="choice-icon">↓</div>
                 <div class="choice-title">NO</div>
                 <div class="choice-sub">Reserve List · Re-join anytime</div>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="item.consent" class="consent-block">
+            <div class="consent-label">BACK-CONSENT NEEDED — RULE CHANGE FROM 90% TO {{ item.consent.trial_pct }}%</div>
+            <div class="consent-text">
+              Setting aside <strong>{{ item.consent.sidelined_labels.join(', ') }}</strong>'s stake would bring this
+              question to {{ item.consent.trial_pct }}% — enough to resolve it on the group's diluted bar instead of
+              the 90% everyone originally signed up for. This only happens if every remaining active member
+              individually agrees. {{ item.consent.agreed_count }} of {{ item.consent.remaining_count }} have agreed
+              so far. Nobody is forced — if you decline, nothing changes for you or anyone else.
+            </div>
+            <div v-if="item.consent.my_response === true" class="responded-yes">✓ You agreed to this exclusion</div>
+            <div v-else-if="item.consent.my_response === false" class="responded-no">✗ You declined this exclusion</div>
+            <div v-else class="choice-row">
+              <button class="btn-choice btn-yes" @click="submitConsent(item.question_id, true)">
+                <div class="choice-icon">✓</div>
+                <div class="choice-title">AGREE</div>
+                <div class="choice-sub">Run this question on the diluted bar</div>
+              </button>
+              <button class="btn-choice btn-no" @click="submitConsent(item.question_id, false)">
+                <div class="choice-icon">✗</div>
+                <div class="choice-title">DECLINE</div>
+                <div class="choice-sub">Keep the original 90% rule</div>
               </button>
             </div>
           </div>
@@ -102,7 +127,7 @@ const props = defineProps({
 const selections = ref({})
 const submitting = ref(false)
 
-const pendingItems = computed(() => props.items.filter(i => !i.responded))
+const pendingItems = computed(() => props.items.filter(i => i.has_vote && !i.responded))
 
 const allSelected = computed(() =>
   pendingItems.value.every(i => selections.value[i.question_id])
@@ -120,6 +145,10 @@ function submit() {
   router.post(`/groups/${props.groupId}/maq`, { responses }, {
     onFinish: () => { submitting.value = false },
   })
+}
+
+function submitConsent(questionId, agreed) {
+  router.post(`/groups/${props.groupId}/maq/${questionId}/consent`, { agreed })
 }
 </script>
 
@@ -169,4 +198,8 @@ function submit() {
 .choice-sub { font-size: 10px; color: #444; line-height: 1.4; }
 .btn-submit { width: 100%; background: #00f5d4; border: none; color: #0a0a0a; border-radius: 12px; padding: 15px; font-size: 14px; font-weight: 900; cursor: pointer; margin-top: 8px; }
 .btn-submit:disabled { opacity: .4; cursor: not-allowed; }
+.consent-block { margin-top: 14px; padding-top: 14px; border-top: 1px dashed #1e1e1e; }
+.consent-label { font-size: 9px; font-weight: 700; color: #f59e0b; letter-spacing: .08em; margin-bottom: 8px; }
+.consent-text { font-size: 11px; color: #aaa; line-height: 1.6; margin-bottom: 12px; }
+.consent-text strong { color: #fff; }
 </style>

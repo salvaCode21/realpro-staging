@@ -121,6 +121,8 @@ Route::middleware('auth')->group(function () {
     // Stage 4 — MAQ (V11)
     Route::get('/groups/{groupId}/maq', [VoterController::class, 'maq'])->name('maq.show');
     Route::post('/groups/{groupId}/maq', [VoterController::class, 'maqSubmit'])->name('maq.submit');
+    // MAQ exclusion back-consent, rebuilt 18 Oct 2026 — see VoterController::maqConsentSubmit()
+    Route::post('/groups/{groupId}/maq/{questionId}/consent', [VoterController::class, 'maqConsentSubmit'])->name('maq.consent');
 
     // Stage 4B — Reserve List (V12)
     Route::get('/groups/{groupId}/reserve-list', [VoterController::class, 'reserveList'])->name('reserve.list');

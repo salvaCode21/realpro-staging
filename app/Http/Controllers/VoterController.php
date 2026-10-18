@@ -225,29 +225,65 @@ class VoterController extends Controller
                 ->where('round', 4)
                 ->first();
 
-            if (!$assignment) continue;
-
-            $existing = DB::table('maq_responses')
-                ->where('group_id', $groupId)
-                ->where('member_id', $member->id)
-                ->where('question_id', $q->id)
-                ->first();
-
             // Majority position for this question
             $consensus = DB::table('group_consensus')
                 ->where('group_id', $groupId)
                 ->where('question_id', $q->id)
                 ->first();
 
+            // Owner's corrected 18 Oct 2026 spec -- see CLAUDE.md Still Open #23. Whether a
+            // member personally got the MAQ-no-anchor notice or not, anyone currently active
+            // may be asked for back-consent on a live exclusion candidate: the candidate's own
+            // sidelined set is excluded from "who can consent" below, everyone else active
+            // (aligned, or non-aligned-but-not-picked-this-round) can.
+            $candidate = $consensus?->status !== 'resolved'
+                ? $this->findMaqExclusionCandidate($groupId, $q->id)
+                : null;
+
+            $consentBlock = null;
+            if ($candidate && in_array($member->id, $candidate['remaining_ids'], true)) {
+                $myConsent = DB::table('maq_exclusion_consents')
+                    ->where('question_id', $q->id)
+                    ->where('candidate_signature', $candidate['signature'])
+                    ->where('member_id', $member->id)
+                    ->first();
+
+                $sidelinedLabels = DB::table('group_members')
+                    ->whereIn('id', $candidate['sidelined_ids'])
+                    ->pluck('anonymous_label');
+
+                $consentGivenBy = DB::table('maq_exclusion_consents')
+                    ->where('question_id', $q->id)
+                    ->where('candidate_signature', $candidate['signature'])
+                    ->where('agreed', true)
+                    ->pluck('member_id');
+
+                $consentBlock = [
+                    'sidelined_labels' => $sidelinedLabels,
+                    'trial_pct'        => round($candidate['trial_pct'], 2),
+                    'my_response'      => $myConsent?->agreed,
+                    'remaining_count'  => count($candidate['remaining_ids']),
+                    'agreed_count'     => $consentGivenBy->count(),
+                ];
+            }
+
+            if (!$assignment && !$consentBlock) continue;
+
             $majorityOption = $consensus?->majority_option_id
                 ? DB::table('options')->where('id', $consensus->majority_option_id)->first()
                 : null;
+
+            $existing = $assignment ? DB::table('maq_responses')
+                ->where('group_id', $groupId)
+                ->where('member_id', $member->id)
+                ->where('question_id', $q->id)
+                ->first() : null;
 
             $items[] = [
                 'question_id'    => $q->id,
                 'question_code'  => $q->code,
                 'question_label' => $q->label,
-                'maq_text'       => $assignment->kr_text_final,
+                'maq_text'       => $assignment?->kr_text_final ?? '',
                 'majority_option'=> $majorityOption ? [
                     'id'   => $majorityOption->id,
                     'code' => $majorityOption->code,
@@ -255,6 +291,8 @@ class VoterController extends Controller
                 ] : null,
                 'majority_pct'   => $consensus?->majority_pct,
                 'responded'      => $existing?->response,
+                'has_vote'       => (bool) $assignment,
+                'consent'        => $consentBlock,
             ];
         }
 
@@ -265,6 +303,60 @@ class VoterController extends Controller
             'anonymousLabel' => $member->anonymous_label,
             'items'          => $items,
         ]);
+    }
+
+    // Owner's corrected 18 Oct 2026 spec (CLAUDE.md Still Open #23): a remaining (non-sidelined)
+    // active member individually agrees or declines to run this question on the diluted 75% bar
+    // instead of the 90% they originally signed up for. Never stake-weighted -- "it is not share
+    // % basis but every one individually."
+    public function maqConsentSubmit(Request $request, string $groupId, string $questionId)
+    {
+        $member = $this->memberOrAbort($groupId);
+
+        $request->validate(['agreed' => 'required|boolean']);
+
+        $candidate = $this->findMaqExclusionCandidate($groupId, $questionId);
+        if (!$candidate) {
+            return back()->withErrors(['maq' => 'There is no pending MAQ exclusion candidate for this question right now.']);
+        }
+        if (!in_array($member->id, $candidate['remaining_ids'], true)) {
+            abort(403, 'Only a member not proposed for exclusion in this candidate can give or decline consent.');
+        }
+
+        DB::table('maq_exclusion_consents')->updateOrInsert(
+            [
+                'question_id'         => $questionId,
+                'candidate_signature' => $candidate['signature'],
+                'member_id'           => $member->id,
+            ],
+            [
+                'id'           => DB::table('maq_exclusion_consents')
+                    ->where('question_id', $questionId)
+                    ->where('candidate_signature', $candidate['signature'])
+                    ->where('member_id', $member->id)
+                    ->value('id') ?? Str::uuid()->toString(),
+                'group_id'     => $groupId,
+                'agreed'       => $request->boolean('agreed'),
+                'responded_at' => now(),
+                'updated_at'   => now(),
+            ]
+        );
+
+        $this->recordVoteHistory(
+            $groupId,
+            $member->id,
+            $this->questionCodeFor($questionId),
+            null,
+            null,
+            'maq_consent', // vote_history.response_type is varchar(20) -- 'maq_exclusion_consent' (21 chars)
+            // overflowed it; a real bug caught by live HTTP testing, not static review. Keep this short.
+            $request->boolean('agreed') ? 'agreed' : 'declined'
+        );
+
+        $this->evaluateMaq($groupId, $questionId);
+
+        return redirect()->route('maq.show', $groupId)
+            ->with('status', 'Your response was recorded.');
     }
 
     public function maqSubmit(Request $request, string $groupId)
@@ -333,17 +425,21 @@ class VoterController extends Controller
     // non-aligned members) already happened in FireMaq -- the members with a
     // round=4 goal_assignment on this question are exactly that non-aligned
     // bloc. Full-pool denominator always stays the group's current 100%;
-    // it only ever shrinks through the single-tier Phase 3 trial below, and
-    // only once that shrink is actually realized via a stake-fill (left to
+    // it only ever shrinks through the cumulative exclusion trial below, and
+    // only once a shrink is actually realized via a stake-fill (left to
     // StakeFillController, not forced here).
+    //
+    // Rebuilt 18 Oct 2026 per the owner's corrected spec (CLAUDE.md Still Open #23). Replaces
+    // the single-tier-only trial: exclusion is now a hypothetical, cumulative trial (lowest
+    // stake first, growing the sidelined set only as far as needed, never past the point where
+    // remaining active stake would drop below the group's pinned floor) -- AND, even once that
+    // math succeeds, nothing is actually excluded until every remaining (non-sidelined) active
+    // member has individually agreed to run this question on the diluted bar. See
+    // findMaqExclusionCandidate() for the trial-construction logic itself.
     private function evaluateMaq(string $groupId, string $questionId): void
     {
-        // Pinned 14 Oct 2026 -- read the group's own snapshot (taken at formation) so a later
-        // admin change to the config defaults never retroactively shifts an in-progress group.
-        // Falls back to live config for groups formed before this fix.
         $group = DB::table('groups')->where('id', $groupId)->first();
         $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
-        $minBloc   = (float) ($group->pinned_min_consensus_bloc_pct ?? config('consensus.min_consensus_bloc_pct', 50));
 
         $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
         $totalStake = $activeMembers->sum('stake_pct') ?: 1;
@@ -365,33 +461,128 @@ class VoterController extends Controller
         $pending = $nonAligned->filter(fn($m) => !isset($responses[$m->id]));
         if ($pending->isNotEmpty()) return; // still waiting on someone — nothing to resolve yet
 
-        $yesStake  = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'yes')->sum('stake_pct');
-        $noMembers = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'no');
-
+        $yesStake = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'yes')->sum('stake_pct');
         $alignedPlusYes = $alignedStake + $yesStake;
         $fullPoolPct = ($alignedPlusYes / $totalStake) * 100;
 
         if ($fullPoolPct >= $threshold) {
-            // Majority reached without the holdouts — their "no" is moot now.
+            // Majority reached without the holdouts, on the group's own original (undiluted)
+            // bar — their "no" is moot now, and no consent step applies since nobody's stake is
+            // actually being excluded from the math here.
+            $noMembers = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'no');
             $this->reserveForQuestion($groupId, $questionId, $noMembers->pluck('id'));
             $this->resolveConsensusViaMaq($groupId, $questionId, $fullPoolPct);
             return;
         }
 
-        if ($noMembers->isEmpty()) return; // nobody left to exclude, still short — genuinely stuck
+        $candidate = $this->findMaqExclusionCandidate($groupId, $questionId);
+        if (!$candidate) return; // no viable sidelining exists right now — not yet ripe for MAQ
 
-        // Phase 3 — single-tier trial: exclude only the single lowest-stake
-        // objector, never cascade into excluding more after that.
-        $mLow = $noMembers->sortBy('stake_pct')->first();
-        $trialPool = $totalStake - $mLow->stake_pct;
-        $trialPct = $trialPool > 0 ? ($alignedPlusYes / $trialPool) * 100 : 0;
+        $consents = DB::table('maq_exclusion_consents')
+            ->where('question_id', $questionId)
+            ->where('candidate_signature', $candidate['signature'])
+            ->whereIn('member_id', $candidate['remaining_ids'])
+            ->get()
+            ->keyBy('member_id');
 
-        if ($trialPct < $threshold) return; // doesn't work even excluding the smallest — stop here, declare not reached
+        foreach ($candidate['remaining_ids'] as $remainingId) {
+            $c = $consents[$remainingId] ?? null;
+            if (!$c) return; // still waiting on this remaining member's consent
+            if (!$c->agreed) return; // declined — this exact candidate stays unresolved (never forced)
+        }
 
-        if (($alignedPlusYes / $totalStake) * 100 < $minBloc) return; // bloc too small to legitimately drive an exclusion
+        // Every remaining active member individually agreed to run this question on the
+        // diluted bar — only now does the trial's sidelining actually happen.
+        $this->reserveForQuestion($groupId, $questionId, collect($candidate['sidelined_ids']));
+        $this->resolveConsensusViaMaq($groupId, $questionId, $candidate['trial_pct']);
+    }
 
-        $this->reserveForQuestion($groupId, $questionId, collect([$mLow->id]));
-        $this->resolveConsensusViaMaq($groupId, $questionId, $trialPct);
+    // Builds the hypothetical exclusion trial, cumulative and minimal: adds dissenters
+    // (non-aligned members who answered MAQ "no") to the sidelined set one at a time, in
+    // priority order, stopping the moment the diluted threshold is reached. Never grows the
+    // set past the point where remaining active stake would drop below the group's pinned
+    // floor — if the floor is hit before the threshold is, there is no viable candidate at all.
+    // Priority order (owner's spec): lowest stake first; ties broken by worst consensus on the
+    // group's OTHER applicable questions (reuses the existing votes.deviance_score, higher =
+    // worse); still tied — most-recently-joined member tried first. Pure computation, no writes
+    // — safe to call repeatedly from evaluateMaq(), the maq() display, and the consent endpoint.
+    private function findMaqExclusionCandidate(string $groupId, string $questionId): ?array
+    {
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
+        $minBloc   = (float) ($group->pinned_min_consensus_bloc_pct ?? config('consensus.min_consensus_bloc_pct', 50));
+
+        $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+
+        $nonAlignedIds = DB::table('goal_assignments')
+            ->where('group_id', $groupId)->where('question_id', $questionId)->where('round', 4)
+            ->pluck('member_id');
+        if ($nonAlignedIds->isEmpty()) return null;
+
+        $nonAligned = $activeMembers->whereIn('id', $nonAlignedIds);
+        $aligned    = $activeMembers->reject(fn($m) => $nonAlignedIds->contains($m->id));
+        $alignedStake = $aligned->sum('stake_pct');
+
+        $responses = DB::table('maq_responses')
+            ->where('group_id', $groupId)->where('question_id', $questionId)
+            ->whereIn('member_id', $nonAlignedIds)->get()->keyBy('member_id');
+        if ($nonAligned->contains(fn($m) => !isset($responses[$m->id]))) return null; // still waiting on a MAQ response
+
+        $yesStake  = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'yes')->sum('stake_pct');
+        $noMembers = $nonAligned->filter(fn($m) => $responses[$m->id]->response === 'no');
+        if ($noMembers->isEmpty()) return null; // nobody left who could be sidelined
+
+        $alignedPlusYes = $alignedStake + $yesStake;
+
+        $ordered = $noMembers->sort(function ($a, $b) use ($groupId, $questionId) {
+            if ($a->stake_pct !== $b->stake_pct) return $a->stake_pct <=> $b->stake_pct;
+            $devA = $this->otherQuestionsDevianceScore($groupId, $a->id, $questionId);
+            $devB = $this->otherQuestionsDevianceScore($groupId, $b->id, $questionId);
+            if ($devA !== $devB) return $devB <=> $devA; // worst (highest) deviance first
+            return strcmp($b->joined_at, $a->joined_at); // most-recently-joined first
+        })->values();
+
+        $sidelined = collect();
+        $remainingShare = $totalStake;
+        $trialPct = 0.0;
+
+        foreach ($ordered as $dissenter) {
+            $candidateRemaining = $remainingShare - $dissenter->stake_pct;
+            if (($candidateRemaining / $totalStake) * 100 < $minBloc) break; // would breach the floor — stop growing
+
+            $sidelined->push($dissenter);
+            $remainingShare = $candidateRemaining;
+            $trialPct = $remainingShare > 0 ? ($alignedPlusYes / $remainingShare) * 100 : 0;
+
+            if ($trialPct >= $threshold) break; // minimal successful set found — stop here, don't sideline more than needed
+        }
+
+        if ($sidelined->isEmpty() || $trialPct < $threshold) return null; // no candidate set reaches the bar within the floor
+
+        $sidelinedIds = $sidelined->pluck('id')->values();
+        $remainingIds = $activeMembers->pluck('id')->reject(fn($id) => $sidelinedIds->contains($id))->values();
+
+        return [
+            'sidelined_ids' => $sidelinedIds->all(),
+            'remaining_ids' => $remainingIds->all(),
+            'trial_pct'     => $trialPct,
+            'signature'     => $sidelinedIds->sort()->implode(','),
+        ];
+    }
+
+    // "Worst consensus on the group's OTHER questions" tie-break, owner's spec. Reuses the
+    // existing votes.deviance_score (already captured per-vote for exactly this purpose) rather
+    // than inventing a new scoring mechanism — sums the member's current votes' deviance across
+    // every OTHER applicable DB question in the group; higher = further from the group's anchor.
+    private function otherQuestionsDevianceScore(string $groupId, string $memberId, string $excludeQuestionId): float
+    {
+        return (float) DB::table('votes')
+            ->where('group_id', $groupId)
+            ->where('member_id', $memberId)
+            ->where('is_current', true)
+            ->where('question_id', '!=', $excludeQuestionId)
+            ->sum('deviance_score');
     }
 
     // Found and fixed 18 Oct 2026 during a full live run of the consensus pipeline, starting
