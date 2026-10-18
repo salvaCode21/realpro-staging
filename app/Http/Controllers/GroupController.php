@@ -56,6 +56,12 @@ class GroupController extends Controller
                 'members'       => $members,
                 'property_link' => $propertyLink,
                 'next_action'   => $nextAction,
+                // 3-stage legal document system, 18 Oct 2026 -- a persistent entry point once
+                // the Stage 1 Consensus Record exists, independent of next_action's own
+                // single-step-at-a-time prompt (e.g. once status moves past 'seller_discussion'
+                // to 'communications'/'llp_formation'/'agreement', next_action no longer points
+                // here at all, but the documents themselves are still reachable).
+                'has_accord_record' => DB::table('accord_records')->where('group_id', $id)->exists(),
             ],
         ]);
     }

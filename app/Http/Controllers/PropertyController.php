@@ -137,6 +137,9 @@ class PropertyController extends Controller
 
         $data = [
             'id'              => $p->id,
+            // 3-stage legal document system, 18 Oct 2026 -- the new human-readable reference
+            // code shown on the property page and on every generated legal document.
+            'reference_code'  => $p->reference_code,
             'city'            => $p->city,
             'property_type'   => $p->property_type,
             'property_sub_type' => $p->property_sub_type,

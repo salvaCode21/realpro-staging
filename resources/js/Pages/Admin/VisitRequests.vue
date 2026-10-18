@@ -15,6 +15,7 @@
         <button class="nav-btn" @click="router.visit('/admin/analytics')">Analytics</button>
         <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
         <button class="nav-btn active">Visits</button>
+        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
       </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>

@@ -374,6 +374,7 @@ class VoterController extends Controller
         if ($fullPoolPct >= $threshold) {
             // Majority reached without the holdouts — their "no" is moot now.
             $this->reserveForQuestion($groupId, $questionId, $noMembers->pluck('id'));
+            $this->resolveConsensusViaMaq($groupId, $questionId, $fullPoolPct);
             return;
         }
 
@@ -390,6 +391,42 @@ class VoterController extends Controller
         if (($alignedPlusYes / $totalStake) * 100 < $minBloc) return; // bloc too small to legitimately drive an exclusion
 
         $this->reserveForQuestion($groupId, $questionId, collect([$mLow->id]));
+        $this->resolveConsensusViaMaq($groupId, $questionId, $trialPct);
+    }
+
+    // Found and fixed 18 Oct 2026 during a full live run of the consensus pipeline, starting
+    // from the new Property Detail page's "Want to Invest" button (the first time this chain
+    // had ever been exercised end-to-end from that entry point). Confirmed live, not just by
+    // reading: evaluateMaq()'s two success branches above correctly moved the objector(s) to
+    // reserve_list and advanced the group to stake_reconciliation, but never wrote anything to
+    // group_consensus -- so the question stayed status='voting' forever, which meant
+    // admitSeller()'s and StakeFillController::allQuestionsResolved()'s "every applicable DB
+    // question resolved" check could never pass for ANY group that needed BATNA/MAQ to get a
+    // question across the line -- only a question that resolved purely from the original
+    // 90%-anchor vote (RecalculateConsensus) ever got group_consensus.status='resolved' at all.
+    // Since MAQ exists specifically for groups that don't clear the straight 90% bar, this
+    // silently blocked the entire downstream pipeline (stake reconciliation -> seller
+    // discussion -> Accord Card) for what is likely the common case, not an edge case. Fixed by
+    // writing the same group_consensus row RecalculateConsensus would have written, with the
+    // question's anchor option as the resolved position (MAQ resolution is, by definition, the
+    // aligned-plus-yes bloc agreeing to proceed on the anchor) and the achieved stake-weighted
+    // percentage actually used to clear the group's pinned MAQ threshold.
+    private function resolveConsensusViaMaq(string $groupId, string $questionId, float $achievedPct): void
+    {
+        $anchorOptionId = DB::table('options')->where('question_id', $questionId)->where('is_anchor', true)->value('id');
+
+        DB::table('group_consensus')->updateOrInsert(
+            ['group_id' => $groupId, 'question_id' => $questionId],
+            [
+                'id' => DB::table('group_consensus')->where('group_id', $groupId)->where('question_id', $questionId)->value('id') ?? Str::uuid()->toString(),
+                'anchor_pct' => round($achievedPct, 2),
+                'majority_option_id' => $anchorOptionId,
+                'majority_pct' => round($achievedPct, 2),
+                'status' => 'resolved',
+                'resolved_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
     }
 
     private function reserveForQuestion(string $groupId, string $questionId, $memberIds): void
@@ -842,6 +879,18 @@ class VoterController extends Controller
                 ];
             });
 
+        // Non-DB (group-added ad-hoc) resolved questions -- built 18 Oct 2026 as part of the
+        // 3-stage legal document system; these have no dedicated accord_records column, so
+        // GenerateAccordCard snapshots them into all_resolved_terms as JSON instead.
+        $allResolvedTerms = $accord?->all_resolved_terms ? json_decode($accord->all_resolved_terms, true) : [];
+
+        $signatures = DB::table('group_document_signatures')
+            ->where('group_id', $groupId)->where('document_type', 'consensus_record')->get();
+        $mySignature = $signatures->firstWhere('member_id', $member->id);
+
+        $property = $group->property_id ? DB::table('properties')->where('id', $group->property_id)->first() : null;
+        $dealExists = DB::table('group_deal_records')->where('group_id', $groupId)->exists();
+
         return Inertia::render('Groups/AccordCard', [
             'groupId'           => $groupId,
             'groupName'         => $group->name,
@@ -850,6 +899,7 @@ class VoterController extends Controller
             'propertyCost'      => $group->property_cost,
             'propertyCostFmt'   => $group->property_cost ? '₹' . number_format($group->property_cost) : null,
             'propertyCityType'  => trim(($group->property_city ?? '') . ' ' . ($group->property_type ?? '')),
+            'referenceCode'     => $property?->reference_code,
             'accordReachedAt'   => $accord?->accord_reached_at,
             'purchaseVotePct'   => $accord?->purchase_vote_pct,
             'accordCardUrl'     => $accord?->accord_card_url,
@@ -857,22 +907,15 @@ class VoterController extends Controller
             'blockchainBlock'   => $accord?->blockchain_block,
             'blockchainStampedAt' => $accord?->blockchain_stamped_at,
             'charterPdfUrl'     => $accord?->charter_pdf_url,
+            'pdfGeneratedAt'    => $accord?->pdf_generated_at,
+            'adminComment'      => $accord?->admin_comment,
             'terms'             => $terms,
+            'allResolvedTerms'  => $allResolvedTerms ?: [],
             'members'           => $members,
             'myMemberId'        => $member->id,
+            'signatures'        => $signatures,
+            'mySigned'          => (bool) $mySignature,
+            'dealRecordExists'  => $dealExists,
         ]);
-    }
-
-    public function accordSign(Request $request, string $groupId)
-    {
-        $member = $this->memberOrAbort($groupId);
-
-        // Record digital signature intent
-        DB::table('group_members')->where('id', $member->id)->update([
-            'updated_at' => now(),
-        ]);
-
-        return redirect()->route('accord.card', $groupId)
-            ->with('status', 'Signature recorded on Accord.');
     }
 }

@@ -118,8 +118,17 @@ class SellerPropertyController extends Controller
 
         $id = Str::uuid()->toString();
 
+        // 3-stage legal document system, 18 Oct 2026 -- owner confirmed (directly, "yes") a new
+        // human-readable property reference code is wanted, since "property number reference on
+        // our website" is one of the common agreement details the legal documents must show.
+        // Real Postgres sequence, not a max()+1 scan, to avoid a race between two sellers
+        // submitting Stage 1 at the same moment.
+        $seq = DB::selectOne("SELECT nextval('properties_reference_seq') as n")->n;
+        $referenceCode = 'WGT-' . now()->year . '-' . str_pad((string) $seq, 5, '0', STR_PAD_LEFT);
+
         DB::table('properties')->insert([
             'id'           => $id,
+            'reference_code' => $referenceCode,
             'seller_user_id' => Auth::id(),
             'seller_name'  => $request->seller_name,
             'seller_email' => $request->seller_email,

@@ -63,6 +63,7 @@
             <span class="badge-type">{{ property.property_type }}</span>
             <span v-if="property.admin_rating" class="badge-rating">★{{ ratingStars(property.admin_rating) }} {{ property.admin_rating }}</span>
             <span v-else class="badge-rating muted">Not yet rated</span>
+            <span v-if="property.reference_code" class="badge-rating muted">Ref: {{ property.reference_code }}</span>
           </div>
 
           <div class="price-box">

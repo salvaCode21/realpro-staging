@@ -15,6 +15,7 @@
         <button class="nav-btn active">Analytics</button>
         <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
+        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
       </div>
 
       <!-- GOAL Effectiveness -->

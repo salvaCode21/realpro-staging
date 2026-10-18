@@ -20,6 +20,7 @@
           <span v-if="propertyCostFmt">{{ propertyCostFmt }}</span>
           <span v-if="propertyCityType"> · {{ propertyCityType }}</span>
         </div>
+        <div v-if="referenceCode" class="accord-ref">Ref: {{ referenceCode }}</div>
         <div v-if="purchaseVotePct" class="accord-vote-pct">
           {{ purchaseVotePct }}% voted GO
         </div>
@@ -36,6 +37,21 @@
           <div class="term-val">{{ term.value }}</div>
         </div>
         <div v-if="!terms.length" class="no-terms">Terms being finalised...</div>
+      </div>
+
+      <!-- Non-deal-breaker (group-added) question responses -->
+      <div v-if="allResolvedTerms.length" class="terms-card">
+        <div class="terms-title">OTHER RESOLVED QUESTIONS</div>
+        <div v-for="(t, i) in allResolvedTerms" :key="i" class="term-row">
+          <div class="term-label">{{ t.label }}</div>
+          <div class="term-val">{{ t.option_label }} ({{ t.achieved_pct }}%)</div>
+        </div>
+      </div>
+
+      <!-- Admin comment, fed at consensus-completion review -->
+      <div v-if="adminComment" class="terms-card">
+        <div class="terms-title">ADMIN COMMENT</div>
+        <div class="admin-comment-text">{{ adminComment }}</div>
       </div>
 
       <!-- Member GO Board -->
@@ -74,11 +90,11 @@
         <div class="download-row">
           <div class="dl-icon">📄</div>
           <div class="dl-info">
-            <div class="dl-name">Group Charter PDF</div>
-            <div class="dl-sub">Legal framework · Signed by all members</div>
+            <div class="dl-name">Consensus Record PDF</div>
+            <div class="dl-sub">Stage 1 of 3 · property, shares, agreed terms</div>
           </div>
           <a v-if="charterPdfUrl" :href="charterPdfUrl" target="_blank" class="dl-btn">Download</a>
-          <div v-else class="dl-pending">Generating...</div>
+          <div v-else class="dl-pending">Awaiting admin review</div>
         </div>
         <div class="download-row">
           <div class="dl-icon">🖼️</div>
@@ -91,9 +107,30 @@
         </div>
       </div>
 
-      <!-- Sign button -->
-      <button class="btn-sign" @click="sign" :disabled="signing">
-        {{ signing ? 'Signing...' : '✍️ Sign the Accord' }}
+      <!-- Sign-off: tick + typed name, not Aadhaar e-sign/blockchain (both deliberately deferred) -->
+      <div class="sign-card">
+        <div class="terms-title">YOUR SIGN-OFF</div>
+        <div v-if="mySigned" class="already-signed">✓ You have signed this document.</div>
+        <template v-else>
+          <div v-if="!pdfGeneratedAt" class="no-terms">Document not generated yet — admin review pending.</div>
+          <template v-else>
+            <input v-model="signedName" type="text" placeholder="Type your full legal name" class="sign-input" />
+            <label class="agree-row">
+              <input type="checkbox" v-model="agreed" /> I agree to the terms recorded in this document.
+            </label>
+            <button class="btn-sign" @click="sign" :disabled="signing || !agreed || !signedName">
+              {{ signing ? 'Signing...' : '✍️ Sign the Consensus Record' }}
+            </button>
+          </template>
+        </template>
+        <div v-if="signatures.length" class="sig-list">
+          <div class="sig-list-title">SIGNED SO FAR ({{ signatures.length }})</div>
+          <div v-for="s in signatures" :key="s.id" class="sig-list-row">{{ s.signed_name }}</div>
+        </div>
+      </div>
+
+      <button v-if="pdfGeneratedAt" class="btn-outline next-stage-btn" @click="router.visit(`/groups/${groupId}/deal-record`)">
+        Next: Deal Record →
       </button>
 
       <div class="next-steps">
@@ -120,6 +157,7 @@ const props = defineProps({
   propertyCost: Number,
   propertyCostFmt: String,
   propertyCityType: String,
+  referenceCode: String,
   accordReachedAt: String,
   purchaseVotePct: Number,
   accordCardUrl: String,
@@ -127,12 +165,20 @@ const props = defineProps({
   blockchainBlock: String,
   blockchainStampedAt: String,
   charterPdfUrl: String,
+  pdfGeneratedAt: String,
+  adminComment: String,
   terms: Array,
+  allResolvedTerms: { type: Array, default: () => [] },
   members: Array,
   myMemberId: String,
+  signatures: { type: Array, default: () => [] },
+  mySigned: Boolean,
+  dealRecordExists: Boolean,
 })
 
 const signing = ref(false)
+const signedName = ref('')
+const agreed = ref(false)
 
 function formatDate(dt) {
   if (!dt) return ''
@@ -143,7 +189,10 @@ function formatDate(dt) {
 
 function sign() {
   signing.value = true
-  router.post(`/groups/${props.groupId}/accord/sign`, {}, {
+  router.post(`/groups/${props.groupId}/documents/consensus_record/sign`, {
+    signed_name: signedName.value,
+    agreed: agreed.value,
+  }, {
     onFinish: () => { signing.value = false },
   })
 }
@@ -167,6 +216,7 @@ function sign() {
 .accord-meta { font-size: 13px; color: #888; margin-bottom: 6px; }
 .accord-vote-pct { font-size: 24px; font-weight: 900; color: #00f5d4; margin-bottom: 4px; }
 .accord-date { font-size: 11px; color: #555; }
+.accord-ref { font-size: 10px; color: #00f5d4; margin-top: 4px; letter-spacing: .05em; }
 .terms-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .terms-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
 .term-row { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #0f0f0f; }
@@ -174,6 +224,16 @@ function sign() {
 .term-label { font-size: 11px; color: #888; }
 .term-val { font-size: 12px; font-weight: 700; color: #00f5d4; text-align: right; max-width: 55%; }
 .no-terms { font-size: 12px; color: #555; text-align: center; padding: 10px; }
+.admin-comment-text { font-size: 12px; color: #ccc; line-height: 1.5; }
+.sign-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.already-signed { font-size: 12px; color: #00f5d4; padding: 10px 0; }
+.sign-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; color: #fff; padding: 10px; font-size: 13px; margin-bottom: 10px; box-sizing: border-box; }
+.agree-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; margin-bottom: 12px; }
+.sig-list { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; }
+.sig-list-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 6px; }
+.sig-list-row { font-size: 11px; color: #aaa; padding: 3px 0; }
+.next-stage-btn { width: 100%; margin-bottom: 16px; }
+.btn-outline { display: block; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
 .members-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .members-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
 .members-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }

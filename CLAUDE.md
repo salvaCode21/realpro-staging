@@ -1268,6 +1268,13 @@ every time, no exceptions.
      Link" submission would have failed. Fixed: migration `2026_10_12_000005` adds the 4
      columns + drops `group_id`'s NOT NULL; controller now passes `added_by` from the real
      authenticated admin.
+   - **[DONE 18 Oct 2026]** The "bigger finding" above — `accord_records.db1_option_id`/
+     `db2_option_id`/`db3_option_id` had zero writers, confirmed with direct live evidence
+     (`"terms":[]` on the real page) as recently as this same day — is now fixed, as part of the
+     full 3-stage legal document system. See the new "3-Stage Legal Document System" section
+     and Still Open #21 below for the complete build, the real bug found and fixed during live
+     verification (signatures made after a PDF was generated never reached the downloaded file),
+     and what's still deliberately deferred (Aadhaar e-signature, blockchain hashing).
 5. `groups.status` enum gap, re-scoped per owner's 12-13 Oct 2026 clarification rounds. The
    missing `'valuation'` enum value was never really the gap -- two genuinely different
    real-world scenarios got untangled instead:
@@ -1594,3 +1601,295 @@ every time, no exceptions.
       standing rule, same as always. One new EC2 deploy-step dependency introduced by (b):
       `php artisan storage:link` has not been run on the production box yet — needed before any
       real seller-uploaded file would actually resolve there.
+20. **[DONE 18 Oct 2026] First-ever single, continuous live run of the ENTIRE consensus pipeline,
+    starting from the real "Want to Invest" button on the rebuilt Property Detail page (17 Oct
+    2026 build) all the way through to a real Accord Card record.** This exact chain, from this
+    exact entry point, had never been exercised end-to-end before — every prior verification
+    pass tested either an individual stage in isolation or the pipeline starting from an
+    admin-created group, not from the real front-door UI click. Run against disposable Postgres
+    16 + a real `php artisan serve` + real OTP-based registration/login (curl with cookie jars)
+    + a real headless-Chromium Playwright session for the UI step specifically, all torn down
+    after. Scenario: 4 real members (M1 30%/M2 30%/M3 25%/M4 15%) on one group formed from a
+    real `property_interests` row created by clicking "Want to Invest" on `Properties/Show.vue`.
+
+    **Stage-by-stage result — every stage PASSED, one real bug found and fixed along the way:**
+    - **Front door (Playwright)**: real browser load of `/properties/{id}`, click "Buy Process"
+      tab → "Want to Invest" → fill stake % → submit. PASS — zero console errors, real
+      `property_interests` row created via the real `PropertyInterestController::store()`
+      endpoint, not a raw DB write.
+    - **Admin approval** (`approveInterest()`, real HTTP): PASS — group created, thresholds
+      pinned (`pinThresholds()`), all 4 members' `group_members` rows inserted with correct
+      stakes.
+    - **KR1 voting** (`VoteController::store()`, all 4 members, real HTTP): PASS — DB2/DB3 both
+      landed at 100% aligned; DB1 landed at 85% (3 of 4 members on anchor, M4 off), correctly
+      short of the 90% bar, correctly NOT yet resolved.
+    - **Pol.is / Doodle** (page renders): PASS — both pages render real group data, no errors.
+    - **48hr self-correction window** (`WindowController::submit()`, a real revision vote):
+      PASS — real round-2 revision accepted, `RecalculateConsensus` auto-dispatched and
+      correctly resolved DB2/DB3 (`group_consensus.status='resolved'`, both at 100%) while
+      correctly leaving DB1 open (still 85%, still short of 90%).
+    - **KR2** (`triggerKr2()`): PASS — status transition clean, no crash (this is the exact
+      write site flagged as a live enum-crash risk in earlier review rounds; the 2026-10-14
+      enum migration confirmed still in effect).
+    - **BATNA** (`triggerBatna()` fire + real per-member `batnaSubmit()` responses): PASS —
+      correct `goal_assignments`/`batna_responses` rows created for the non-anchor members on
+      DB1 only (the one still-open question), matching the documented question-scope rule.
+    - **MAQ** (`sendMaq()` fire + real per-member `maqSubmit()` responses): PASS, via the
+      full-pool-threshold-met branch (M1+M2+M3 = 85% stake-weighted aligned-or-yes, clearing the
+      group's pinned 75% MAQ threshold without needing the single-tier exclusion trial). **Note:
+      this run exercised the "threshold met from the full pool" branch only — the separate
+      single-tier lowest-stake-objector exclusion branch was NOT separately exercised this run**
+      (both branches call the same fixed code path, see bug below, but only one was driven by
+      real data this time).
+    - **REAL BUG FOUND AND FIXED, live, not from static review alone**:
+      `VoterController::evaluateMaq()` correctly computed MAQ resolution and correctly moved
+      objectors via `reserveForQuestion()`, but **never wrote anything to `group_consensus`** —
+      so a question resolved via MAQ stayed `status='voting'` forever. Since
+      `admitSeller()`/`StakeFillController::allQuestionsResolved()` both gate purely off
+      `group_consensus.status='resolved'` counts, this silently blocked the entire downstream
+      pipeline (stake reconciliation → seller_discussion → Accord Card) for **any group that
+      needed BATNA/MAQ to resolve a question** — i.e. any group that didn't clear the straight
+      90% bar from KR1/window alone, which is plausibly the common case, not an edge case. Only
+      a question resolved purely by `RecalculateConsensus` (the 90%-anchor path) had ever
+      actually reached `group_consensus.status='resolved'` before this fix, in any group, ever.
+      **Fixed**: added `resolveConsensusViaMaq($groupId, $questionId, $achievedPct)` to
+      `VoterController.php`, called from both success branches of `evaluateMaq()` — writes the
+      same `group_consensus` row `RecalculateConsensus` would have written (anchor option as the
+      resolved position, the real achieved stake-weighted % as `majority_pct`/`anchor_pct`,
+      `status='resolved'`). Re-verified live after the fix, with state reset via direct SQL for
+      a clean single-pass measurement: `anchor_pct=85.00`, `majority_pct=85.00`,
+      `status='resolved'`, correct anchor option — exactly the expected number. **This fix is
+      applied to `app/Http/Controllers/VoterController.php` and left UNCOMMITTED**, per the
+      standing rule — needs the owner's explicit go-ahead to commit/push.
+    - **Stake reconciliation**: PASS — once DB1 resolved via the fix above, `allQuestionsResolved()`
+      correctly saw all 3 applicable questions (DB1/DB2/DB3) resolved; a real `StakeFillController`
+      submission (M1 absorbing M4's excluded 15% gap, 30%→45%) correctly closed the stake gap to
+      exactly 100% and correctly advanced `groups.status` to `seller_discussion`, correctly
+      guarded against double-dispatch.
+    - **Accord Card generation**: PASS — `GenerateAccordCard` fired automatically off the stake
+      fill closing the last gap; a real `accord_records` row was created (confirmed via direct
+      SQL: exactly 1 row).
+    - **Seller admission** (`admitSeller()`, real HTTP): PASS — the server-side re-check (DB
+      consensus fully resolved AND active stake at 100%, not trusted from `groups.status` alone)
+      correctly passed, for the first time ever confirmed working via the BATNA/MAQ path
+      specifically (previously only confirmed via the simpler straight-90% path).
+    - **Still Open #4 re-confirmed, still real, now with direct user-facing evidence, not just a
+      DB-column check**: the live Accord Card screen's own real Inertia JSON payload for this
+      fully-resolved group shows `"terms":[]` — a genuinely empty array, confirmed by reading the
+      actual `data-page` JSON the real page serves, not inferred. `accord_records.db1_option_id`/
+      `db2_option_id`/`db3_option_id`/`valuation_option_id` are still unwritten by any code path
+      (re-confirmed by re-reading `GenerateAccordCard.php`, which builds a `$terms` array used
+      only for `Log::info()`, never persisted). This is the single most consequential
+      confirmation from this run: a group can now walk the entire real pipeline, end to end,
+      from a real UI click to a real Accord Card existing — and the one thing that record still
+      cannot show its members is which DB1/DB2/DB3 options they actually agreed to. Still not
+      fixed this pass, per the standing instruction to confirm (not silently fix) an already-
+      documented, out-of-scope gap.
+
+    **Final honest answer**: yes, as of the fix applied this run, a full continuous chain from
+    clicking "Want to Invest" on the real Property Detail page through to a real `accord_records`
+    row existing now works end-to-end, verified live. Before this run's fix, it did not —
+    any group whose consensus depended on BATNA/MAQ (not the straight 90% KR1/window path) would
+    have been silently stuck at `stake_reconciliation` forever, regardless of stake. The accord
+    record's own DB1/DB2/DB3 content gap (Still Open #4) remains open and is now confirmed with
+    direct, live, user-facing evidence rather than static code reading alone.
+
+    Cleanup performed per the standing rule: disposable Postgres 16 database dropped and the
+    service stopped; the temporary `php artisan serve` process stopped; no temporary auth-bypass
+    routes were ever added this run (real OTP registration/login was used throughout, confirmed
+    by `git status` showing zero route-file changes). The only uncommitted change in the repo
+    after this run is the `VoterController.php` fix described above.
+21. **[DONE 18 Oct 2026] The 3-stage legal document system — built, migrated, and verified
+    live, closing Still Open #4 (the Accord Record's `db1/db2/db3_option_id` columns had zero
+    writers).** Full build detail, the exact owner specification it was built against, the real
+    bug found during live verification, and what's deliberately deferred (Aadhaar e-signature,
+    blockchain hashing) are all in the new "3-Stage Legal Document System" section below. **Not
+    yet committed/pushed** — same standing rule as every build this session: 5 new migrations
+    (all run clean against a disposable Postgres 16, now torn down), 2 new controllers, 1 new
+    trait, 3 new PDF blade views, 4 new/extended Vue pages, and `barryvdh/laravel-dompdf` added
+    to `composer.json`/`composer.lock` via a real `composer require` — all sitting locally,
+    needing the owner's explicit go-ahead to commit/push, same as the still-uncommitted
+    `VoterController.php` MAQ fix from the previous handoff (both are independent, non-
+    overlapping changes to the same file area and do not conflict).
+
+---
+
+## 3-Stage Legal Document System (built 18 Oct 2026)
+
+Closes Still Open #4 — confirmed as recently as earlier the same day, with direct live evidence
+(`"terms":[]` on the real Accord Card page's own JSON payload), that `accord_records.db1_option_id`/
+`db2_option_id`/`db3_option_id` had zero writers anywhere in the codebase, so the platform's
+closing legal record never actually showed what a group agreed to. Built from the owner's own
+exact specification, reached across several clarifying rounds the same day:
+
+> (1) Stage 1 — Consensus Record: admin-reviewed, comment-prompted, PDF generated for all
+> members the moment consensus + 100% stake are both finalized. (2) Stage 2 — Deal-Closed /
+> Purchase Record: triggered by a tap-to-update status control available to any group member,
+> the seller, or admin — fires the moment anyone taps "succeeded." (3) Stage 3 — Post-
+> Registration Record: triggered by a member or admin uploading real government registration
+> proof. Each stage's PDF carries the same "common agreement details" (property name/details/
+> seller, a new human-readable property reference code, members and share break-up, consensus
+> terms for DB and non-DB questions, any admin comment), re-read fresh each time rather than
+> copied from an earlier stage's stale snapshot, plus that stage's own new fields. Records are
+> locked/immutable once generated — a new lifecycle change gets its own new timestamped record,
+> never an edit to an old one. Every member signs each stage with a lightweight in-platform tick
+> ("I agree") + typed legal name — explicitly NOT Aadhaar e-signature and NOT blockchain
+> hashing, both of which the owner named directly as pending, deferred follow-ups, not attempted
+> in this build.
+
+### What's built
+
+- **5 new migrations**, all run clean against a disposable Postgres 16 and verified live:
+  - `2026_10_18_000001_add_document_fields_to_accord_records.php` — adds `admin_comment`,
+    `all_resolved_terms` (JSON — a snapshot of any resolved group-scoped ad-hoc question built
+    via `question_proposals`, since those have no dedicated `accord_records` column the way
+    DB1/DB2/DB3/VAL do), `pdf_generated_at`, `pdf_generated_by`.
+  - `2026_10_18_000002_add_reference_code_to_properties.php` — the new human-readable property
+    reference code the owner asked for directly ("yes"), format `WGT-{year}-{5-digit sequence}`
+    (e.g. `WGT-2026-00001`), generated from a real Postgres sequence (`properties_reference_seq`)
+    rather than a `max()+1` scan, to avoid a race between two sellers submitting Stage 1 at the
+    same moment. Checked first that no property-name/reference-code-like column existed
+    anywhere on `properties` (confirmed by reading every Stage I/II/III migration) — this is
+    genuinely new, not a rename. Backfilled for pre-existing rows in the same migration.
+  - `2026_10_18_000003_create_group_deal_records_table.php` — Stage 2's own table: one row per
+    group, `status` enum(in_process/succeeded/failed), `last_updated_by_user_id`/
+    `last_updated_by_role` (server-determined, never client-supplied, same discipline as
+    `group_messages.sender_role`), and — captured only at the moment "succeeded" is tapped —
+    `company_registration_status` (registered/applied/under_formation)/`company_registration_number`/
+    `company_registration_doc_url`, `purchase_price_inr`, `payment_terms`, `succeeded_at`,
+    `pdf_url`, `pdf_generated_at`.
+  - `2026_10_18_000004_create_group_registration_records_table.php` — Stage 3's own table: one
+    row per group, `registration_proof_url` (a real file upload, per the owner's direct answer
+    "item 1: file upload. Real."), `registration_number`, `uploaded_by_user_id`/
+    `uploaded_by_role`, `registered_at`, `pdf_url`, `pdf_generated_at`.
+  - `2026_10_18_000005_create_group_document_signatures_table.php` — the shared sign-off table,
+    one row per `(group_id, document_type, member_id)` (re-signing updates the existing row
+    rather than stacking, same convention as `question_proposal_votes`), `document_type`
+    enum(consensus_record/deal_record/registration_record), `signed_as_seller` (the seller has
+    no `group_members` row, so their own `user_id` is stored in `member_id` instead when this
+    flag is true), `signed_name`, `agreed`, `signed_at`.
+- **`app/Traits/BuildsAccordDocumentData.php`** (new) — `commonAgreementDetails($groupId)`, the
+  single shared method all 3 stages' PDF generation calls, read fresh every time per the
+  owner's own instruction ("take from here as it may change also") rather than cached; plus
+  `signaturesFor($groupId, $documentType)`.
+- **`app/Jobs/GenerateAccordCard.php`** — rewritten. Previously built a `$terms` array used only
+  for `Log::info()`; now actually writes `db1_option_id`/`db2_option_id`/`db3_option_id`/
+  `valuation_option_id` from the group's real resolved `group_consensus` rows, plus
+  `all_resolved_terms` JSON for any resolved non-DB (group-added ad-hoc) question. Still
+  dispatched from the same two existing call sites (`StakeFillController`/
+  `RecalculateConsensus`, unchanged) — this job's own job is only to make sure the record exists
+  with correct data the moment it's needed; PDF rendering is a deliberate separate step (below),
+  per the owner's spec that admin reviews and may add a comment first.
+- **`app/Http/Controllers/Admin/AccordDocumentController.php`** (new) — the admin half of
+  Stage 1: `index()` (review queue, pending-first, patterned after the existing
+  `propertyListings()`), `show($groupId)` (detail + comment form), `generate()` (sets
+  `admin_comment`, renders `pdf.consensus-record` via `barryvdh/laravel-dompdf`, stores to
+  `storage/app/public/accord-documents/{groupId}/consensus-record.pdf`, sets
+  `charter_pdf_url`/`pdf_generated_at`/`pdf_generated_by`).
+- **`app/Http/Controllers/GroupDocumentController.php`** (new) — the member/seller/admin-facing
+  half of Stages 2 and 3, plus the shared sign-off endpoint:
+  - `actorRole($groupId)` — resolves the caller as admin, seller (`groups.seller_user_id`), or
+    active member server-side, never trusted from the client, same discipline as
+    `group_messages.sender_role`/`GroupMessageController::roleFor()`.
+  - `dealShow`/`dealUpdate` — any of the 3 roles may tap in_process/failed/succeeded; marking
+    "succeeded" requires company registration status (+ optional number/uploaded document),
+    purchase price, and payment terms in the same submission, generates the Stage 2 PDF
+    immediately, and locks the record (a second "succeeded" tap is rejected with 422). Guarded
+    against firing before Stage 1's own PDF has been generated by admin (422 otherwise), since
+    Stage 2's document reuses Stage 1's consensus terms.
+  - `registrationShow`/`registrationStore` — gated on the deal being `succeeded` first (422
+    otherwise); the real file upload (image/video/document limits match the existing seller
+    pipeline's own `storeUploadedFile()` convention); generates the Stage 3 PDF immediately;
+    locked against a second upload (422).
+  - `sign($groupId, $documentType)` — shared by all 3 stages; requires a typed `signed_name` and
+    `agreed=true`; rejects anyone who is neither an active member nor the seller (confirmed live
+    — see the real admin-rejection case below).
+- **3 new PDF blade views** (`resources/views/pdf/consensus-record.blade.php`, `deal-record.blade.php`,
+  `registration-record.blade.php`) — plain legal-document styling (not the dark app UI), each
+  showing property details, members/share break-up, DB1-3 consensus terms, that stage's own new
+  fields, and the live sign-off list.
+- **Vue pages**: `Groups/AccordCard.vue` extended (admin comment display, the
+  `all_resolved_terms` non-DB section, a real tick+typed-name sign-off block replacing the old
+  no-op "Sign the Accord" stub button, a live signed-so-far list, a "Next: Deal Record →" link
+  once the PDF exists); `Groups/DealRecord.vue` (new) and `Groups/RegistrationRecord.vue` (new);
+  `Admin/AccordDocuments.vue` (new review queue) and `Admin/AccordDocumentDetail.vue` (new
+  comment + generate screen).
+- **Entry points wired from day one**: `GroupHome.vue` gained a persistent "Accord & Documents →"
+  button once `has_accord_record` is true (independent of the single-step `next_action` prompt,
+  since that moves on to other status labels after `seller_discussion` while the documents
+  themselves stay reachable); each document screen links forward to the next stage; all 10
+  admin nav bars gained an "Accord Docs" link, deliberately not repeating this project's twice-
+  documented "built but unreachable" mistake.
+- **`barryvdh/laravel-dompdf`** added via a real `composer require` (no PDF library existed in
+  this codebase before — confirmed by reading `composer.json` first).
+
+### Real bug found and fixed during live verification, not static review
+
+Generated each stage's PDF once, at the moment that stage's data was finalized (admin's
+"Generate Document" tap for Stage 1, the "succeeded" tap for Stage 2, the upload for Stage 3) —
+but a member's sign-off almost always happens *after* that moment. Live-testing the full
+sequence (generate → sign → re-download) surfaced a real gap: the downloaded PDF kept showing
+"No members have signed yet" even after a real signature had been recorded, because nothing
+ever re-rendered the file. The tick-to-sign flow would have been pointless — evidence of
+agreement that never reached the actual legal document. Fixed: `GroupDocumentController::sign()`
+now re-renders the relevant stage's PDF immediately after recording the signature (content
+stays otherwise identical/locked, only the sign-off list changes), via a new
+`regeneratePdfAfterSign()` that no-ops if that stage's document hasn't been generated yet.
+Re-verified live after the fix: a document generated, then signed, then re-downloaded correctly
+shows the real signer's typed name and timestamp.
+
+### Verified live (disposable Postgres 16, created and torn down within this build)
+
+Seeded a real property (with a generated `reference_code`) + group + 2 active members (60%/40%)
++ a seller + an admin, with DB1/DB2/DB3 all resolved via real `group_consensus` rows plus one
+group-scoped ad-hoc question (to exercise `all_resolved_terms`), then dispatched
+`GenerateAccordCard` exactly as the real pipeline does:
+- Confirmed `accord_records.db1_option_id`/`db2_option_id`/`db3_option_id` were populated with
+  the real resolved option ids (previously always `NULL`) — this is the direct fix for Still
+  Open #4, re-verified against the exact scenario the 18 Oct fact-check pass had used to prove
+  the bug was real.
+- Admin generated the Stage 1 PDF with a real comment attached — confirmed on disk
+  (`storage/app/public/accord-documents/{groupId}/consensus-record.pdf`) and via `pdftotext`
+  that the rendered content showed the correct reference code, both members' real names and
+  stake percentages, all 3 DB question labels and their resolved option, the ad-hoc question's
+  own resolved answer, and the admin's comment verbatim.
+- Member M1 signed the Consensus Record; re-rendered PDF correctly showed the real signer name
+  and timestamp (the fix above).
+- Attempted "succeeded" with no company/price/terms fields — correctly rejected by validation
+  (422, naming the 3 missing required fields).
+- Seller tapped "in_process" — accepted, `last_updated_by_role` correctly recorded as `seller`.
+- Member M2 tapped "succeeded" with full company-registration/price/payment-terms details and a
+  real uploaded document — Stage 2 PDF generated immediately; `pdftotext` confirmed the rendered
+  purchase price, payment terms, and registration status/number were correct, and that it
+  correctly carried forward Stage 1's DB1-3 terms.
+- A second "succeeded" tap on the now-locked deal was correctly rejected (422).
+- Admin attempted to sign the Deal Record — correctly rejected (403: only active members or the
+  seller may sign, confirming `sign()`'s role gate works as specified, not just as written).
+- Seller signed the Deal Record — accepted, `signed_as_seller=true` correctly recorded; the
+  re-rendered PDF correctly showed "Seller Person — agreed & signed" (the fix above, confirmed a
+  second time on a different stage/role combination).
+- Member uploaded a real government registration proof with a registration number — Stage 3
+  PDF generated immediately; `pdftotext` confirmed it correctly carried forward both Stage 1's
+  consensus terms and Stage 2's purchase price/payment terms alongside the new registration
+  number and proof file reference.
+- A second registration upload attempt was correctly rejected (422, record locked).
+- All 3 document pages (`/groups/{id}/accord`, `/groups/{id}/deal-record`,
+  `/groups/{id}/registration-record`) and the admin review queue + detail page
+  (`/admin/accord-documents`, `/admin/accord-documents/{id}`) were also hit over **real HTTP**
+  (a live `php artisan serve` process, real OTP login via `/verify-otp` with the real
+  CSRF/XSRF-TOKEN cookie flow, not a simulated request) and returned `200` for an authenticated
+  member and an authenticated admin respectively; the generated PDF was independently confirmed
+  downloadable at its real `/storage/...` URL with `Content-Type: application/pdf`.
+- `npm run build` clean both before and after this build's Vue changes.
+
+### Deliberately deferred, per the owner's own words ("note as pending to build")
+
+- **Aadhaar/digital e-signature** — the tick + typed-name mechanism is the only sign-off this
+  pass builds. Owner named this as the next step up, not now.
+- **Blockchain hashing/timestamping** — `accord_records.blockchain_hash`/`blockchain_block`/
+  `blockchain_stamped_at` already existed in the schema (pre-dating this session) and stay
+  exactly as unwritten as before; this build does not touch them. Owner named this as the step
+  after Aadhaar e-signature, also not now.
+- **EC2 deploy** — not touched, same as every build this session; the 5 new migrations need
+  `php artisan migrate` there whenever a deploy is next authorized, and the new
+  `barryvdh/laravel-dompdf` composer dependency needs `composer install` to run there too.

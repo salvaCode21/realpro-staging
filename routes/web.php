@@ -16,6 +16,8 @@ use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyInterestController;
 use App\Http\Controllers\SellerPropertyController;
 use App\Http\Controllers\ResourceProviderController;
+use App\Http\Controllers\GroupDocumentController;
+use App\Http\Controllers\Admin\AccordDocumentController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -134,7 +136,17 @@ Route::middleware('auth')->group(function () {
 
     // Stage 7 — Accord Card (V15)
     Route::get('/groups/{groupId}/accord', [VoterController::class, 'accordCard'])->name('accord.card');
-    Route::post('/groups/{groupId}/accord/sign', [VoterController::class, 'accordSign'])->name('accord.sign');
+
+    // 3-stage legal document system -- built 18 Oct 2026. Stage 1 (Consensus Record) is
+    // admin-generated (see Admin\AccordDocumentController below); the sign-off endpoint below
+    // is shared by all 3 stages, hence the generic {documentType} segment.
+    Route::post('/groups/{groupId}/documents/{documentType}/sign', [GroupDocumentController::class, 'sign'])->name('document.sign');
+
+    Route::get('/groups/{groupId}/deal-record', [GroupDocumentController::class, 'dealShow'])->name('deal.record.show');
+    Route::post('/groups/{groupId}/deal-record', [GroupDocumentController::class, 'dealUpdate'])->name('deal.record.update');
+
+    Route::get('/groups/{groupId}/registration-record', [GroupDocumentController::class, 'registrationShow'])->name('registration.record.show');
+    Route::post('/groups/{groupId}/registration-record', [GroupDocumentController::class, 'registrationStore'])->name('registration.record.store');
 });
 
 // ── ADMIN ─────────────────────────────────────────────────
@@ -233,6 +245,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Analytics
     Route::get('/analytics', [AdminController::class, 'analytics'])->name('admin.analytics');
+
+    // 3-stage legal document system -- admin review queue for Stage 1 (Consensus Record),
+    // built 18 Oct 2026.
+    Route::get('/accord-documents', [AccordDocumentController::class, 'index'])->name('admin.accord.documents');
+    Route::get('/accord-documents/{groupId}', [AccordDocumentController::class, 'show'])->name('admin.accord.document.show');
+    Route::post('/accord-documents/{groupId}/generate', [AccordDocumentController::class, 'generate'])->name('admin.accord.document.generate');
 });
 
 // Data Import

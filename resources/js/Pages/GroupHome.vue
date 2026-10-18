@@ -69,6 +69,9 @@
         <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/proposals`)">
           Propose a Question →
         </button>
+        <button v-if="group.has_accord_record" class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/accord`)">
+          Accord &amp; Documents →
+        </button>
       </div>
 
     </div>
