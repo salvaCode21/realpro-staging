@@ -75,6 +75,11 @@
              feature itself so it never ships "built but unreachable" (see CLAUDE.md's
              Properties/Browse.vue precedent). -->
         <button class="btn-sell" @click="router.visit('/sell')">Sell a Property →</button>
+
+        <!-- Resource Providers -- 16 Oct 2026, Finance Agent role first, entry point built
+             alongside the feature itself, same discipline as "Sell a Property" above. -->
+        <button class="btn-outline-full" @click="router.visit('/resources/finance/register')">Register as a Finance Agent →</button>
+        <button class="btn-outline-full" @click="router.visit('/resources/finance')">Browse Finance Agents →</button>
       </div>
     </div>
   </AppLayout>
@@ -267,6 +272,19 @@ function goToGroup(id) {
   cursor: pointer;
   margin-top: 24px;
 }
+.btn-outline-full {
+  width: 100%;
+  background: transparent;
+  border: 1px solid #1e1e1e;
+  color: #ccc;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.btn-outline-full:hover { border-color: #00f5d4; color: #00f5d4; }
 
 .stats-grid {
   display: grid;

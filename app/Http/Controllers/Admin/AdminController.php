@@ -693,7 +693,7 @@ class AdminController extends Controller
         return back()->with('status', 'Query raised with seller.');
     }
 
-    public function approveListing($id)
+    public function approveListing(Request $request, $id)
     {
         $this->requireAdmin();
         $property = DB::table('properties')->where('id', $id)->first();
@@ -702,11 +702,22 @@ class AdminController extends Controller
             abort(422, 'Seller has not completed all 3 stages yet.');
         }
 
-        DB::table('properties')->where('id', $id)->update([
+        // Rating (17 Oct 2026, owner's explicit rating model): "after admin approval of
+        // property listing with data points, this rating data point is also given." Given
+        // alongside approval here, but not required to approve -- updatePropertyRating() below
+        // lets admin set/adjust it independently at any later point too.
+        $request->validate(['admin_rating' => 'nullable|numeric|min:0|max:5']);
+
+        $update = [
             'admin_status' => 'approved', 'is_active' => true,
             'live_status' => 'live', 'live_start_date' => now()->toDateString(),
             'approved_by' => Auth::id(), 'approved_at' => now(), 'updated_at' => now(),
-        ]);
+        ];
+        if ($request->filled('admin_rating')) {
+            $update['admin_rating'] = $request->admin_rating;
+        }
+
+        DB::table('properties')->where('id', $id)->update($update);
 
         return back()->with('status', 'Listing approved and live.');
     }
@@ -720,5 +731,100 @@ class AdminController extends Controller
         ]);
 
         return back()->with('status', 'Listing rejected.');
+    }
+
+    // Built 17 Oct 2026 -- lets admin set/adjust the rating independently of approval (e.g. a
+    // listing already live gets re-rated later), same real admin_rating column approveListing()
+    // above can also set.
+    public function updatePropertyRating(Request $request, $id)
+    {
+        $this->requireAdmin();
+        $request->validate([
+            'admin_rating' => 'required|numeric|min:0|max:5',
+            'admin_rating_notes' => 'nullable|string|max:1000',
+        ]);
+
+        DB::table('properties')->where('id', $id)->update([
+            'admin_rating' => $request->admin_rating,
+            'admin_rating_notes' => $request->admin_rating_notes,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Rating updated.');
+    }
+
+    // "Plan a Visit" admin/coordinator queue -- built 17 Oct 2026. Pending-first so the
+    // coordinator sees what still needs a response at the top.
+    public function visitRequests()
+    {
+        $this->requireAdmin();
+        $requests = DB::table('property_visit_requests as v')
+            ->join('properties as p', 'p.id', '=', 'v.property_id')
+            ->join('users as u', 'u.id', '=', 'v.user_id')
+            ->orderByRaw("CASE WHEN v.status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('v.created_at')
+            ->get([
+                'v.id', 'v.property_id', 'v.visitor_name', 'v.visitor_phone',
+                'v.requested_date', 'v.requested_time_slot', 'v.note', 'v.status',
+                'v.confirmed_date', 'v.confirmed_time_slot', 'v.admin_note', 'v.created_at',
+                'p.city as property_city', 'p.property_type', 'p.property_address',
+                'u.name as user_name',
+            ]);
+
+        return Inertia::render('Admin/VisitRequests', ['requests' => $requests]);
+    }
+
+    public function respondVisitRequest(Request $request, $id)
+    {
+        $admin = $this->requireAdmin();
+        $request->validate([
+            'status' => 'required|in:confirmed,countered,declined',
+            'confirmed_date' => 'nullable|date',
+            'confirmed_time_slot' => 'nullable|string|max:30',
+            'admin_note' => 'nullable|string|max:500',
+        ]);
+
+        DB::table('property_visit_requests')->where('id', $id)->update([
+            'status' => $request->status,
+            'confirmed_date' => $request->confirmed_date,
+            'confirmed_time_slot' => $request->confirmed_time_slot,
+            'admin_note' => $request->admin_note,
+            'confirmed_by' => $admin->id,
+            'confirmed_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Visit request updated.');
+    }
+
+    // Resource Providers -- built 16 Oct 2026, Finance Agent role first
+    public function resourceProviders($type)
+    {
+        $this->requireAdmin();
+        $providers = DB::table('resource_providers')
+            ->where('provider_type', $type)
+            ->orderByRaw("status = 'pending' desc")
+            ->orderByDesc('created_at')
+            ->get();
+
+        return Inertia::render('Admin/ResourceProviders', ['type' => $type, 'providers' => $providers]);
+    }
+
+    public function approveResourceProvider($id)
+    {
+        $admin = $this->requireAdmin();
+        DB::table('resource_providers')->where('id', $id)->update([
+            'status' => 'approved', 'approved_by' => $admin->id, 'approved_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('status', 'Provider approved.');
+    }
+
+    public function rejectResourceProvider($id)
+    {
+        $this->requireAdmin();
+        DB::table('resource_providers')->where('id', $id)->update([
+            'status' => 'rejected', 'updated_at' => now(),
+        ]);
+        return back()->with('status', 'Provider rejected.');
     }
 }

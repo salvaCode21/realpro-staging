@@ -656,6 +656,369 @@ silent pass. Frontend build clean (`npm run build`, all new pages compiled with 
 
 ---
 
+## Resource Providers (built 16 Oct 2026 — Finance Agent role first)
+
+Traced against the owner's "Edit_to_Post_on_Claude_June26 Part 1/2" reference material — screen
+captures of an earlier, pre-rebrand build under the old name "RealPra" (blue/white UI, 2021
+copyright footer). That material is a layout/flow reference, not a pixel spec (same treatment
+as the earlier commonfloor screenshots) — it documents an identical registration/profile/
+directory/settings pattern across all three provider roles (legal, broker/agent, finance), so
+the schema was built generic from day one, but only the **Finance Agent** role gets a real nav
+entry point now, per the owner's explicit "build it one by one, easiest/most-needed stakeholder
+first" sequencing — legal and broker reuse the same table/controller later with just new entry
+points, no new migration.
+
+**What's built**:
+- **`resource_providers` table** (migration `2026_10_16_000002`) — one row per
+  (user, provider_type), `provider_type` enum(legal/broker/finance), company/contact/address/
+  logo/services(JSON)/areas_served(JSON)/bio/social_links(JSON) fields, `status`
+  enum(pending/approved/rejected) + approved_by/approved_at — same admin-approval-gate pattern
+  as the Seller Listing Pipeline.
+- **`ResourceProviderController`** — `registerShow`/`registerStore`, `profileShow`/
+  `profileUpdate`, `settingsShow`/`deleteAccount` (all auth'd, gated to the provider's own row),
+  `directory` (public, paginated, approved-only) and `show` (public single profile, approved-
+  only). One controller, parameterized by `$type`, shared across all three roles.
+- **`AdminController` additions** — `resourceProviders($type)` review queue (pending-first
+  sort), `approveResourceProvider`/`rejectResourceProvider`.
+- **Vue pages**: `ResourceProviders/Register.vue`, `Profile.vue`, `Settings.vue`,
+  `Directory.vue`, `Show.vue`, `Admin/ResourceProviders.vue` — dark-UI styled consistent with
+  the rest of the app.
+- **Entry points wired from day one**: `Dashboard.vue` gained "Register as a Finance Agent →"
+  and "Browse Finance Agents →" buttons (same discipline as the Seller Pipeline's own entry
+  point, deliberately not repeating the `Properties/Browse.vue` "built but unreachable"
+  mistake); all 8 admin pages' nav bars gained a "Finance Agents" link.
+- **Deliberately deferred, not built this pass**: the reference material's "Query-Consultation"
+  and "Fix an appointment" buttons on directory cards — both belong to the separately-sequenced
+  query/ticket system and visit-request flow, not this pass. Building throwaway stubs for them
+  now would just be rework later.
+
+**Real bug caught by live testing, not static review**: the reference material's Settings page
+showed a "Change Password" field (the old RealPra build used email/password login) — but this
+platform's real `users` table has **no password column at all**; it's pure OTP-based auth
+(confirmed against the live schema and the real registration flow, not assumed from the
+reference). Built the change-password route/controller method/UI anyway on first pass since
+the reference showed it, then caught the schema mismatch via live Postgres testing before ever
+shipping it — dropped entirely rather than built against a field that doesn't exist. Settings
+page now correctly has only the "Delete My Account" action (removes the provider registration
+row only, confirmed live — the underlying platform user account is untouched).
+
+**Verified live** (disposable Postgres 16, torn down after): full registration → pending →
+admin-approval → public-directory-visible → public-show-page lifecycle; the `unique(user_id,
+provider_type)` constraint correctly rejects a duplicate registration; a non-admin correctly
+gets 403 attempting to approve; profile update correctly preserves the existing logo when no
+new file is re-uploaded; delete correctly removes only the provider row, not the user account.
+Frontend build clean.
+
+**Still open from this same round of owner clarifications, not yet built** — build order
+confirmed by owner: Finance Agent (above, done) → property listing card + detail page (in
+progress, see below) → listings multi-row layout → everything else below.
+
+---
+
+## Front-end flow clarifications gathered 16 Oct 2026 (not yet built, recorded so nothing is lost)
+
+A long round of owner clarifications on the front-end/UI roadmap, each checked against the real
+code where possible before being recorded here — not guessed at.
+
+- **FAQ placement + 3×5 content matrix.** FAQ link goes in the top nav bar, right side. The
+  5-vertical structure (General / Property Subject / Legal / Finance / What's New) owner
+  confirmed earlier is cross-cut by a second axis: **3 content folds per vertical** — General,
+  Why WeGrowTogetherr, and FAQ itself. Owner's own example: picking the "Legal" vertical
+  populates `General_Legal`, `WhyWeGrowTogetherr_Legal`, and `FAQ_Legal` content together — i.e.
+  every piece of FAQ content needs **two tags** (vertical × fold), 15 cells total. Needs its own
+  content table, same pattern as the existing `guidance_content` table (which only has one tag
+  dimension) — not yet built.
+- **Query/ticket system, now fully specified** (supersedes the vaguer "bot-driven intake"
+  framing from the first pass): a query is routed by subject to Legal/Property/Finance staff,
+  who draft a response, which goes to **admin for approval**, then on to the query-seeker. No
+  smart bot yet — too complex for a business that isn't yes/no — just an instant static
+  acknowledgment ("Thanks, your query has been received."); a real tag-based smart-reply bot is
+  explicitly deferred until there's enough real response history to train against. **New
+  Coordinator role** proposed whose responsibilities include monitoring this query queue — role
+  system to be built extensible, more roles added later as needed. Admin gets a monitoring page;
+  an undisposed/stale query should trigger an email to admin; sort order is oldest-to-newest,
+  re-sorted to last-reply-first once answered. Not yet built — sequenced after the listing
+  card/detail page and multi-row layout.
+- **Visit-request flow** — draft proposed (not yet built, not yet owner-corrected): a request
+  form (date, time slot, visitor name/phone pre-filled, optional note) off a property's "Plan a
+  Visit" button, landing in an admin/coordinator queue to confirm or counter-propose a slot, with
+  an immediate on-screen confirmation plus later in-app notification once actually confirmed.
+- **Listings page — multi-row sort bands, clarified further**: each row is its own independent
+  sort criterion (e.g. "Recent Launches," "Highest Sold," "Cheapest" — the owner's own retail
+  reference example), each row scrollable on its own via `<`/`>` arrows, plus up/down arrows at
+  the row level. **One genuinely open question, not yet resolved**: do the row-level up/down
+  arrows mean collapse/expand that row, or flip that row's own sort direction (e.g. Highest Sold
+  ↔ Lowest Sold)? Not guessed at — ask before building this part.
+- **Language + UI-mode selectors**: a language selector (Hindi/English/Tamil/etc.) belongs in
+  the top corner of the front/landing page. Separately, registration should offer a
+  Classic/Gen Z/Gaming UI-mode choice — Classic maps to the "Edit_to_Post_on_Claude_June26"
+  reference material already reviewed (see Resource Providers section above); Gen Z and Gaming
+  both currently route to the **same existing experience** ("the mix of both experience we have
+  created," owner's words) — almost certainly the already-built swipe-based `Discover.vue` flow,
+  which the existing `users.ui_flow_preference` column already splits from `classic` as
+  `swipe`. Not yet confirmed as the literal mapping; owner intends to re-share the original
+  Gen-Z/gaming UI source file (said to be in the pre-Claude-Code chat history, see Still Open
+  #12) before this is finalized.
+- **Admin photo curation, new finding**: for the property card/detail redesign, the primary
+  photo isn't necessarily just "whatever the seller uploaded first" — admin approval is the
+  real gate, and admin may also send their own team to shoot an exclusive photo that supersedes
+  the seller's own uploads. Not yet built: needs an `is_primary` flag (or equivalent) on
+  `property_media` plus an admin-side upload/selection control on the listing review screen.
+
+### Property listing card + detail page — design mockup built, paused for owner review
+
+Per the owner's own request ("create a design flow and screens... so that I tell corrections
+first before you build"), rather than building this blind: checked what the card/detail page
+actually need against the real schema first (not guessed) — **almost everything is already
+real data**: `% sold`/`members in group` (`PropertyController::cardData()`'s `total_bid_pct`/
+`member_count`), cost (`expected_price_lacs`), and the lease/under-construction/possession
+status pill map directly onto the already-captured `property_status` field (`under_construction`
+/`possession_taken`/`on_lease`/`self_use`/`waiting_for_lease`/`launching_soon`/`launching`) from
+Stage 1 of the seller form. The only real gaps for the 7-tab detail page (matching the reference
+material's Summary/Financials/Analysis/Buy Process/Neighbourhood/Loans/Similar Listings
+layout): the "Analysis" tab's columns (`investment_category`/`advisable_horizon`/
+`fit_for_mortgage`/etc.) exist on `properties` but have zero writers — needs a small admin
+input form; no chart or map data exists at all (no price history, no lat/lng columns) — flagged
+rather than faked; "Similar Listings" needs only a small query, no schema change; "Buy Process"
+is proposed to reuse the real, already-built consensus engine's live group stage rather than
+build a second, parallel thing (the reference material's own version of this tab was itself an
+empty placeholder).
+
+Built as a 2-screen interactive mockup (the Browse-page card row, and the full 7-tab detail
+page with working tab-switching) at:
+**https://claude.ai/artifact/R2VSpNb6Jagc4AkFd67EkA**
+— each tab carries a green ("real data already captured") or orange ("new work needed") badge
+so corrections can be marked directly against what's real vs. what still needs deciding.
+**Paused here, by the owner's own request, for review next session** — nothing from this
+section has been coded yet, this mockup is the explicit checkpoint before any of it is.
+
+**Review in progress, 17 Oct 2026 — going page by page, Summary tab first.** Owner is reviewing
+against the real reference screenshots (RealPra, old blue/white build) one page at a time,
+starting with Summary; corrections get folded into the mockup immediately so the whole thing
+stays buildable the moment the owner says yes, per their own instruction. Summary-tab corrections
+made so far: the shared header's photo-overlay caption + "% Invested"/"Request Recd" badges,
+Share/Add-to-cart/Save as visible labeled taps (not just icons — the first pass had only icons
+with a hover `title`, no visible text, a real gap caught by the owner's own re-read of the
+mockup, not guessed at), the info-grid category headings restyled as underlined tap-target links
+matching the reference exactly (destination TBD — proposed: a detail drawer/modal per field,
+owner's call before build), the Summary tab's own 3-column panel (Occupancy+Lease+disclaimer /
+Map+ratings / a new "Annual Financial Highlights" box — Year 1/3/5, Expected Rent/Expenses/
+Property taxes/Loan Payments/Net Cash Flow, "See more in Financials" link), and a "Buy Process"
+teaser block shown directly beneath Summary's own content (not yet confirmed whether this repeats
+under every tab or is Summary-specific — settled when the Buy Process page itself is reviewed).
+
+**New schema proposed, not yet built — seller review rating.** The "SELLER REVIEW ★★★★☆" badge
+next to the title has no backing table today. Proposed: a new `seller_reviews` table — `id`,
+`seller_user_id` (FK `users`, the seller being rated), `property_id` (FK `properties`, nullable —
+which listing/deal the review is about), `reviewer_user_id` (FK `users`), `rating` smallint 1–5,
+`review_text` nullable, `created_at`; `unique(reviewer_user_id, seller_user_id)` — one review per
+seller per reviewer, not per listing, since this rates the seller as a counterparty. Displayed
+rating is a live `AVG(rating)` query, not a cached column, matching this app's existing
+convention elsewhere. Who can post: gated to a user who was a real `group_members`/
+`property_interests` participant on a deal that seller was actually admitted to (reuses the real
+check already built in `AdminController::admitSeller()`) — prevents fake reviews from non-
+transacting users. This is a genuinely new mechanism, not a rename of anything existing;
+recorded here so it's ready to build as soon as the owner confirms, not something to re-derive
+later.
+
+**Round 2, 17 Oct 2026 — Financials tab (priority), plus Analysis/Buy Process/Similar Listings
+corrected from the same screenshot batch.** Owner posted larger, clearer reference screenshots
+of all 4 remaining tabs and asked to apply corrections across the whole mockup, Financials first.
+- **Financials** — added the 4th stat box (Historical High/Low price, e.g. "₹6L June 2021" /
+  "₹8L May 2020" — two new data points, no columns today) and a "Click to see report" link under
+  the Property Price box (links to the real valuator report once that concept exists); the Total
+  Return panel's pill row corrected from 3 items to 4 ("Hist 20Yr/10Yr/5Yr/1Yr" — the reference's
+  own text literally repeats "Hist 5Yr" twice, read as a source typo rather than copied verbatim,
+  flagged for owner confirmation); added the "Cum. Net Cashflow ₹80K" row above the projection
+  table; table header corrected to "Net Cashflow | Year 1 | Year 3 | Year 5 | Year 10". All of
+  this — historical price pair, the live slider recompute, the cashflow projection — is genuinely
+  new: needs stored valuator-report/historical-price fields plus a small calc formula, owner's
+  call on the exact math and which fields are admin-entered vs. computed, before build.
+- **Analysis** — the loan/RERA boxes restyled to match the reference (small label line + large
+  bold NO/Yes value, real-data badge moved below instead of sitting on top); "PROPERTY AMENITIES"
+  and "WRITE THE DETAILS OF SUPERIORITY OF THE PROPERTY" headings restyled as the same underlined
+  tap-target links used on Summary's info grid, matching the reference's consistent link styling
+  across tabs.
+- **Buy Process** — added the "BUYING THE PROPERTY DETAILS" / "MORE BUYING GUIDE AND DETAILS
+  SHOULD BE SHOWN HERE" block the reference shows below the main Buy Process panel — both are
+  empty content placeholders in the reference itself (admin-authored copy, not yet written there
+  either), so built the same way here rather than inventing content. The NH/road-distance/VASTU
+  bullet line appears under this block too, same as on Analysis — flagged as unconfirmed whether
+  that's one shared block reused across tabs or a copy-paste in the source material itself.
+- **Similar Listings** — fully rebuilt as the real 3-card grid shown in the reference (Residential
+  badge + photo + city overlay, title + price, location, status, star rating + "Fraction Sold Out
+  %", "See Details" button) — the previous pass had just two plain text rows, not this card
+  layout at all. "Rating" reuses the same new `seller_reviews`-style mechanism flagged above (or
+  possibly a separate property-level rating — not yet distinguished, owner's call); "Status" needs
+  `property_status` formatted into the reference's exact "U/Cons · Ready by DD.M.YY" wording, not
+  built yet; the query itself (same city + type, excluding the current listing) is small, no
+  schema change.
+
+**Round 3, 17 Oct 2026 — card layout + two small linkage/paging corrections, no new screenshots
+needed; scope corrected same day after a real misread.** Owner gave 3 corrections from the
+already-reviewed screenshots, no re-upload required — all 3 scoped to the **property detail
+page** (`Detail.dc.html`'s Summary/Financials/Analysis/Buy Process/Similar Listings/
+Neighbourhood/Loans tabs), not the Home or Listings artboards. First pass wrongly also slimmed
+`Main.dc.html`'s Featured cards and added paging to `Listings.dc.html`'s main grid — owner caught
+it directly ("you slimmed out the photo on first page: featured listing page... I had asked for
+the particular property pages") — **both reverted back to their original full-width-photo
+layout**, since that wasn't asked for. Corrected, final scope:
+- **Property cards slimmed on `Detail.dc.html`'s Similar Listings tab only** — owner's exact
+  feedback: the draft's stacked full-width-photo-then-details layout "eats away space" and looks
+  "overbearing" next to the reference screenshots' slimmer cards; the rounded stat-box/badge
+  styling that distinguishes field types was called out as good and kept as-is. Rebuilt as
+  horizontal cards — photo as a ~45% width side panel, details alongside, tighter padding and
+  smaller type — rather than the previous full-width photo strip on top.
+- **"Total Return" underline, Financials tab** — owner clarified the underline isn't decorative,
+  it signals a real link to "a calculation and text sheet" behind the number. Restyled to the same
+  `gridLink` tap-target treatment as the rest of the grid headers; proposed destination (a
+  breakdown sheet showing the appreciation/rent/holding-period inputs behind the number) flagged,
+  not decided.
+- **Previous/Next paging added to the Similar Listings tab only** (`Detail.dc.html`) — owner:
+  after the similar-listings grid there should be a Previous/Next control to page through more.
+  Proposed as a simple offset/cursor over the existing same-city/type query; no schema change.
+
+**Round 4, 17 Oct 2026 — the real header bug, found and fixed.** Owner reported the photo was
+STILL full-width on every one of the 7 tabs despite round 3's fixes, "unlike the screenshots,"
+with "some area too large... some in lines in unseemly manner" — and asked whether screenshots
+needed re-uploading. They didn't: re-reading my own `Detail.dc.html` against the already-seen
+reference made the actual bug obvious without needing another look. The shared header block
+(photo, title, Share/Add-to-cart/Save, badges, price box, bullet list, info grid — rendered once
+above the tab bar, common to all 7 tabs) had been stacked full-width top-to-bottom the entire
+time; every round 1–3 fix (the gallery strip, the underlined info-grid links, the seller-review
+badge, etc.) had been layered correctly in content but inside that same wrong single-column
+shape, so the actual full-width-photo defect survived three rounds of content-level fixes. Fixed
+properly this round: rebuilt the whole header as a 2-column grid (photo ~42% left / title+badges+
+price+info-grid ~58% right, matching the reference exactly), photo height cut from 260px to
+200px to suit the narrower column, gallery strip and Plan a Visit reflowed to fit under the
+photo instead of a 5-wide row, and the separate Stake Sold/Members/Sq.ft stat-box row beneath
+the info grid was dropped — it only duplicated what "PROPERTY BASIC DETAILS" already shows and
+was part of what made the header too tall. This header is shared across all 7 tabs, so the one
+fix applies everywhere at once — Summary/Financials/Analysis/Buy Process/Similar Listings/
+Neighbourhood/Loans all now share the corrected side-by-side layout. Same-day follow-up: the
+reference's photo/gallery/"Plan a Visit" are all one row, not two — combined back into a single
+row to match exactly.
+
+**Round 5, 17 Oct 2026 — whole-page area-utilization pass, all 7 tabs.** Owner: "yours look
+cluttered... make exactly nearly the same area utilisation and layout as in my uploaded
+screenshots." Real source identified: box padding (16px→12px), inter-section gaps (14px→10px),
+and line-heights (up to 2.1) were all looser than the reference throughout every tab — and the
+real/new documentation badges, while useful for review, were carrying full explanatory sentences
+inline on the canvas, adding real bulk the reference obviously doesn't have. Tightened
+end-to-end: every box's padding/gap/line-height reduced roughly 25–30%, header photo trimmed to
+184px, and every badge shortened to a short tag (e.g. "REAL — property_on_loan" instead of a full
+sentence) — the full explanations aren't lost, they're already on record in this file's own
+round-by-round log above, which is the right home for them, not the mockup canvas itself.
+Structure/content/data-bindings unchanged, this was a pure density pass.
+
+### Property Listing Card + Detail Page — real build, 17 Oct 2026
+
+Owner confirmed ready after 5 mockup review rounds and answered the remaining open design
+questions directly; built as a full, real feature — migrations, controllers, a live Vue page —
+not a mockup. **Not yet committed/pushed**, same standing rule as always.
+
+**What's built:**
+- **Migration `2026_10_17_000001_add_detail_page_fields_to_properties.php`** — checked the real
+  `properties` schema first (base table + the Seller Pipeline's `2026_10_15_000003` extension)
+  before adding anything; price/loan/amenity/lease/chip fields all already existed and are
+  reused as-is. Genuinely new: `admin_rating`/`admin_rating_notes`, `valuator_report_price_lacs`/
+  `valuator_report_url`, `historical_high_price_lacs`+date, `historical_low_price_lacs`+date,
+  the 4 Financials-calculator assumption inputs (`down_payment_pct`, `loan_interest_rate_pct`,
+  `closing_costs_pct`, `annual_appreciation_pct`, each with a platform-wide default), and
+  `buying_guide_copy` (admin-editable text, not hardcoded template copy).
+- **Migration `2026_10_17_000002_create_property_visit_requests_table.php`** — the "Plan a
+  Visit" flow's own table (property_id, user_id, visitor_name/phone, requested_date/time_slot,
+  note, status enum(pending/confirmed/countered/declined), confirmed_date/time_slot/by/at,
+  admin_note).
+- **`PropertyController`** — `show()` rebuilt to feed the real 7-tab page: `cardData()` extended
+  with `admin_rating` and a new `formatStatusLabel()` (real `property_status`/`possession_date`
+  columns formatted into the reference's "U/Cons · Ready by DD.M.YY" wording); new
+  `buyProcessStats()` (every Buy Process figure mapped to a real `property_interests`/
+  `groups`/`group_members` query — % Sold Out = confirmed active-member stake, Proposals
+  Received = pending-interest stake, Reserve List = `reserve_list`-status member stake; the
+  reference's own "X% under process for matching protocols for varied conditions" line has no
+  real equivalent and was dropped rather than invented); new `financials()` (documented formula
+  below); new `similarListings()` (same city+type, excluding self, capped at 9 for 3-at-a-time
+  client paging); new `requestVisit()`.
+- **`AdminController`** — `approveListing()` now optionally accepts `admin_rating` alongside
+  approval (owner: "after admin approval... this rating data point is also given"); new
+  `updatePropertyRating()` for adjusting it independently later; new `visitRequests()` (pending-
+  first queue) and `respondVisitRequest()` (confirm/counter-propose/decline, writes
+  `confirmed_by`/`confirmed_at`).
+- **`resources/js/Pages/Properties/Show.vue`** — fully rebuilt (same route, `/properties/{id}`)
+  as the real 7-tab page from the final (Round 5, tightened) mockup: the side-by-side header,
+  all 7 tabs bound to live data, "Want to Invest" reusing the existing real
+  `PropertyInterestController::store()` flow, "Plan a Visit" posting to the new
+  `requestVisit()` route with on-screen status reflection, Similar Listings with real
+  Previous/Next client-side paging.
+- **`resources/js/Pages/Admin/VisitRequests.vue`** (new) + **`admin_rating` input added to
+  `Admin/PropertyListingDetail.vue`'s approve flow** — both wired into all 9 admin nav bars
+  (Analytics/Dashboard/Groups/KrTexts/PropertyInterests/PropertyLinks/PropertyListings/
+  ResourceProviders/Users) from day one, deliberately not repeating this project's twice-
+  documented "built but unreachable" mistake.
+
+**Design decisions made per the owner's direct answers (17 Oct 2026):**
+1. Info-grid tap-links (Property Location, Year of Built, etc., and "Total Return") — owner:
+   "nothing yet." Rendered as styled, inert links — no destination this pass.
+2. **Rating model corrected.** The mockup had floated a crowd-sourced `seller_reviews` table as
+   a proposal (never built). Owner's direct answer superseded it: "the site has its own rating
+   model... after admin approval... this rating data point is also given" — a real
+   `admin_rating` column on `properties`, set by admin, not a review table. Built that way.
+3. Financials calculator — owner: "keep it. Your call." Built as a standard, documented
+   mortgage/cashflow model (see `PropertyController::financials()`'s own doc-comment for the
+   full formula) — flagged explicitly as one reasonable model, adjustable later, not presented
+   as definitive.
+4. Buy Process tab — owner: "accepted for build." Built against real `property_interests`/
+   `groups`/`group_members` data, pre-group-formation stage, as scoped.
+5. "Buying the property details"/"More buying guide" — owner: "they be there, your call" on
+   content. Real admin-editable `buying_guide_copy` column with an honest first-draft paragraph,
+   not Lorem ipsum, not hardcoded.
+6. Neighbourhood + Loans tabs — owner: "both are fine suggestions and agreed to proceed," plus
+   "just above / by side the location map box" on Neighbourhood. Built with the same visual map
+   placeholder used on Summary (no real lat/lng columns exist anywhere in the schema — confirmed
+   by grep, not guessed — so no real geocoding was attempted).
+7. "Plan a Visit" — owner: "yes." Built as described above.
+
+**Real bug caught by live testing, not static review:** the first pass of the Financials
+calculator computed whole-property mortgage cashflow (down payment, loan payment, rent, net
+cashflow) but displayed "Immediate Investment" as a single chip's tiny value next to it —
+seeding real numbers (₹85L property, ₹1L chip) showed a nonsensical "-₹1,20,144/yr" cashflow
+sitting next to a ₹1L investment figure. Root cause: this platform sells a % stake outright, not
+a personal mortgage per buyer, so every investor-facing figure must be the investor's **chip
+fraction** of the whole-property economics, not the whole-property figures themselves. Fixed:
+`financials()` now computes whole-property economics internally, then multiplies every
+investor-facing rupee figure (sliders, Total Return, Cum. Net Cashflow, the Year-1/3/5/10 table)
+by `chip_value / property_price`. Re-verified live: a ₹1L chip on an ₹85L property now shows a
+coherent ~-₹118/month cashflow and ~₹5,000 year-1 appreciation gain, not a six-figure mismatch.
+
+**Verified live** (disposable Postgres 16, created and torn down within this build): seeded a
+real property + group + active/reserve members + a pending interest; exercised `show()` fully
+through Inertia (confirmed the rendered component, every data block present, `financials`/
+`buy_process` populated correctly from real queries); the Plan-a-Visit flow end to end —
+submission, a past-date request correctly rejected by validation, the admin queue showing the
+real row, admin confirming it, and the member's own next page-load reflecting "confirmed"; the
+Similar Listings query against a second real matching property; the rating flow — admin approving
+a still-pending (stage-2) listing correctly rejected with 422, approving a stage-3 listing with
+an inline rating accepted, and `updatePropertyRating()` adjusting it afterward. `npm run build`
+clean throughout (including right after the `PropertyListingDetail.vue` rating-field edit).
+
+**Not done / explicitly out of scope this pass, not guessed at:**
+- The Financials sliders are real, server-computed investor-prorated values rendered as
+  **disabled** range inputs (correct proportions, not placeholder numbers) — not live
+  drag-to-recompute client-side math. Genuinely interactive recompute-on-drag would be a real
+  follow-up, not attempted here without being asked.
+- `property_media`'s admin photo-curation (`is_primary` flag + an admin-side photo-selection
+  control) — flagged in an earlier CLAUDE.md round as a separate, not-yet-built item; this pass
+  reused `sequence`-ordered media as-is and did not add that flag, since it wasn't one of the
+  8 questions the owner answered this round.
+- No notification-center subsystem was built for visit-request confirmations (checked first —
+  none exists anywhere in this app); the member's own page re-fetching the request's `status`
+  is the whole mechanism for this pass, matching the directive's own scope note.
+- EC2 deploy not touched — this is still local-only, same as every build this session; two new
+  migrations need `php artisan migrate` there whenever a deploy is next authorized.
+
+---
+
 ## Admin Screens (pre-existing)
 
 Dashboard, Groups, GroupDetail, CreateGroup, Users, Analytics, KrTexts, PropertyLinks, DataImport — all in resources/js/Pages/Admin/.

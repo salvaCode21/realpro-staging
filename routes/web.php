@@ -15,6 +15,7 @@ use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyInterestController;
 use App\Http\Controllers\SellerPropertyController;
+use App\Http\Controllers\ResourceProviderController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -25,6 +26,17 @@ Route::post('/register', [RegisterController::class, 'store'])->name('register.s
 Route::get('/verify-otp', fn() => Inertia::render('VerifyOtp', ['phone' => session('pending_phone', '')]))->name('verify.otp');
 Route::post('/verify-otp', [OtpController::class, 'verify'])->name('verify.otp.store');
 Route::post('/resend-otp', [OtpController::class, 'resend'])->name('resend.otp');
+
+// Resource Providers -- public directory + profile (legal/broker/finance; only Finance Agent
+// has a real nav entry point so far, 16 Oct 2026 -- see CLAUDE.md). {id} is UUID-constrained
+// so it can never collide with the authed /resources/{type}/register|profile|settings routes
+// below, regardless of registration order.
+Route::get('/resources/{type}', [ResourceProviderController::class, 'directory'])
+    ->name('resource.provider.directory')->where('type', 'legal|broker|finance');
+Route::get('/resources/{type}/{id}', [ResourceProviderController::class, 'show'])
+    ->name('resource.provider.show')
+    ->where('type', 'legal|broker|finance')
+    ->where('id', '[0-9a-fA-F-]{36}');
 
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
@@ -37,6 +49,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
     Route::get('/properties/{id}', [PropertyController::class, 'show'])->name('properties.show');
     Route::post('/properties/{id}/interest', [PropertyInterestController::class, 'store'])->name('properties.interest');
+    Route::post('/properties/{id}/visit-request', [PropertyController::class, 'requestVisit'])->name('properties.visit.request');
 
     // Seller Listing Pipeline v2 — 15 Oct 2026 (full 3-stage seller form)
     Route::get('/sell', [SellerPropertyController::class, 'mySell'])->name('sell.my');
@@ -50,6 +63,20 @@ Route::middleware('auth')->group(function () {
     Route::post('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Store'])->name('sell.stage3.store');
     Route::post('/sell/{propertyId}/upload', [SellerPropertyController::class, 'uploadFile'])->name('sell.upload');
     Route::post('/sell/queries/{queryId}/reply', [SellerPropertyController::class, 'replyQuery'])->name('sell.query.reply');
+
+    // Resource Providers -- registration/profile/settings (16 Oct 2026, Finance Agent first)
+    Route::get('/resources/{type}/register', [ResourceProviderController::class, 'registerShow'])
+        ->name('resource.provider.register')->where('type', 'legal|broker|finance');
+    Route::post('/resources/{type}/register', [ResourceProviderController::class, 'registerStore'])
+        ->name('resource.provider.register.store')->where('type', 'legal|broker|finance');
+    Route::get('/resources/{type}/profile', [ResourceProviderController::class, 'profileShow'])
+        ->name('resource.provider.profile')->where('type', 'legal|broker|finance');
+    Route::post('/resources/{type}/profile', [ResourceProviderController::class, 'profileUpdate'])
+        ->name('resource.provider.profile.update')->where('type', 'legal|broker|finance');
+    Route::get('/resources/{type}/settings', [ResourceProviderController::class, 'settingsShow'])
+        ->name('resource.provider.settings')->where('type', 'legal|broker|finance');
+    Route::post('/resources/{type}/settings/delete', [ResourceProviderController::class, 'deleteAccount'])
+        ->name('resource.provider.settings.delete')->where('type', 'legal|broker|finance');
 
     // Group
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
@@ -181,6 +208,19 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::post('/property-listings/{id}/query', [AdminController::class, 'raisePropertyQuery'])->name('admin.property.listing.query');
     Route::post('/property-listings/{id}/approve', [AdminController::class, 'approveListing'])->name('admin.property.listing.approve');
     Route::post('/property-listings/{id}/reject', [AdminController::class, 'rejectListing'])->name('admin.property.listing.reject');
+    Route::post('/property-listings/{id}/rating', [AdminController::class, 'updatePropertyRating'])->name('admin.property.listing.rating');
+
+    // Visit Requests -- "Plan a Visit" admin/coordinator queue, built 17 Oct 2026
+    Route::get('/visit-requests', [AdminController::class, 'visitRequests'])->name('admin.visit.requests');
+    Route::post('/visit-requests/{id}/respond', [AdminController::class, 'respondVisitRequest'])->name('admin.visit.request.respond');
+
+    // Resource Providers — 16 Oct 2026 review queue (Finance Agent first)
+    Route::get('/resource-providers/{type}', [AdminController::class, 'resourceProviders'])
+        ->name('admin.resource.providers')->where('type', 'legal|broker|finance');
+    Route::post('/resource-providers/{id}/approve', [AdminController::class, 'approveResourceProvider'])
+        ->name('admin.resource.provider.approve');
+    Route::post('/resource-providers/{id}/reject', [AdminController::class, 'rejectResourceProvider'])
+        ->name('admin.resource.provider.reject');
 
     // Property Links — Stage 0.1
     Route::get('/property-links', [AdminController::class, 'propertyLinks'])->name('admin.property.links');

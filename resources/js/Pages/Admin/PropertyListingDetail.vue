@@ -54,6 +54,14 @@
         <button class="btn-outline" @click="raiseQuery">Send Query</button>
       </div>
 
+      <div class="section-label">RATING — given by admin alongside approval</div>
+      <div class="rating-row">
+        <input v-model="ratingForm.admin_rating" type="number" min="0" max="5" step="0.1" class="input" placeholder="Rating (0–5)" />
+        <input v-model="ratingForm.admin_rating_notes" class="input" placeholder="Rating notes (optional)" />
+        <button class="btn-outline" @click="saveRating" v-if="property.admin_status === 'approved'">Update Rating</button>
+      </div>
+      <div v-if="property.admin_rating" class="hint">Current rating: {{ property.admin_rating }} / 5</div>
+
       <div class="action-row">
         <button class="btn-main" @click="approve" :disabled="property.submission_stage < 3">
           ✓ Approve & Go Live
@@ -75,6 +83,7 @@ const props = defineProps({
 })
 
 const queryForm = ref({ stage: 1, field_key: '', admin_query: '' })
+const ratingForm = ref({ admin_rating: props.property.admin_rating || '', admin_rating_notes: props.property.admin_rating_notes || '' })
 
 function raiseQuery() {
   router.post(`/admin/property-listings/${props.property.id}/query`, queryForm.value, {
@@ -82,7 +91,10 @@ function raiseQuery() {
   })
 }
 function approve() {
-  router.post(`/admin/property-listings/${props.property.id}/approve`)
+  router.post(`/admin/property-listings/${props.property.id}/approve`, ratingForm.value)
+}
+function saveRating() {
+  router.post(`/admin/property-listings/${props.property.id}/rating`, ratingForm.value, { preserveScroll: true })
 }
 function reject() {
   if (confirm('Reject this listing?')) router.post(`/admin/property-listings/${props.property.id}/reject`)
@@ -117,6 +129,8 @@ function reject() {
 .form-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-top:12px; }
 .input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family:inherit; }
 .btn-outline { background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:8px 16px; font-size:12px; font-weight:700; cursor:pointer; }
+.rating-row { display:flex; gap:10px; align-items:flex-start; margin-top:8px; }
+.rating-row .input { margin-bottom:0; }
 .action-row { display:flex; gap:10px; margin-top:20px; }
 .btn-main { flex:1; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:13px; font-weight:900; cursor:pointer; }
 .btn-main:disabled { opacity:.4; cursor:not-allowed; }

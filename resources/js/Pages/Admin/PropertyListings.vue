@@ -12,6 +12,8 @@
         <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
         <button class="nav-btn active">Listings</button>
         <button class="nav-btn" @click="router.visit('/admin/kr-texts')">KR Texts</button>
+        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
+        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
       </div>
 
       <div class="list">
