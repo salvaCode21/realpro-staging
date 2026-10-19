@@ -29,6 +29,31 @@
           <div class="insight-note">Based on synthetic data — improving as real groups complete</div>
         </div>
 
+        <!-- Admin Panel entry point -- found 19 Oct 2026 during live production testing: an
+             admin logging in landed on this exact dashboard with zero indication they were an
+             admin and zero link to /admin/... anywhere in the app. Surfaced here with live
+             pending-action counts so admin never has to guess which admin URL does what. -->
+        <div v-if="adminPanel" class="admin-card">
+          <div class="admin-card-label">ADMIN PANEL</div>
+          <div class="admin-row" @click="router.visit('/admin/property-interests')">
+            <span>Pending property interests</span>
+            <span :class="['admin-count', { active: adminPanel.pending_interests > 0 }]">{{ adminPanel.pending_interests }}</span>
+          </div>
+          <div class="admin-row" @click="router.visit('/admin/groups')">
+            <span>Groups needing permit</span>
+            <span :class="['admin-count', { active: adminPanel.groups_needing_permit > 0 }]">{{ adminPanel.groups_needing_permit }}</span>
+          </div>
+          <div class="admin-row" @click="router.visit('/admin/property-listings')">
+            <span>Listings awaiting review</span>
+            <span :class="['admin-count', { active: adminPanel.pending_listings > 0 }]">{{ adminPanel.pending_listings }}</span>
+          </div>
+          <div class="admin-row" @click="router.visit('/admin/visit-requests')">
+            <span>Visit requests pending</span>
+            <span :class="['admin-count', { active: adminPanel.pending_visit_requests > 0 }]">{{ adminPanel.pending_visit_requests }}</span>
+          </div>
+          <button class="btn-admin-open" @click="router.visit('/admin')">Open Admin Panel →</button>
+        </div>
+
         <!-- Active groups -->
         <div class="section-label">Your Groups</div>
 
@@ -94,6 +119,7 @@ const props = defineProps({
   groups: Array,
   mlPrediction: Object,
   xp: Number,
+  adminPanel: Object,
 })
 
 const page = usePage()
@@ -197,6 +223,58 @@ function goToGroup(id) {
 }
 .stat-lbl { font-size: 10px; color: #bbb; margin-top: 2px; }
 .insight-note { font-size: 10px; color: #888; text-align: center; }
+
+.admin-card {
+  background: #1a1208;
+  border: 1px solid rgba(245,158,11,.25);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.admin-card-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #f59e0b;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 12px;
+  color: #ddd;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  cursor: pointer;
+}
+.admin-row:last-of-type { border-bottom: none; }
+.admin-row:hover { color: #fff; }
+.admin-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #666;
+  background: rgba(255,255,255,.05);
+  border-radius: 10px;
+  padding: 2px 9px;
+  min-width: 20px;
+  text-align: center;
+}
+.admin-count.active { color: #f59e0b; background: rgba(245,158,11,.12); }
+.btn-admin-open {
+  width: 100%;
+  background: transparent;
+  border: 1px solid #f59e0b;
+  color: #f59e0b;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 10px;
+}
+.btn-admin-open:hover { background: rgba(245,158,11,.08); }
 
 .section-label {
   font-size: 11px;

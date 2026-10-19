@@ -2041,6 +2041,22 @@ every time, no exceptions.
       `forming`, one member, waiting on that explicit admin "permit" action next.
     - Verified live (disposable Postgres 16, created and torn down within this pass), `npm run
       build` clean. Not committed/pushed — same standing rule as always.
+26. **[NEW 19 Oct 2026] Admin Panel entry point added to the Dashboard — found live during the
+    owner's own production testing: an admin account logging in landed on the exact same
+    member-facing `/dashboard` as any regular user, with zero indication they were an admin and
+    zero link anywhere to the real admin console (`/admin/...`).** Confirmed by reading both
+    `Dashboard.vue` and `AppLayout.vue` directly — neither referenced `is_admin` at all; the
+    only way into any admin screen was typing the raw URL by heart, which is exactly the
+    friction the owner hit. **Fixed**: `DashboardController::index()` now computes 4 live
+    pending-action counts when `$user->is_admin` (pending property interests, groups needing
+    permit, listings awaiting review, visit requests pending) and passes them as a new
+    `adminPanel` prop; `Dashboard.vue` renders an "ADMIN PANEL" card above "Your Groups" — each
+    row clickable straight to its real admin queue, plus an "Open Admin Panel →" button to
+    `/admin` itself. Shown only for admin accounts; a regular member's dashboard is unchanged.
+    Verified against disposable Postgres 16: `php -l` clean, all migrations ran clean, seeded
+    real pending rows across all 4 categories and confirmed the direct DB counts matched
+    exactly (`pending_interests=1`, `groups_needing_permit=1`, `pending_listings=2`,
+    `pending_visit_requests=1`), `npm run build` clean. Not yet deployed to EC2.
 
 ---
 
