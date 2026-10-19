@@ -125,11 +125,22 @@ class VoteController extends Controller
                 );
             }
 
-            // Update group status to voting
-            DB::table('groups')->where('id', $groupId)->update([
-                'status'     => 'voting',
-                'updated_at' => now(),
-            ]);
+            // Found 19 Oct 2026, live testing: this used to unconditionally reset
+            // groups.status back to 'voting' on ANY vote submission -- including a
+            // late-joining member's catch-up KR1 vote cast long after the group had
+            // already moved on to goal_fired/kr2/batna/maq/etc. (a real, supported path --
+            // StakeFillController's own design explicitly allows new members to join at
+            // any point via the property_interests pipeline). That would have silently
+            // rewound the group's real progress and could re-fire the GOAL engine a
+            // second time. Only touch status/fire GOAL here when the group is still
+            // genuinely in its initial KR1 phase.
+            $group = DB::table('groups')->where('id', $groupId)->first();
+            if (in_array($group->status, ['active', 'voting'])) {
+                DB::table('groups')->where('id', $groupId)->update([
+                    'status'     => 'voting',
+                    'updated_at' => now(),
+                ]);
+            }
 
             // Add XP for voting
             DB::table('users')->where('id', auth()->id())->update([
@@ -138,13 +149,17 @@ class VoteController extends Controller
             ]);
         });
 
-        // Check if all members have voted — fire GOAL engine automatically
-        $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status','active')->count();
-        $votedMembers = DB::table('votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id');
-        if ($votedMembers >= $totalMembers && $totalMembers > 0) {
-            // All members voted — trigger Pol.is reveal + GOAL engine
-            DB::table('groups')->where('id', $groupId)->update(['status'=>'polis_shown','updated_at'=>now()]);
-            \App\Events\AllMembersVoted::dispatch($groupId, 1);
+        // Check if all members have voted — fire GOAL engine automatically.
+        // Same guard as above: only for a group still in its initial KR1 phase.
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        if (in_array($group->status, ['active', 'voting'])) {
+            $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status','active')->count();
+            $votedMembers = DB::table('votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id');
+            if ($votedMembers >= $totalMembers && $totalMembers > 0) {
+                // All members voted — trigger Pol.is reveal + GOAL engine
+                DB::table('groups')->where('id', $groupId)->update(['status'=>'polis_shown','updated_at'=>now()]);
+                \App\Events\AllMembersVoted::dispatch($groupId, 1);
+            }
         }
 
         return redirect()->route('groups.show', $groupId)

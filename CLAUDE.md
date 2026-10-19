@@ -2056,7 +2056,36 @@ every time, no exceptions.
     Verified against disposable Postgres 16: `php -l` clean, all migrations ran clean, seeded
     real pending rows across all 4 categories and confirmed the direct DB counts matched
     exactly (`pending_interests=1`, `groups_needing_permit=1`, `pending_listings=2`,
-    `pending_visit_requests=1`), `npm run build` clean. Not yet deployed to EC2.
+    `pending_visit_requests=1`), `npm run build` clean. **[DONE 19 Oct 2026]** Committed
+    (`46ac128`), pushed, and deployed live to EC2 the same day.
+27. **[NEW 19 Oct 2026] A member joining a group AFTER its KR1 phase has already moved on had
+    no way to ever cast a vote — a real, deeper bug than "no approve button," found tracing
+    the owner's report that approving new members into an in-progress group "still missing."**
+    Two compounding issues, both confirmed by reading the code, not guessed:
+    - `GroupController::getNextAction()` keys purely off the group's overall `status`, never
+      the individual member's own vote state. A member added via a `property_interests`
+      approval after the group had already advanced past `voting` (e.g. to `goal_fired`/`kr2`/
+      `batna`/`maq`) would see whatever dead-end message that stage carries (e.g. "GOAL
+      Guidance sent — check WhatsApp") with zero link to cast the KR1 vote they'd never had a
+      chance to cast. This is a real, supported path, not a misuse — `StakeFillController`'s
+      own design explicitly allows new members to join at any point via the Property Interests
+      pipeline to close a stake gap, which can happen well after KR1 has fired.
+    - Worse: if that member somehow reached `/groups/{id}/vote` anyway and submitted,
+      `VoteController::store()` unconditionally reset `groups.status` back to `'voting'` on
+      ANY vote submission, with no check of what stage the group was actually at — this could
+      have silently rewound a group's real progress and re-fired the GOAL engine a second
+      time, corrupting state every other member had already moved past.
+    **Fixed**: `GroupController::show()` now checks whether the current member has ever cast
+    a round-1 vote; if not (and the group isn't still at `forming`), it overrides
+    `next_action` to "Cast Your KR1 Vote →" regardless of the group's overall stage.
+    `VoteController::store()` now only touches `groups.status`/fires the GOAL engine when the
+    group is still genuinely in its initial KR1 phase (`active`/`voting`) — a late-joiner's
+    catch-up vote is recorded exactly as before but no longer mutates group-wide state.
+    **Verified live** (disposable Postgres 16, via direct controller calls, not guessed): a
+    late-joining member on a group already at `goal_fired` correctly got "Cast Your KR1
+    Vote →"; submitting it recorded their vote and left `groups.status` at `goal_fired`,
+    unchanged; the normal first-vote path (fresh group, `active → voting → polis_shown →
+    goal_fired`) re-confirmed unaffected. Not yet deployed to EC2.
 
 ---
 

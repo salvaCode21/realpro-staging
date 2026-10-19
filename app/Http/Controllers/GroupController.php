@@ -59,6 +59,24 @@ class GroupController extends Controller
 
         $nextAction = $this->getNextAction($group->status, $id);
 
+        // Found 19 Oct 2026, live testing: getNextAction() keys purely off the group's own
+        // status, which a member joining LATE (via a new property_interests approval closing
+        // a stake gap after KR1 has already fired/moved on -- a real, supported path, see
+        // StakeFillController's own design) would never see reflected. They'd be shown
+        // whatever dead-end message the group's current stage carries (e.g. "GOAL Guidance
+        // sent"), with no link to cast the KR1 vote they've never had a chance to cast.
+        // Override for this one member only, regardless of the group's overall stage --
+        // VoteController::store() was fixed the same day to no longer clobber group status
+        // when it records this kind of catch-up vote.
+        $hasVotedKr1 = DB::table('votes')
+            ->where('group_id', $id)
+            ->where('member_id', $member->id)
+            ->where('round', 1)
+            ->exists();
+        if (!$hasVotedKr1 && $group->status !== 'forming') {
+            $nextAction = ['label' => 'Cast Your KR1 Vote →', 'url' => "/groups/{$id}/vote", 'btn' => true];
+        }
+
         return Inertia::render('GroupHome', [
             'group' => [
                 'id'            => $group->id,
