@@ -48,6 +48,20 @@
         </div>
         <a :href="group.property_link.url" target="_blank" class="prop-link">View on portal →</a>
       </div>
+      <!-- Found 19 Oct 2026, live testing: groups formed via the real "Want to Invest" flow
+           (AdminController::approveInterest()) set groups.property_id, never a property_links
+           row -- this block was missing entirely until now, so every such group wrongly showed
+           "No property selected yet" despite a real property being attached the whole time. -->
+      <div v-else-if="group.property" class="property-card">
+        <div class="prop-portal">{{ group.property.reference_code }}</div>
+        <div class="prop-title">
+          {{ group.property.property_sub_type || group.property.property_type }} · {{ group.property.city }}
+        </div>
+        <div class="prop-price" v-if="group.property.price_lacs">
+          ₹{{ group.property.price_lacs }}L
+        </div>
+        <a :href="`/properties/${group.property.id}`" class="prop-link">View property →</a>
+      </div>
       <div v-else class="empty-prop">
         <div class="empty-prop-text">No property selected yet</div>
         <button class="btn-outline" @click="browseProperties">Browse properties →</button>

@@ -45,6 +45,18 @@ class GroupController extends Controller
             ->where('is_selected', true)
             ->first();
 
+        // Found 19 Oct 2026 during live production testing: GroupHome's own PROPERTY block only
+        // ever checked the legacy admin-curated property_links table, left over from before the
+        // real Seller Listing Pipeline / "Want to Invest" flow existed. Every group formed the
+        // real way (AdminController::approveInterest(), which correctly sets groups.property_id)
+        // showed "No property selected yet" regardless -- confirmed live, this group's own
+        // property_id was correctly set the whole time, the page just never looked at it. Falls
+        // back to the real properties table when there's no legacy link row, which is now the
+        // common case, not the legacy one.
+        $realProperty = $group->property_id
+            ? DB::table('properties')->where('id', $group->property_id)->first()
+            : null;
+
         $nextAction = $this->getNextAction($group->status, $id);
 
         return Inertia::render('GroupHome', [
@@ -55,6 +67,14 @@ class GroupController extends Controller
                 'property_cost' => $group->property_cost,
                 'members'       => $members,
                 'property_link' => $propertyLink,
+                'property'      => $realProperty ? [
+                    'id'              => $realProperty->id,
+                    'reference_code'  => $realProperty->reference_code,
+                    'city'            => $realProperty->city,
+                    'property_type'   => $realProperty->property_type,
+                    'property_sub_type' => $realProperty->property_sub_type,
+                    'price_lacs'      => $realProperty->expected_price_lacs,
+                ] : null,
                 'next_action'   => $nextAction,
                 // 3-stage legal document system, 18 Oct 2026 -- a persistent entry point once
                 // the Stage 1 Consensus Record exists, independent of next_action's own

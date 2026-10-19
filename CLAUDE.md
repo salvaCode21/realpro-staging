@@ -2007,9 +2007,40 @@ every time, no exceptions.
       schedule still has nothing calling it. Not yet done; deploy was paused mid-way to fix and
       document this before proceeding, per the standing rule to investigate before overwriting
       anything found on the server rather than assume a `git pull` is automatically safe.
-    - Not committed/pushed — same standing rule as always; this now sits alongside the already-
-      uncommitted EC2 IP correction (item above this list, header section) as the only pending
-      local changes.
+    - **[DONE 19 Oct 2026]** Committed (`9f3932b`), pushed, and deployed live to EC2 the same
+      day — the first-ever production deploy this session. The crontab entry and a Supervisor-
+      managed queue worker were also set up live on the server itself (not something a code
+      deploy alone could do). Live production testing straight after this deploy surfaced two
+      further real findings — see item 25 below.
+25. **[NEW 19 Oct 2026] Two real bugs found live, testing the just-deployed production site end
+    to end as the owner walked through it personally (not a sandbox run) — both FIXED, not yet
+    committed/pushed.**
+    - **GroupHome.vue's PROPERTY block never recognized a group's real property.** It only ever
+      checked the legacy admin-curated `property_links` table — left over from before the real
+      Seller Listing Pipeline / "Want to Invest" flow existed — so every group formed the real
+      way (`AdminController::approveInterest()`, which correctly sets `groups.property_id`) wrongly
+      showed "No property selected yet," even though the property was genuinely attached the
+      whole time. Confirmed live on the real production site: the owner registered a test user,
+      submitted a real 20% interest on the real Gurgaon listing, approved it as admin, and the
+      resulting group's own home page still said no property was selected. **Fixed**:
+      `GroupController::show()` now falls back to the real `properties` table via
+      `groups.property_id` when there's no legacy link row; `GroupHome.vue` renders it (reference
+      code, city, type, price, a real "View property →" link). Verified live via real HTTP +
+      a real Playwright session against disposable Postgres, reproducing the exact scenario —
+      confirmed both the raw Inertia JSON payload and the rendered page now show the correct
+      property instead of the empty state.
+    - **Not a bug, but worth recording since it read as one during testing**: the "Pending" tag
+      next to a member in the group member list is that member's own KR1 **vote status**, not a
+      group-approval status — correctly showing "pending" because the group hasn't been
+      permitted to start voting yet. Separately, `groups.status='forming'` after an interest is
+      approved is correct, deliberate behavior: a second explicit admin action
+      (`AdminController::permitGroup()`, reachable from `/admin/groups`) is required before a
+      group can move to `active` and KR1 opens — this exists so admin can wait for more members
+      to join (2–5 per the platform's own design) before kicking off the consensus process with
+      just one. Not yet exercised this pass — the owner's live group is still sitting at
+      `forming`, one member, waiting on that explicit admin "permit" action next.
+    - Verified live (disposable Postgres 16, created and torn down within this pass), `npm run
+      build` clean. Not committed/pushed — same standing rule as always.
 
 ---
 
