@@ -3,6 +3,9 @@
     <div class="screen">
       <div class="hdr">
         <div class="title">Browse <em>Properties</em></div>
+        <div v-if="filterLabel" class="filter-chip">{{ filterLabel }}
+          <a class="clear-filter" @click="router.visit('/properties')">✕ Clear</a>
+        </div>
       </div>
 
       <div v-if="properties.length" class="grid">
@@ -30,7 +33,7 @@
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-defineProps({ properties: Array })
+defineProps({ properties: Array, filterLabel: { type: String, default: null } })
 </script>
 
 <style scoped>
@@ -38,6 +41,9 @@ defineProps({ properties: Array })
 .hdr { margin-bottom: 16px; }
 .title { font-size: 20px; font-weight: 900; color: #fff; }
 .title em { font-style: normal; color: #00f5d4; }
+.filter-chip { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; background: rgba(0,245,212,.08); border: 1px solid rgba(0,245,212,.3); color: #00f5d4; font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 20px; }
+.clear-filter { color: #888; font-size: 11px; cursor: pointer; font-weight: 600; }
+.clear-filter:hover { color: #fff; }
 .grid { display: flex; flex-direction: column; gap: 12px; }
 .card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; overflow: hidden; cursor: pointer; }
 .card:hover { border-color: #00f5d4; }

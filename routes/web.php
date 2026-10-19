@@ -21,7 +21,14 @@ use App\Http\Controllers\Admin\AccordDocumentController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
-Route::get('/', fn() => Inertia::render('Register'))->name('home');
+// Found 19 Oct 2026: this app had no separate public marketing landing page at all -- "/"
+// rendered Register.vue directly (confirmed by grep, flagged in CLAUDE.md's SiteFooter note).
+// Built from the owner's own uploaded logo/hero-banner assets + an old RealPra reference
+// layout, re-skinned into this app's dark/teal UI -- Register now reachable via "Get
+// Started"/"Login" instead of being the first thing shown. Moved to a real controller 19 Oct
+// 2026 (full front-page build) so real property cards/cities can be fed in, not just a bare
+// Inertia::render.
+Route::get('/', [\App\Http\Controllers\LandingController::class, 'index'])->name('home');
 Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
@@ -259,6 +266,14 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/accord-documents', [AccordDocumentController::class, 'index'])->name('admin.accord.documents');
     Route::get('/accord-documents/{groupId}', [AccordDocumentController::class, 'show'])->name('admin.accord.document.show');
     Route::post('/accord-documents/{groupId}/generate', [AccordDocumentController::class, 'generate'])->name('admin.accord.document.generate');
+
+    // Front page content -- built 19 Oct 2026, owner's own instruction that every piece of
+    // landing-page copy be a real, independently editable admin resource.
+    Route::get('/landing-content', [\App\Http\Controllers\Admin\LandingContentController::class, 'index'])->name('admin.landing.content');
+    Route::post('/landing-content', [\App\Http\Controllers\Admin\LandingContentController::class, 'update'])->name('admin.landing.content.update');
+    Route::post('/landing-content/testimonials', [\App\Http\Controllers\Admin\LandingContentController::class, 'storeTestimonial'])->name('admin.landing.testimonial.store');
+    Route::post('/landing-content/testimonials/{id}', [\App\Http\Controllers\Admin\LandingContentController::class, 'updateTestimonial'])->name('admin.landing.testimonial.update');
+    Route::delete('/landing-content/testimonials/{id}', [\App\Http\Controllers\Admin\LandingContentController::class, 'destroyTestimonial'])->name('admin.landing.testimonial.delete');
 });
 
 // Data Import

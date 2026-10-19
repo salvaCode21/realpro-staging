@@ -10,17 +10,50 @@ use Inertia\Inertia;
 
 class PropertyController extends Controller
 {
-    public function browse()
+    // Filters added 19 Oct 2026 for the landing page's "Buy a Property"/"Buy and Invest"/
+    // Income-Growth-Services boxes, which need to route somewhere real and already-filtered
+    // rather than the plain unfiltered list (owner's own link-mapping table, CLAUDE.md item 36).
+    public function browse(Request $request)
     {
-        $properties = DB::table('properties')
+        $query = DB::table('properties')
             ->where('admin_status', 'approved')
-            ->where('is_active', true)
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn($p) => $this->cardData($p));
+            ->where('is_active', true);
+
+        $filter = $request->query('filter');
+        $filterLabel = null;
+
+        if ($filter === 'on_lease') {
+            // "Properties With Supplementing Income" -- already generating rent.
+            $query->where('property_status', 'on_lease');
+            $filterLabel = 'Properties With Supplementing Income (On Lease)';
+        } elseif ($filter === 'near_possession') {
+            // "Properties With Growth Potential" -- possession due within the next year,
+            // not yet possessed.
+            $query->whereNotNull('possession_date')
+                ->where('possession_date', '>=', now())
+                ->where('possession_date', '<=', now()->addYear());
+            $filterLabel = 'Properties With Growth Potential (Possession Within 1 Year)';
+        } elseif ($filter === 'voting_started') {
+            // "Featured Properties" -- a real group already exists and has moved past the
+            // forming/active stages, i.e. voting/consensus is genuinely underway.
+            $propertyIds = DB::table('groups')
+                ->whereNotIn('status', ['forming', 'active'])
+                ->whereNotNull('property_id')
+                ->pluck('property_id');
+            $query->whereIn('id', $propertyIds);
+            $filterLabel = 'Featured Properties — Voting Underway';
+        }
+
+        $properties = $query->orderByDesc('created_at')->get()->map(fn($p) => $this->cardData($p));
+
+        if ($request->query('sort') === 'bid_desc') {
+            // Highest participated % first -- the owner's own stated order for this view.
+            $properties = $properties->sortByDesc('total_bid_pct')->values();
+        }
 
         return Inertia::render('Properties/Browse', [
-            'properties' => $properties,
+            'properties'  => $properties,
+            'filterLabel' => $filterLabel,
         ]);
     }
 

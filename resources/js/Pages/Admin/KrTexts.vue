@@ -16,6 +16,7 @@
         <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
         <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
+        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
       </div>
 
       <div class="info-card">

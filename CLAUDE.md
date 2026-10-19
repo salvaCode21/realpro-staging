@@ -2325,6 +2325,231 @@ every time, no exceptions.
       the owner's call rather than built without being asked, since it's a materially bigger
       addition than the other two.
     - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+34. **[NEW 19 Oct 2026] First real public landing page built at `/` — this app never had one
+    before (confirmed earlier, `/` rendered Register.vue directly).** Owner uploaded 3 real
+    assets: the actual logo (circular "hands holding a rising city" mark, "Creating Values in
+    Togetherness" tagline), a real hero banner photo (hand + green city skyline), and a
+    screenshot of the old pre-rebrand "RealPra" front page as a layout reference. Same treatment
+    as every other old-RealPra reference screenshot this project has used — layout/flow
+    guidance only, re-skinned into this app's real dark/teal UI, not copied color-for-color.
+    - **Built**: `resources/js/Pages/Landing.vue` (new) — nav (logo + wordmark, Invest/Sell/
+      Services-dropdown/FAQ, Login + Get Started), a hero section using the real uploaded
+      banner photo with a dark scrim for readability, a "Why invest through WeGrowTogetherr?"
+      4-card section, a "Join Us" CTA, and the existing `SiteFooter.vue` reused as-is (no auth
+      dependency, confirmed safe to use on a pre-login page). `routes/web.php`'s `/` now renders
+      this instead of `Register` — `/login` and `/register` unchanged, confirmed only one call
+      site existed for the old `home` route before changing it.
+    - **Feature-card copy deliberately rewritten, not copied from the reference**: the
+      reference's own 4 cards all repeated the identical filler text ("Small investment will
+      turn eventually into large investment") under every heading, including under
+      "Technology Advantage"/"RealPra Guarantee" — kept the 2 that map to something real
+      (pooling capital, diversification) and replaced the other 2 with copy describing features
+      that actually exist in this app (the structured stake-weighted consensus engine, the
+      `vote_history` audit trail) rather than invented/unverifiable claims like "RealPra
+      Guarantee".
+    - **Assets saved to `public/images/logo.jpg` and `public/images/hero-banner.webp`** (plain
+      public files, same pattern as the existing placeholder PWA icons in `public/icons/` —
+      referenced directly by URL, not Vite-bundled, since they're static marketing assets, not
+      user data).
+    - **Verified live** (disposable Postgres 16 + a real `php artisan serve`, headless Chromium):
+      zero console errors at both desktop (1280px) and mobile (390px) widths; logo/hero photo/
+      feature cards/footer all render correctly; the Services dropdown opens correctly on hover;
+      "Get Started" correctly navigates to the real `/register` (isolated click test, after an
+      initial combined test gave a false negative from a leftover open dropdown intercepting the
+      click — not a real bug, confirmed by re-testing in isolation); `/register` itself confirmed
+      still rendering normally, completely unaffected by the routing change. `npm run build`
+      clean.
+    - **Known gap, flagged not silently fixed**: the nav's Invest/Sell/Services/FAQ links are
+      hidden entirely on mobile widths (≤720px) — only the logo and Login/Get Started remain.
+      No hamburger menu was built this pass; worth asking the owner whether one's wanted, given
+      this app's own mobile-first PWA positioning.
+    - **This is a first draft**, same review-round methodology as the Property Detail page
+      mockups — real assets, but headline/subtext/feature copy and nav link choices are mine,
+      not owner-dictated, and likely need correction rounds before final.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+35. **[NEW 19 Oct 2026] Full front page built out from the owner's complete 5-screenshot
+    reference scroll (hero already built in item 34; this extends it with everything below).**
+    Owner: "this is the total front page... build this UI, show me, then we go for build."
+    Explicitly a layout-review round, not final — admin-editable content wiring is the next
+    phase, per the owner's own instruction ("what text you show in UI are to editable at admin
+    end").
+    - **Built, with real data where it already exists**: a new `LandingController` (replacing
+      the bare `Inertia::render` closure) feeds real approved+active properties into two new
+      card rows ("Featured Properties"/"More Properties" — same data `PropertyController::
+      browse()` already uses, not faked) and a real distinct-city list into the "New Projects
+      in {city}" strip. Added sections: "Let's explore WeGrowTogetherr" (3 circles — Invest/
+      Sell real, Lease dimmed/inert since it isn't built, same convention as `SiteFooter.vue`),
+      "How Are We Different" (4 cards rewritten to describe this app's real mechanics — the
+      consensus engine, chosen co-owners, agreed exit terms, the coordinator role — instead of
+      the reference's generic phrases) + 3 buttons, a "Testimonials" section.
+    - **Deliberately NOT faked, flagged instead of invented**: the reference's testimonial
+      cards use the same placeholder name ("Christopher, Newport, Tennessee") 3 times with
+      generic filler text — read as stock template content, not real quotes. Built the section
+      shell but left it as an honest "real testimonials will appear once groups complete deals"
+      placeholder rather than inventing fake reviewers.
+    - **Verified live** (disposable Postgres 16, created and torn down within this build): 8
+      sample properties seeded across 6 cities, confirmed both card rows and the city strip
+      render real data correctly; zero console errors at 1280px. `npm run build` clean. One
+      small CSS bug caught and fixed before sending the screenshot: the testimonials section's
+      "Join Us" button wasn't centered like every other section's.
+    - **Questions asked back to the owner, not guessed at**: the exact 7 steps for the
+      reference's "Seven steps to get started" carousel (not yet built this round — proposed:
+      this platform's own real flow, Register → Browse → Express Interest → Group Formed →
+      Vote/Consensus → Stake Reconciliation/Seller Onboarded → Sign & Close, pending
+      confirmation rather than assumed); whether the property-card rows' "Residential/
+      Commercial/New/Hot Deals" sort tabs should be built now or deferred to the already-
+      recorded, not-yet-built "multi-row sort bands" spec (CLAUDE.md's own earlier Front-end
+      flow clarifications section) rather than building a second, competing version; whether a
+      "Contact Us" footer column (phone/email/social icons, in the reference, not in the
+      current 4-column `SiteFooter.vue`) should be added, and with what real contact details
+      (none were invented); confirmation on the testimonials call above.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+36. **[NEW 19 Oct 2026] Full front-page correction round, owner's exact field-by-field
+    feedback, plus the real admin-editable content system this whole build was waiting on.**
+    Owner gave precise corrections after seeing item 35's screenshot (nav items missing, hero
+    layout wrong, missing icons' theme, a whole missing section, the 7-step carousel's exact
+    dictated content) and the explicit instruction: "all contents are to be written and
+    editable resource in admin repository... all features shall have distinct space/location
+    and independent so that they are editable/changeable by admin. build the card."
+    - **Nav fixed**: added "More ▾" (left cluster, inert) and "About Us"/"What Is Unique"/"FAQ"
+      (right cluster, inert) — matching the reference's exact left-to-right ordering.
+    - **Hero rebuilt**: headline corrected to the brand's own intentional spelling ("Grow
+      Togetherr in Real Estate", not standard "Together"); the 2-line "A new world of
+      investment" subtext removed entirely (not reworded); "Learn More About Co-Investing"
+      restyled as a squarish bordered button; "Get Started" moved from left to right side,
+      now sitting with a new rounded-corner "Invest" button and the previously-missing
+      "Innovative Ways to Invest Small and Grow Big" tagline text.
+    - **Why-Invest icons re-themed** to match each card's own concept (rising-arrow chart for
+      "Small To Large", a cityscape for "Diversify Investments", a ballot box for "Structured
+      Consensus", a lock for "Full Record-Keeping") instead of generic icons.
+    - **New "Seven Steps" carousel built** with the owner's own exact dictated content for all
+      7 steps (Welcome/Please Register… → … → Earn, Grow and Exit/Create values) — interactive
+      Vue-state carousel with ‹/› arrows and dot indicators, verified live to actually advance
+      step-to-step. No real stair-climbing photo was supplied for this component specifically,
+      so a placeholder graphic icon sits in its place — flagged, not silently assumed.
+    - **New "Income/Growth/Services" 3-box section added** (previously missing entirely) —
+      "Properties with Supplementing Income"/"Properties with Growth Potential" (each with an
+      Invest button) and "WeGrowTogetherr Services" (with a real Services ▾ dropdown to the
+      Legal/Finance/Broker directories).
+    - **Testimonials rebuilt to the owner's exact 5-layer card spec** (photo/name+location →
+      star rating → testimonial heading → body text → "Continue Reading" toggle) — built as a
+      genuinely empty state with zero testimonials seeded (same honest-content stance as
+      before), now backed by a real table admin can add to.
+    - **THE BIG PIECE: a real admin-editable content system**, not hardcoded Vue text anywhere
+      on this page. Built:
+      - `landing_content_blocks` (migration `2026_10_19_000001`) — a generic (section,
+        block_key) → value store, chosen over a column-per-string table specifically because
+        this page has ~50 independent editable strings and a dedicated-column design would need
+        a new migration every time a section gained a field. Seeded with every string above in
+        the same migration (first-draft + the owner's own exact dictated carousel/box copy).
+      - `landing_testimonials` — a real repeating-record table (reviewer name/location/photo
+        URL/rating/heading/body), deliberately separate from the flat key-value store since
+        testimonials are genuinely repeating records, not static copy. Seeded with zero rows.
+      - `LandingController::index()` now reads active content_blocks grouped into
+        `content[section][block_key]` plus active testimonials, alongside the existing real
+        properties/cities.
+      - `Admin/LandingContentController.php` (new) — `index()` (grouped edit screen),
+        `update()` (bulk-saves every block's value/visibility in one request, matching a normal
+        settings-page save pattern), plus full testimonial CRUD
+        (store/update/destroy).
+      - `Admin/LandingContent.vue` (new) — one editable row per content block, grouped exactly
+        by the real page's own section layout (hero/why-invest/seven-steps/income-growth-
+        services/how-different/testimonials-heading), each with its own "Show" toggle to hide a
+        block from the live page without deleting it; a separate testimonials manager
+        (add/edit/delete, 5 fields matching the card's own 5 layers). Wired into all 11 admin
+        pages' nav strips as "Front Page" (`/admin/landing-content`), same discipline as every
+        other admin screen this project has built.
+    - **Verified live, end to end** (disposable Postgres 16, created and torn down within this
+      build): migration ran clean, seeded exactly 57 content blocks; confirmed via direct
+      controller calls (not guessed) that `Admin/LandingContentController::index()` returns the
+      correct grouped sections and the real testimonial count; **the actual round-trip that
+      matters** — edited one block's value via the real `update()` controller call, confirmed
+      the database changed, then confirmed the live public front page (`curl` against the real
+      running `php artisan serve`) immediately rendered the new text — proving the
+      admin-editable system genuinely works, not just that the two halves separately compile.
+      Reverted the test edit afterward. The 7-step carousel's arrow-click was also verified via
+      a real headless-Chromium click, confirmed advancing from Step 1 to Step 2 with the
+      correct new sub-line/caption and dot indicator. Zero console errors throughout.
+      `npm run build` clean.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+37. **[NEW 19 Oct 2026] Second front-page correction round — taller property cards, testimonials
+    rendered as genuinely distinct blocks, why-invest cards 3/4 reverted to the original
+    reference concepts with a "Learn More" link on all 4, and real filter/sort wiring from every
+    landing-page button into `/properties`, per the owner's own itemized link-mapping table.**
+    - **Property cards made taller** (`.prop-photo` 110px → 180px), compensated against the
+      rest of the page rather than changing every section. **Real bug caught while doing this,
+      not by static review**: the original card used a fragile negative-margin overlay trick
+      (badge positioned via `top: -110px`, body pulled up via `margin-top: -90px`) to make the
+      location/price text sit over the lower part of the photo — recalculating those offsets
+      for the new height produced a genuinely broken layout (the city name overlapping the
+      house/building icon), confirmed via screenshot before it was caught. Fixed properly:
+      `.prop-photo` is now `position: relative` with the badge truly `position: absolute`
+      inside it, and `.prop-body` is normal document flow below the photo — no more offset
+      arithmetic to keep in sync if the photo height ever changes again.
+    - **A trailing "Go to Featured Properties" tile** added at the end of the Featured
+      Properties row (a 5th, dashed-border tile with an arrow, same row, not a separate button
+      below it), linking to the real `voting_started` filter below.
+    - **Testimonials rendered as genuinely distinct blocks.** Owner's exact report: "Testimonials
+      are the blocks (not one as shown)" — confirmed the real cause: `.testimonial-grid` was a
+      3-column CSS grid, so with only 1–2 real testimonials seeded, the card(s) sat flush left
+      with large dead space to the right, reading as "one" rather than distinct cards. Fixed:
+      switched to a centered `flex-wrap` layout with a fixed 340px card width — verified live
+      with 1 testimonial (renders as one clearly bounded, centered block) and 2 testimonials
+      (renders as two separate, centered blocks with a gap between them, not stretched edge to
+      edge).
+    - **Why-invest cards 3 and 4 reverted** from this session's own earlier, unilateral rewrite
+      ("Structured Consensus"/"Full Record-Keeping") back to the original reference's own 4
+      concepts, renamed to this brand — confirmed by the owner's own link-mapping table, which
+      named "Technological Advantage" and the brand's own "Guarantee" concept by their original
+      names with real destinations. Card 3 is now "Technological Advantage" (💻, re-pointed at
+      what's actually real: the software-driven consensus engine + its full audit trail), card
+      4 is "WeGrowTogetherr Guarantee" (🛡️, re-pointed at what's actually real: admin review
+      before any listing goes live, exit/distress terms agreed upfront). **All 4** why-invest
+      cards gained their own admin-editable "Learn More" label + a real/inert destination per
+      the owner's table: card 1 (Small to Large) → `/properties`; cards 2–4 (Diversify
+      Investments → the not-yet-built "Part Sell"/Divest-Part-of-a-Property mechanism;
+      Technological Advantage and WeGrowTogetherr Guarantee → FAQ) are honest dimmed/inert
+      placeholders, since none of those 3 destinations exist yet — same convention as
+      `SiteFooter.vue`'s own "keep the tab, no build yet" items, never a fake link.
+    - **Real filter/sort support added to `PropertyController::browse()`** (previously took no
+      `Request` at all) — 3 filters, each matching one of the owner's table rows exactly:
+      - `?filter=voting_started&sort=bid_desc` — properties where a real `groups` row exists
+        with `property_id` set and `status NOT IN ('forming','active')` (i.e. a group genuinely
+        exists and has moved past initial formation), sorted by `total_bid_pct` descending
+        (highest-participated first, per the owner's own stated order).
+      - `?filter=on_lease` — `property_status = 'on_lease'` ("Properties With Supplementing
+        Income").
+      - `?filter=near_possession` — `possession_date` between now and +1 year, not yet
+        possessed ("Properties With Growth Potential").
+      Each returns a `filterLabel` string, now displayed as a real chip (with a "✕ Clear" link
+      back to the unfiltered list) on `Properties/Browse.vue` — previously that page had zero
+      filter-label display or query-param awareness at all.
+    - **Every relevant landing-page button now routes to one of these real filtered URLs**
+      instead of a plain `/properties`: the "Let's explore" section's "Buy a Property", the
+      How-Are-We-Different section's "Buy and Invest", and the Income/Growth/Services row's two
+      "Invest" buttons (box 1 → `on_lease`, box 2 → `near_possession`). The Services ▾ dropdown
+      (box 3) needed no change — already correctly wired per the owner's own table.
+    - **Verified live** (disposable Postgres 16, created and torn down within this round): all 3
+      filters hit via real authenticated Inertia HTTP requests (real OTP register→login, not a
+      bypass) against 6 seeded properties across 5 cities plus one real `groups` row at the
+      `batna` stage — each filter returned exactly the expected property set and `filterLabel`,
+      confirmed against direct SQL expectations. Screenshot-verified (headless Chromium, zero
+      console errors) the taller property cards with no overlap, the why-invest cards' correct
+      names/icons/Learn-More links (active for card 1, dimmed for 2–4), and the testimonial
+      block layout at both 1 and 2 real testimonials. A standalone click test (unauthenticated
+      browser) confirmed clicking "Buy a Property" correctly triggers a real navigation
+      (redirected to `/login`, the expected behavior for a logged-out visitor hitting an
+      auth-gated route) — proving the button's `router.visit()` wiring itself is correct,
+      independent of the already-confirmed backend filter logic. **One real test-harness
+      artifact encountered and resolved, not a product bug**: an end-to-end script that chained
+      a fresh OTP registration/login with many further clicks in one browser session was
+      unreliable (Vue's per-keystroke auto-focus-advance in the 6-box OTP input raced with
+      Playwright's `.fill()`/rapid `.click()+.type()` calls); slowing the per-box interaction
+      down (click, type, wait) made login succeed reliably in isolation, and a separate,
+      minimal single-click reproduction confirmed the actual button/routing code was never the
+      problem.
+    - `npm run build` clean throughout. Not yet committed/pushed — same standing rule as always;
+      not yet deployed to EC2.
 
 ---
 
