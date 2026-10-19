@@ -22,7 +22,12 @@ class GroupController extends Controller
             ->where('group_id', $id)
             ->where('user_id', $user->id)
             ->first();
-        if (!$member) abort(403);
+        // Found 19 Oct 2026, live production testing: admin is never a group_members row
+        // (same as the seller, confirmed elsewhere in this codebase) -- this hard-aborted
+        // 403 on EVERY group page for the admin account, on every group, with no bypass at
+        // all. Admin gets read-only oversight access instead; $member stays null for them,
+        // handled null-safely below and in ComputesNextAction::resolveNextActionForMember().
+        if (!$member && !$user->is_admin) abort(403);
 
         $members = DB::table('group_members')
             ->where('group_id', $id)
@@ -63,7 +68,7 @@ class GroupController extends Controller
         // Moved 19 Oct 2026 into the shared ComputesNextAction trait so GroupHome's own
         // next_action and the Dashboard's "Your Actions" feed can never disagree about what a
         // given member should see for a given group.
-        $nextAction = $this->resolveNextActionForMember($group, $member->id);
+        $nextAction = $this->resolveNextActionForMember($group, $member->id ?? null);
 
         return Inertia::render('GroupHome', [
             'group' => [

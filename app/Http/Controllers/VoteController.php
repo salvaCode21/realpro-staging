@@ -21,7 +21,10 @@ class VoteController extends Controller
             ->where('group_id', $groupId)
             ->where('user_id', $user->id)
             ->first();
-        if (!$member) abort(403);
+        // Admin oversight bypass -- see GroupController::show()'s same 19 Oct 2026 fix.
+        // Read-only: submit() below still requires a real member row, so admin can view
+        // this screen but cannot cast a vote on a group they don't belong to.
+        if (!$member && !$user->is_admin) abort(403);
 
         // Get DB questions with options (exclude VAL/PUR — those have their
         // own screens later). Group-scoped (14 Oct 2026): includes any
@@ -62,7 +65,7 @@ class VoteController extends Controller
 
         return Inertia::render('Vote', [
             'groupId'  => $groupId,
-            'memberId' => $member->id,
+            'memberId' => $member->id ?? null,
             'questions' => $questions,
         ]);
     }

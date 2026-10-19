@@ -2171,6 +2171,123 @@ every time, no exceptions.
     status; the public `/resources/legal` directory correctly showed the approved listing
     (with the new scoped Register button); the public `/resources/legal/{id}` show page
     correctly rendered all fields. `npm run build` clean. Not yet deployed to EC2.
+31. **[NEW 19 Oct 2026] CRITICAL — admin hit a 403 on essentially every group-scoped member
+    screen, on every group, on every refresh — real root cause found and fixed, not yet
+    deployed.** Owner reported "every screen on refresh or going back: 403" against
+    `/groups/{id}/...` pages. Traced directly in code, not guessed: **admin is never a
+    `group_members` row** (same established, deliberate design as the seller — confirmed
+    elsewhere in this file) — but 9 separate `if (!$member) abort(403)` gates, in
+    `GroupController::show()`, `VoteController::show()`, `WindowController::show()`,
+    `PolisController::show()`/`showPositionMap()`, and `VoterController`'s `batna()`/`maq()`/
+    `reserveList()`/`valuationQ()`/`purchaseVote()`/`accordCard()`, had **no admin bypass at
+    all** — so any admin account clicking into any group's pages hit a hard 403 every time,
+    on every group, matching "every screen" exactly. `GroupMessageController`/
+    `QuestionProposalController`/`GroupDocumentController` already had the correct admin
+    bypass built in (confirmed by reading each) — this gap was isolated to the other 9 read
+    screens.
+    - **Fixed**: added an admin bypass to all 9 GET/show gates. For `VoterController`'s 6
+      screens, added a new `memberOrAdminView()` helper (admin gets a synthetic, id-less
+      "viewer" row) used ONLY by the read-only screens — every submit/action method
+      (`batnaSubmit`/`maqSubmit`/`maqConsentSubmit`/`valuationQSubmit`/`purchaseVoteSubmit`/
+      `joinReserveList`) still uses the original strict `memberOrAbort()` unchanged, so admin
+      can view any group's screens for oversight but still correctly cannot cast a vote on a
+      group they don't belong to. `ComputesNextAction::resolveNextActionForMember()` updated
+      to skip its late-joiner KR1-vote override when there's no real member id (admin), so
+      admin doesn't wrongly see "Cast Your KR1 Vote →".
+    - **Real side-effect bug caught while fixing this, not by static review**:
+      `WindowController::show()` unconditionally wrote `groups.status = 'window_open'` on
+      every single GET to that page — harmless for a real member's own repeat visits, but
+      would have meant an admin's read-only oversight click on ANY group's 48hr-window screen
+      silently forced that group's status to `window_open`, a real, unwanted side effect of
+      adding the bypass. Fixed: that status write is now gated to only happen when a real
+      member (not admin) is viewing.
+    - **Verified live** (disposable Postgres 16, created and torn down within this fix): a
+      real member, an admin, and a genuine non-member stranger all exercised directly against
+      every fixed controller method. Confirmed: the real member's experience is byte-for-byte
+      unchanged (including `WindowController` still correctly flipping status on their own
+      visit); the admin now gets a clean response (no 403) on all 9 previously-broken
+      screens; the admin's `WindowController::show()` visit correctly left `groups.status`
+      at `active` (not forced to `window_open`); the admin still correctly gets a 403
+      attempting `batnaSubmit` (an action, not a view); the stranger still correctly gets 403
+      everywhere, confirming real access control for genuine non-members/non-admins is
+      unaffected.
+    - **Deliberately left unfixed, scope noted**: `GuidanceController::show()` (the per-
+      question "why this option" tap-link help screen) keeps its original member-only gate —
+      fixing it would require loosening `GuidanceEngine::getGuidanceForOption()`'s strictly-
+      typed `string $memberId` parameter to accept null, a riskier change to a different,
+      less-central screen not implicated in the reported "every screen" pattern. Flagged here
+      rather than silently left out.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+32. **[NEW 19 Oct 2026] CRITICAL — full controller/security audit run proactively (owner's own
+    request: "can you not run to see what are all the problems"), not waiting for the next
+    production report. Found a real account-takeover path and fixed it; 2 more findings
+    recorded, not yet acted on.** Read every controller in `app/Http/Controllers` plus
+    `routes/web.php` looking specifically for the same CLASS of bug as item 31 (inconsistent
+    access control), not just that one instance.
+    - **Fixed: OTP login had zero rate limiting.** `OtpController::verify()`/`resend()` --
+      this platform has no password at all; a correct 6-digit OTP IS the entire
+      authentication. With no throttling, anyone who knows a registered user's phone number
+      could hammer `/verify-otp` with codes until one hit within its 10-minute validity
+      window and log in as that person -- a real, practical account-takeover path, not
+      theoretical. Fixed: two named rate limiters in `AppServiceProvider::boot()`
+      (`otp-verify`: 5/min per phone + 20/min per IP; `otp-resend`: 1/min per phone + 10/min
+      per IP), applied via `throttle:otp-verify`/`throttle:otp-resend` middleware on the
+      `/verify-otp` and `/resend-otp` routes. `SellerPropertyController::verifyOtpStore()`
+      reuses the same `otp`/`otp_expires_at` columns but is scoped to `Auth::id()` (the
+      caller's own account, already authenticated) -- not a privilege-escalation path the way
+      login is, so deliberately left unthrottled rather than over-fixed.
+    - **Verified live** (disposable Postgres 16 + a real `php artisan serve`, created and torn
+      down within this fix): a real login with the correct OTP still succeeds on the first
+      attempt; 5 wrong-OTP guesses against the same phone all correctly process (and fail,
+      wrong code), the 6th-8th are correctly blocked with `429`; a 2nd `/resend-otp` call for
+      the same phone within a minute is correctly blocked with `429` too.
+    - **2 more findings from the same audit, not yet fixed, owner's call on priority**:
+      (a) every generated legal/financial document (Consensus/Deal/Registration Record PDFs)
+      and uploaded file (seller property docs, resource-provider logos) is a plain public
+      `storage/app/public` URL with no login check at all -- anyone with the link, not just
+      group members, can download it. Group IDs are UUIDs (not easily guessable blind), but a
+      link pasted into WhatsApp/email or appearing in a server log is then wide open. (b)
+      `Admin/DataImportController`'s upload handler saves files under the client-supplied
+      original filename with no sanitization (path-traversal pattern) -- low real-world risk
+      since it needs an already-compromised admin account and a file that passes xlsx MIME
+      validation first, but worth tightening.
+    - **Checked and came back clean**: every one of `AdminController`'s 45+ methods (plus
+      `AccordDocumentController`/`DataImportController`) consistently gates on the same shared
+      `requireAdmin()` check, no bypass found; every seller-property method verifies real
+      ownership of the property it edits; `ResourceProviderController`/
+      `PropertyInterestController`/`QuestionProposalController` all correctly scope to the
+      logged-in user, no IDOR found; `.env` is correctly gitignored.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+33. **[NEW 19 Oct 2026] "Why are pending works not showing?" — owner's direct question,
+    answered by checking the ADMIN PANEL card's own stated purpose (one-glance view of
+    everything admin has pending) against what it actually covered.** It only ever queried 4
+    of the app's real admin review queues. Found 2 more real ones with zero visibility there:
+    - **Resource-provider registrations** (`resource_providers.status='pending'`) — confirmed
+      directly relevant: the Legal Agent registration from item 30 sits in exactly this state
+      and had no count anywhere on this card.
+    - **Accord documents awaiting Stage 1 PDF generation** (`accord_records` rows that exist,
+      meaning consensus + 100% stake both resolved, but `pdf_generated_at` still null) — a
+      group can sit fully ready for its legal document and nothing tells admin to go generate
+      it.
+    - **Fixed**: both added to `DashboardController::index()`'s `$adminPanel` array and as two
+      new clickable rows on `Dashboard.vue` (linking to the existing, already-working
+      `/admin/resource-providers/legal` and `/admin/accord-documents` queues — no new pages
+      needed for these two). Verified live (disposable Postgres 16): seeded one pending
+      resource-provider row and one ungenerated accord-record row, confirmed the controller's
+      JSON response returned `pending_providers: 1` / `pending_accord_docs: 1` exactly.
+      `npm run build` clean.
+    - **A 3rd, structurally different gap found in the same pass, NOT fixed — flagged rather
+      than silently built or silently skipped**: group-added question proposals
+      (`question_proposals.status='approved'`, waiting on `AdminController::populateProposal()`)
+      have **no cross-group admin listing at all** — the only existing page
+      (`AdminController::questionProposals($groupId)`) is per-group, reached only from inside
+      that one group's own admin detail page. There is no way for admin to discover, from one
+      screen, that ANY group across the whole platform has an approved proposal waiting to be
+      populated — they'd have to check every group one by one. Fixing this properly means a
+      new cross-group index page, not just adding a count to an existing one; flagged here for
+      the owner's call rather than built without being asked, since it's a materially bigger
+      addition than the other two.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
 
 ---
 

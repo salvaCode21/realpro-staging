@@ -134,11 +134,21 @@ class DashboardController extends Controller
         // counts instead, so admin never has to guess which /admin/... address does what.
         $adminPanel = null;
         if ($user->is_admin) {
+            // Found 19 Oct 2026: this card's whole purpose is "everything admin has pending
+            // work on, in one glance" -- but it only ever covered 4 of the app's real admin
+            // queues. Checked every admin review screen in the app directly (not guessed) and
+            // found 2 more real ones missing entirely: resource-provider registrations
+            // (confirmed live -- a just-submitted Legal Agent registration sat at
+            // resource_providers.status='pending' with zero visibility here) and accord
+            // documents awaiting Stage 1 PDF generation (accord_records rows that exist, with
+            // consensus + 100% stake both resolved, but pdf_generated_at still null).
             $adminPanel = [
                 'pending_interests'      => DB::table('property_interests')->where('status', 'pending')->count(),
                 'groups_needing_permit'  => DB::table('groups')->where('status', 'forming')->where('creation_permitted', false)->count(),
                 'pending_listings'       => DB::table('properties')->where('submission_stage', 3)->where('admin_status', 'pending')->count(),
                 'pending_visit_requests' => DB::table('property_visit_requests')->where('status', 'pending')->count(),
+                'pending_providers'      => DB::table('resource_providers')->where('status', 'pending')->count(),
+                'pending_accord_docs'    => DB::table('accord_records')->whereNull('pdf_generated_at')->count(),
             ];
         }
 

@@ -28,6 +28,33 @@ class VoterController extends Controller
         return $member;
     }
 
+    // Found 19 Oct 2026, live production testing: admin is never a group_members row
+    // (same as the seller) -- every screen below hard-403'd for the admin account, on
+    // every group. Used only by the read-only GET screens (batna/maq/reserveList/
+    // valuationQ/purchaseVote/accordCard); every submit/action method keeps using
+    // memberOrAbort() above unchanged -- admin has no real member row to cast a vote
+    // as, so submitting still correctly 403s for them.
+    private function memberOrAdminView(string $groupId)
+    {
+        $user = Auth::user();
+        $member = DB::table('group_members')
+            ->where('group_id', $groupId)
+            ->where('user_id', $user->id)
+            ->first();
+        if ($member) return $member;
+        if ($user->is_admin) {
+            return (object) [
+                'id' => null,
+                'anonymous_label' => 'Admin',
+                'stake_pct' => 0,
+                'status' => 'active',
+                'waiting_list_questions' => '[]',
+                'maq_accepted' => '[]',
+            ];
+        }
+        abort(403);
+    }
+
     private function groupOrAbort(string $groupId)
     {
         $group = DB::table('groups')->where('id', $groupId)->first();
@@ -70,7 +97,7 @@ class VoterController extends Controller
 
     public function batna(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         $questions = $this->activeQuestions($groupId);
@@ -210,7 +237,7 @@ class VoterController extends Controller
 
     public function maq(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         $questions = $this->activeQuestions($groupId);
@@ -644,7 +671,7 @@ class VoterController extends Controller
 
     public function reserveList(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         // Questions member is on reserve list for
@@ -732,7 +759,7 @@ class VoterController extends Controller
 
     public function valuationQ(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         // Valuation options (from db_questions with a special Valuation question)
@@ -880,7 +907,7 @@ class VoterController extends Controller
 
     public function purchaseVote(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         $existingVote = DB::table('purchase_votes')
@@ -1020,7 +1047,7 @@ class VoterController extends Controller
 
     public function accordCard(string $groupId)
     {
-        $member = $this->memberOrAbort($groupId);
+        $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
 
         $accord = DB::table('accord_records')

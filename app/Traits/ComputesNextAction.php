@@ -47,6 +47,14 @@ trait ComputesNextAction
     {
         $nextAction = $this->getNextAction($group->status, $group->id);
 
+        // Found 19 Oct 2026: an admin viewing a group they're not a member of (see
+        // GroupController::show()'s admin bypass) has no real $memberId -- skip the
+        // late-joiner override entirely rather than wrongly telling admin "Cast Your
+        // KR1 Vote", which they have no vote to cast.
+        if (!$memberId) {
+            return $nextAction;
+        }
+
         $hasVotedKr1 = DB::table('votes')
             ->where('group_id', $group->id)
             ->where('member_id', $memberId)

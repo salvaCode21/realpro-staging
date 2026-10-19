@@ -51,6 +51,14 @@
             <span>Visit requests pending</span>
             <span :class="['admin-count', { active: adminPanel.pending_visit_requests > 0 }]">{{ adminPanel.pending_visit_requests }}</span>
           </div>
+          <div class="admin-row" @click="router.visit('/admin/resource-providers/legal')">
+            <span>Provider registrations pending</span>
+            <span :class="['admin-count', { active: adminPanel.pending_providers > 0 }]">{{ adminPanel.pending_providers }}</span>
+          </div>
+          <div class="admin-row" @click="router.visit('/admin/accord-documents')">
+            <span>Accord docs awaiting generation</span>
+            <span :class="['admin-count', { active: adminPanel.pending_accord_docs > 0 }]">{{ adminPanel.pending_accord_docs }}</span>
+          </div>
           <button class="btn-admin-open" @click="router.visit('/admin')">Open Admin Panel →</button>
         </div>
 

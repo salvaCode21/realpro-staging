@@ -26,8 +26,14 @@ Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
 Route::get('/verify-otp', fn() => Inertia::render('VerifyOtp', ['phone' => session('pending_phone', '')]))->name('verify.otp');
-Route::post('/verify-otp', [OtpController::class, 'verify'])->name('verify.otp.store');
-Route::post('/resend-otp', [OtpController::class, 'resend'])->name('resend.otp');
+// Found 19 Oct 2026, full controller audit: this platform has no password -- a correct OTP
+// IS the entire authentication -- and this had zero rate limiting, letting anyone hammer
+// /verify-otp with all 1,000,000 possible 6-digit codes for any known phone number within
+// its 10-minute validity window and log in as that user. Throttled by phone (the real attack
+// surface) and by IP (a broader abuse cap), see the 'otp-verify'/'otp-resend' limiters in
+// AppServiceProvider::boot().
+Route::post('/verify-otp', [OtpController::class, 'verify'])->middleware('throttle:otp-verify')->name('verify.otp.store');
+Route::post('/resend-otp', [OtpController::class, 'resend'])->middleware('throttle:otp-resend')->name('resend.otp');
 
 // Resource Providers -- public directory + profile (legal/broker/finance; only Finance Agent
 // has a real nav entry point so far, 16 Oct 2026 -- see CLAUDE.md). {id} is UUID-constrained

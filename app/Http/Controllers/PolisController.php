@@ -13,7 +13,8 @@ class PolisController extends Controller
     {
         $user = Auth::user();
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
-        if (!$member) abort(403);
+        // Admin oversight bypass -- see GroupController::show()'s same 19 Oct 2026 fix.
+        if (!$member && !$user->is_admin) abort(403);
 
         $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
 
@@ -61,7 +62,8 @@ class PolisController extends Controller
     {
         $user = Auth::user();
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
-        if (!$member) abort(403);
+        // Admin oversight bypass -- see GroupController::show()'s same 19 Oct 2026 fix.
+        if (!$member && !$user->is_admin) abort(403);
 
         // Generate positions from votes
         $members = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();

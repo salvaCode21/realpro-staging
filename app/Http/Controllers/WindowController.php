@@ -17,7 +17,9 @@ class WindowController extends Controller
     {
         $user = Auth::user();
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
-        if (!$member) abort(403);
+        // Admin oversight bypass -- see GroupController::show()'s same 19 Oct 2026 fix.
+        if (!$member && !$user->is_admin) abort(403);
+        $memberId = $member->id ?? null;
 
         $group = DB::table('groups')->where('id', $groupId)->first();
 
@@ -30,7 +32,7 @@ class WindowController extends Controller
             })
             ->orderBy('sequence')
             ->get()
-            ->map(function($q) use ($groupId, $member) {
+            ->map(function($q) use ($groupId, $memberId) {
 
                 $options = DB::table('options')
                     ->where('question_id', $q->id)
@@ -40,7 +42,7 @@ class WindowController extends Controller
                 // Member's current vote
                 $myVote = DB::table('votes')
                     ->where('group_id', $groupId)
-                    ->where('member_id', $member->id)
+                    ->where('member_id', $memberId)
                     ->where('question_id', $q->id)
                     ->where('round', 1)
                     ->where('is_current', true)
@@ -85,15 +87,19 @@ class WindowController extends Controller
         // Window deadline — 48 hours from now if not set
         $windowDeadline = now()->addHours(48)->toIso8601String();
 
-        // Update group status
-        DB::table('groups')->where('id', $groupId)->update([
-            'status'     => 'window_open',
-            'updated_at' => now(),
-        ]);
+        // Update group status -- only for a real member's own visit. An admin's
+        // read-only oversight view must never force every group it looks at into
+        // window_open (found 19 Oct 2026 while adding the admin bypass above).
+        if ($memberId) {
+            DB::table('groups')->where('id', $groupId)->update([
+                'status'     => 'window_open',
+                'updated_at' => now(),
+            ]);
+        }
 
         return Inertia::render('SelfCorrectionWindow', [
             'groupId'        => $groupId,
-            'memberId'       => $member->id,
+            'memberId'       => $memberId,
             'questions'      => $questions,
             'windowDeadline' => $windowDeadline,
         ]);
