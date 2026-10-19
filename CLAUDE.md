@@ -2100,6 +2100,77 @@ every time, no exceptions.
     **Verified live**: a real `register → OTP verify → dashboard` flow via headless Chromium
     (screenshot confirmed), showing "👋 Rajesh — you're here to create value" rendered
     correctly in the header. `npm run build` clean. Not yet deployed to EC2.
+29. **[NEW 19 Oct 2026] Dashboard rebuilt into one merged property card per group (Option 1 of
+    3 proposed), and a site-wide nav row — "Website Home" / "My Home" / "Invest" — replaced the
+    Sell/Finance-agent buttons, placed inline directly below the pending-actionables content on
+    every page, not as a fixed overlay.** Full detail:
+    - The original "Your Actions" list and "Your Groups" list below it showed the same
+      properties twice (once as an action row, once as a group card with a generic "Continue
+      Quest →" button saying nothing). Owner: "not good, not smart" — asked for 3 alternatives,
+      picked merging them. **Fixed**: `DashboardController::index()` now builds one `cards`
+      array, one entry per property — the group's own real next action shown directly on its
+      card (not a generic button), a second independent actionable on the same property (e.g.
+      an accord signature needed) as a secondary line on the same card, never a duplicate card.
+      `GroupController`'s `getNextAction()`/the late-joiner override were extracted into a new
+      shared `app/Traits/ComputesNextAction.php` so this feed and GroupHome's own page can never
+      disagree about what a given member should see for a given group.
+    - Owner: "Sell a Property"/"Register as a Finance Agent"/"Browse Finance Agents" buttons on
+      Dashboard are "immaterial and not required" — removed, no replacement added (a first pass
+      that added a replacement "Register" button to the Finance directory was explicitly
+      corrected and reverted — owner: "why are you creating finance... remove the three tabs").
+      In their place: **"Website Home" (`/properties`) / "My Home" (`/dashboard`) / "Invest"**
+      (routed by the member's stored `ui_flow_preference`, same rule GroupHome's own
+      `browseProperties()` already used) — present on every page via `AppLayout.vue`, including
+      every pending-action "portal" page (vote/BATNA/MAQ/window/etc), per the owner's own
+      instruction: "the pages where he [is] to complete the pending actions... must... have
+      these new tabs." First pass placed this as a `position: fixed` bottom bar; owner
+      corrected again: "the three shall be just below all pending actionables" — rebuilt as an
+      inline row directly under each page's own content, not floating.
+    - **Real layout bug found fixing that**: placing the inline nav right after each page's
+      `<slot/>` left a large empty gap on Dashboard and every portal page, because each of
+      those pages' own `.screen` wrapper had `min-height: calc(100vh - 60px)` (a pre-existing
+      "make short pages fill the viewport" pattern) — the nav rendered after that whole
+      near-full-viewport box, not snug under the visible content. Fixed by removing that
+      `min-height` from the specific pages now carrying the nav (`Dashboard.vue`,
+      `GroupHome.vue`, `Vote.vue`, `Groups/Maq.vue`, `Groups/Batna.vue`,
+      `SelfCorrectionWindow.vue`) — not changed site-wide, since that's the bounded set of
+      pages this request actually touches.
+    **Verified live** (disposable Postgres 16, real OTP register→login flow, headless Chromium,
+    screenshots sent to the owner at each corrected round): the merged card layout with a
+    real two-actionable property card; the nav's correct labels/destinations on Dashboard and
+    on a real MAQ group's action page; the gap fix confirmed gone on both pages. `npm run build`
+    clean throughout. Not yet deployed to EC2.
+30. **[NEW 19 Oct 2026] Legal Agent flows completed — reuses the already-generic Resource
+    Provider system (built 16 Oct 2026 for Finance Agent first), per the owner's own reference
+    screenshots of the old RealPra legal-agent signup/profile/directory pages.** Confirmed
+    first: `routes/web.php`'s resource-provider routes were already `type`-generic
+    (`legal|broker|finance`), `ResourceProviderController`/`Register.vue` already had
+    legal-specific service options built in (Title Verification/Documentation/Dispute
+    Resolution/RERA Compliance/LLP-SPV Formation) — the backend and the registration form
+    needed zero changes. The only real gap was discoverability:
+    - **Admin side**: `Admin/ResourceProviders.vue`'s own nav strip had a hardcoded, always-
+      active "Finance Agents" button with no way to reach the Legal queue at all except typing
+      `/admin/resource-providers/legal` directly. Fixed: that button is now genuinely
+      type-aware (`active` class keyed off the real `type` prop), and a real "Legal Agents"
+      link was added to all 11 admin pages' nav strips (mirroring exactly how "Finance Agents"
+      was already wired into each one).
+    - **Public side**: added a "Register for Legal Service Provider →" button directly on
+      `ResourceProviders/Directory.vue`, matching the owner's reference screenshot exactly —
+      but scoped strictly to `type === 'legal'`, so it does not reappear for Finance/Broker and
+      does not undo the owner's own just-made decision to leave Finance's entry points removed.
+    - Deliberately not built this pass, same scope the owner's own earlier Finance build
+      already deferred (Resource Providers section above): the "Agent Contact Form" query/
+      consultation modal and "Fix an appointment" button shown in the reference screenshots —
+      both belong to the separately-sequenced query/ticket system and visit-request flow, not
+      this pass.
+    **Verified live end to end** (disposable Postgres 16, real OTP register→login for both a
+    registrant and an admin, headless Chromium, zero console errors at every step): a real
+    legal-agent registration (company/services/areas-served/bio) saved correctly to
+    `resource_providers` with `provider_type='legal'`, `status='pending'`; the new "Legal
+    Agents" admin nav link correctly opened the type-aware queue; Approve correctly flipped
+    status; the public `/resources/legal` directory correctly showed the approved listing
+    (with the new scoped Register button); the public `/resources/legal/{id}` show page
+    correctly rendered all fields. `npm run build` clean. Not yet deployed to EC2.
 
 ---
 

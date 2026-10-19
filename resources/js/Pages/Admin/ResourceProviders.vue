@@ -12,7 +12,8 @@
         <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
         <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
         <button class="nav-btn" @click="router.visit('/admin/kr-texts')">KR Texts</button>
-        <button class="nav-btn active">Finance Agents</button>
+        <button :class="['nav-btn', { active: type === 'finance' }]" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
+        <button :class="['nav-btn', { active: type === 'legal' }]" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
         <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
       </div>

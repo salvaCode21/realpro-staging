@@ -30,6 +30,31 @@
     <!-- Page content -->
     <main class="page-content">
       <slot />
+
+      <!-- Found 19 Oct 2026, owner's exact instruction: "Sell a Property"/finance-agent
+           buttons removed (no replacement elsewhere -- not asked for). In their place, this
+           3-tab row on EVERY page, including every pending-action "portal" page
+           (vote/batna/maq/window/etc) since AppLayout wraps all of them -- placed inline,
+           directly below that page's own content (the actionables list on Dashboard, the
+           question/response card on a portal page), not floating as a fixed overlay. "Website
+           home page" (the real explore-everything hub, /properties -- carries the full site
+           footer with every section), "user home page" (his own Dashboard), and "invest" (the
+           same property-browsing entry point GroupHome.vue's own browseProperties() already
+           uses, routed by his stored ui_flow_preference). -->
+      <nav v-if="firstName" class="bottom-nav">
+        <button class="nav-item" @click="router.visit('/properties')">
+          <span class="nav-icon">🌐</span>
+          <span class="nav-label">Website Home</span>
+        </button>
+        <button class="nav-item" @click="router.visit('/dashboard')">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">My Home</span>
+        </button>
+        <button class="nav-item" @click="goInvest">
+          <span class="nav-icon">💰</span>
+          <span class="nav-label">Invest</span>
+        </button>
+      </nav>
     </main>
 
     <SiteFooter />
@@ -38,13 +63,20 @@
 
 <script setup>
 import { computed } from 'vue'
-import { usePage } from '@inertiajs/vue3'
+import { router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
 
 const page = usePage()
 const xp = computed(() => page.props.auth?.user?.xp ?? 0)
 const firstName = computed(() => page.props.auth?.user?.name?.split(' ')[0] ?? null)
 const xpPct = computed(() => Math.min(100, Math.round((xp.value / 600) * 100)))
+
+// Same routing rule GroupHome.vue's own browseProperties() already uses -- resolves the
+// Discover.vue/Properties.vue duplication by the member's own stored preference instead of
+// hardcoding either screen.
+function goInvest() {
+  router.visit(page.props.auth?.user?.ui_flow_preference === 'classic' ? '/properties' : '/discover')
+}
 
 const userLevel = computed(() => {
   if (xp.value >= 500) return 'Co-Owner'
@@ -160,4 +192,30 @@ const badges = computed(() => [
 .page-content {
   min-height: calc(100vh - 60px);
 }
+.bottom-nav {
+  display: flex;
+  max-width: 440px;
+  margin: 24px 20px 0;
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.nav-item {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #777;
+  padding: 12px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.nav-item:not(:last-child) { border-right: 1px solid #1e1e1e; }
+.nav-item:active { color: #00f5d4; }
+.nav-item:active { color: #00f5d4; }
+.nav-icon { font-size: 18px; }
+.nav-label { font-size: 10px; font-weight: 700; }
 </style>

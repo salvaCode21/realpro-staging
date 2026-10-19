@@ -175,8 +175,7 @@ function holdAll() {
 
 <style scoped>
 .screen {
-  min-height: calc(100vh - 60px);
-  padding: 16px 20px 80px;
+  padding: 16px 20px 0;
   position: relative;
 }
 .glow1 {

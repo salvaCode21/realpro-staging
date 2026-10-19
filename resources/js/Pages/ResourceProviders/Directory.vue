@@ -3,6 +3,12 @@
     <div class="screen">
       <div class="hdr">
         <div class="title">{{ typeLabel }} <em>Directory</em></div>
+        <!-- Found 19 Oct 2026, owner's own instruction: "complete these flows for legal
+             agent" against the real reference screens, which show a Register button directly
+             on this directory page. Scoped to type === 'legal' only -- Finance stays exactly
+             as the owner just had it (buttons removed, no replacement), this doesn't touch
+             that. -->
+        <button v-if="type === 'legal'" class="btn-register" @click="router.visit('/resources/legal/register')">Register for Legal Service Provider →</button>
       </div>
 
       <div v-if="providers.data.length" class="grid">
@@ -49,8 +55,9 @@ function serviceList(p) {
 
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
-.hdr { margin-bottom:16px; }
+.hdr { margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .title { font-size:18px; font-weight:900; color:#fff; }
+.btn-register { background:#00f5d4; color:#0a0a0a; border:none; border-radius:8px; padding:9px 14px; font-size:11px; font-weight:800; cursor:pointer; white-space:nowrap; }
 .title em { font-style:normal; color:#00f5d4; }
 .grid { display:flex; flex-direction:column; gap:12px; }
 .card { background:#111; border:1px solid #1e1e1e; border-radius:14px; padding:14px; display:flex; gap:12px; }

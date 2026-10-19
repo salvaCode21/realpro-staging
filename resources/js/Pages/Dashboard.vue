@@ -54,30 +54,44 @@
           <button class="btn-admin-open" @click="router.visit('/admin')">Open Admin Panel →</button>
         </div>
 
-        <!-- Active groups -->
-        <div class="section-label">Your Groups</div>
+        <!-- Your Properties -- rebuilt 19 Oct 2026, owner's own correction: the original
+             "Your Actions" list and this "Your Groups" list showed the same properties twice --
+             once as an action row, once as a group card with a generic "Continue Quest ->"
+             button that said nothing. One card per property now: its real next action is
+             shown directly on the card (not a generic button), with any second, independent
+             actionable for that same property (e.g. an accord signature) as a smaller
+             secondary line on the same card, never a duplicate card. -->
+        <div class="section-label">Your Properties</div>
 
-        <div v-if="groups.length === 0" class="empty-state">
+        <div v-if="cards.length === 0" class="empty-state">
           <div class="empty-icon">🏢</div>
-          <div class="empty-title">No active groups yet</div>
+          <div class="empty-title">No active properties yet</div>
           <div class="empty-sub">Admin will invite you to a group once your KYC is verified</div>
         </div>
 
-        <div v-for="group in groups" :key="group.id" class="group-card">
-          <div class="group-top">
-            <div class="group-name">{{ group.name }}</div>
-            <div :class="['group-status', group.status]">{{ statusLabel(group.status) }}</div>
+        <div v-for="(c, i) in cards" :key="i" class="prop-card">
+          <div class="prop-top">
+            <div>
+              <div class="prop-ref" v-if="c.property_ref">{{ c.property_ref }}</div>
+              <div class="prop-name">{{ c.group_name || c.property_label }}</div>
+            </div>
+            <div class="prop-status">{{ c.status_label }}</div>
           </div>
-          <div class="group-meta">
-            <span>{{ group.anonymous_label }}</span>
-            <span>{{ group.stake_pct }}% stake</span>
-            <span v-if="group.property_cost">₹{{ formatINR(group.property_cost * group.stake_pct / 100) }}</span>
+          <div class="prop-meta" v-if="c.member_label || c.stake_pct">
+            <span v-if="c.member_label">{{ c.member_label }}</span>
+            <span v-if="c.stake_pct">{{ c.stake_pct }}% stake</span>
+            <span v-if="c.group_name && c.property_label">{{ c.property_label }}</span>
           </div>
-          <div class="group-action">
-            <button class="btn-action" @click="goToGroup(group.id)">
-              Continue Quest →
-            </button>
-          </div>
+
+          <button v-if="c.has_cta" class="btn-action" @click="router.visit(c.url)">
+            {{ c.action_title }}
+          </button>
+          <div v-else class="prop-waiting">{{ c.action_title }}</div>
+
+          <button v-for="(extra, j) in c.extra_actions" :key="j"
+            class="btn-action-secondary" @click="router.visit(extra.url)">
+            {{ extra.title }}
+          </button>
         </div>
 
         <!-- Quick stats -->
@@ -87,8 +101,8 @@
             <div class="stat-lbl">Total XP</div>
           </div>
           <div class="stat-card">
-            <div class="stat-num">{{ groups.length }}</div>
-            <div class="stat-lbl">Active groups</div>
+            <div class="stat-num">{{ cards.length }}</div>
+            <div class="stat-lbl">Properties</div>
           </div>
           <div class="stat-card">
             <div class="stat-num">{{ userLevel }}</div>
@@ -96,15 +110,12 @@
           </div>
         </div>
 
-        <!-- Seller Listing Pipeline v2 -- 15 Oct 2026, entry point built alongside the
-             feature itself so it never ships "built but unreachable" (see CLAUDE.md's
-             Properties/Browse.vue precedent). -->
-        <button class="btn-sell" @click="router.visit('/sell')">Sell a Property →</button>
-
-        <!-- Resource Providers -- 16 Oct 2026, Finance Agent role first, entry point built
-             alongside the feature itself, same discipline as "Sell a Property" above. -->
-        <button class="btn-outline-full" @click="router.visit('/resources/finance/register')">Register as a Finance Agent →</button>
-        <button class="btn-outline-full" @click="router.visit('/resources/finance')">Browse Finance Agents →</button>
+        <!-- Found 19 Oct 2026, owner's own instruction: these were immaterial for most users
+             here -- removed. Sell/Finance-Agent both stay reachable (Sell via the site
+             footer's "Sell Properties" link; Finance Agents via the footer's "Valuation" link
+             into the directory, which now carries its own "Register as a Finance Agent"
+             button -- see ResourceProviders/Directory.vue), so neither goes unreachable, same
+             discipline as every entry point built this session. -->
       </div>
     </div>
   </AppLayout>
@@ -116,7 +127,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
-  groups: Array,
+  cards: Array,
   mlPrediction: Object,
   xp: Number,
   adminPanel: Object,
@@ -130,41 +141,11 @@ const userLevel = computed(() => {
   if (props.xp >= 100) return 'Investor'
   return 'Newcomer'
 })
-
-function statusLabel(status) {
-  const map = {
-    forming: 'Forming',
-    active: 'Active',
-    voting: 'KR1 Voting',
-    polis_shown: 'Pol.is Reveal',
-    doodle_shown: 'Position Map',
-    window_open: '48hr Window',
-    goal_fired: 'GOAL Guidance',
-    batna: 'BATNA',
-    maq: 'MAQ',
-    purchase_vote: 'Purchase Vote',
-    seller_discussion: 'Seller Discussion',
-    agreement: 'Agreement',
-    complete: 'Complete',
-  }
-  return map[status] || status
-}
-
-function formatINR(amount) {
-  return new Intl.NumberFormat('en-IN', {
-    maximumFractionDigits: 0
-  }).format(amount)
-}
-
-function goToGroup(id) {
-  router.visit(`/groups/${id}`)
-}
 </script>
 
 <style scoped>
 .screen {
-  min-height: calc(100vh - 60px);
-  padding: 30px 20px 60px;
+  padding: 30px 20px 0;
   position: relative;
   overflow: hidden;
 }
@@ -296,73 +277,75 @@ function goToGroup(id) {
 .empty-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
 .empty-sub { font-size: 12px; color: #aaa; }
 
-.group-card {
+.prop-card {
   background: #111;
   border: 1px solid #1e1e1e;
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 12px;
 }
-.group-top {
+.prop-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 8px;
 }
-.group-name { font-size: 15px; font-weight: 700; color: #fff; }
-.group-status {
+.prop-ref { font-size: 9px; color: #555; font-family: monospace; margin-bottom: 2px; }
+.prop-name { font-size: 15px; font-weight: 700; color: #fff; }
+.prop-status {
   font-size: 10px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 20px;
   background: rgba(0,245,212,.1);
   color: #00f5d4;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
-.group-meta {
+.prop-meta {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
   font-size: 11px;
   color: #bbb;
   margin-bottom: 12px;
 }
 .btn-action {
+  width: 100%;
   background: transparent;
   border: 1px solid #00f5d4;
   color: #00f5d4;
   border-radius: 8px;
-  padding: 8px 16px;
+  padding: 10px 16px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: background .2s;
 }
 .btn-action:hover { background: rgba(0,245,212,.08); }
-
-.btn-sell {
-  width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
-  border: none;
-  border-radius: 10px;
-  padding: 14px;
-  font-size: 14px;
-  font-weight: 900;
-  cursor: pointer;
-  margin-top: 24px;
-}
-.btn-outline-full {
+.btn-action-secondary {
   width: 100%;
   background: transparent;
   border: 1px solid #1e1e1e;
-  color: #ccc;
-  border-radius: 10px;
-  padding: 12px;
-  font-size: 13px;
+  color: #888;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  margin-top: 10px;
+  margin-top: 8px;
 }
-.btn-outline-full:hover { border-color: #00f5d4; color: #00f5d4; }
+.btn-action-secondary:hover { border-color: rgba(0,245,212,.3); color: #00f5d4; }
+.prop-waiting {
+  font-size: 11px;
+  color: #666;
+  text-align: center;
+  padding: 10px;
+  background: #0a0a0a;
+  border-radius: 8px;
+  border: 1px solid #1a1a1a;
+}
 
 .stats-grid {
   display: grid;

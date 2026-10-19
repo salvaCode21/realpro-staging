@@ -153,7 +153,7 @@ function submitConsent(questionId, agreed) {
 </script>
 
 <style scoped>
-.screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
+.screen { padding: 16px 20px 0; }
 .glow1 { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); width: 300px; height: 300px; background: radial-gradient(circle, rgba(0,245,212,.06) 0%, transparent 70%); pointer-events: none; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .back { font-size: 12px; color: #aaa; cursor: pointer; }
