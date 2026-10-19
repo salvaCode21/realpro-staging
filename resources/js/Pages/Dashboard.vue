@@ -29,6 +29,15 @@
           <div class="insight-note">Based on synthetic data — improving as real groups complete</div>
         </div>
 
+        <!-- Found 19 Oct 2026, same check applied to a different user type: a Legal/Broker/
+             Finance provider registrant had no way to see their own approval status on the
+             page they actually land on after login -- only by navigating to their own profile
+             page directly. -->
+        <div v-for="p in providerStatus" :key="p.type" class="provider-status-card">
+          <span>Your {{ { legal: 'Legal Service Provider', broker: 'Broker / Agent', finance: 'Finance Agent' }[p.type] || p.type }} registration</span>
+          <span :class="['provider-status-badge', p.status]">{{ p.status }}</span>
+        </div>
+
         <!-- Admin Panel entry point -- found 19 Oct 2026 during live production testing: an
              admin logging in landed on this exact dashboard with zero indication they were an
              admin and zero link to /admin/... anywhere in the app. Surfaced here with live
@@ -139,6 +148,7 @@ const props = defineProps({
   mlPrediction: Object,
   xp: Number,
   adminPanel: Object,
+  providerStatus: Array,
 })
 
 const page = usePage()
@@ -264,6 +274,29 @@ const userLevel = computed(() => {
   margin-top: 10px;
 }
 .btn-admin-open:hover { background: rgba(245,158,11,.08); }
+
+.provider-status-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #ccc;
+}
+.provider-status-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 10px;
+  text-transform: capitalize;
+}
+.provider-status-badge.pending { background: rgba(245,158,11,.12); color: #f59e0b; }
+.provider-status-badge.approved { background: rgba(0,245,212,.1); color: #00f5d4; }
+.provider-status-badge.rejected { background: rgba(239,68,68,.1); color: #ef4444; }
 
 .section-label {
   font-size: 11px;

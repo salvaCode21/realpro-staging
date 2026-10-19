@@ -2258,6 +2258,43 @@ every time, no exceptions.
       `PropertyInterestController`/`QuestionProposalController` all correctly scope to the
       logged-in user, no IDOR found; `.env` is correctly gitignored.
     - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+33a. **[NEW 19 Oct 2026] Owner's direct challenge: "have you fixed everything including the
+    pending list for every user type, his first page" — checked every user type's actual
+    landing page against what it's supposed to show, not just admin's. Found and fixed 2 more
+    real, confirmed gaps.**
+    - **A seller admitted to a group's buy process had ZERO visibility anywhere in the app.**
+      `groups.seller_user_id` is set by `admitSeller()`, but the seller is never a
+      `group_members` row — Dashboard's own query only ever looked at `group_members`, so a
+      seller's first page after login showed nothing about their own live deal.
+      `Sell/MySell.vue` doesn't cover this either — it only tracks the seller's OWN property-
+      listing submission stages (Stage 1/2/3), a completely different, earlier relationship.
+      Before this fix, the only way a seller would ever discover their own deal existed was an
+      admin manually sending them the group URL outside the platform. Fixed: Dashboard now
+      also queries `groups.seller_user_id = this user`, builds a real card per deal with the
+      correct priority action (sign Stage 1 → update/sign Stage 2 → sign Stage 3 → Open Group
+      Chat once nothing is pending).
+    - **Dashboard's per-member "sign this document" check only ever looked at the Stage 1
+      Consensus Record** — a pending Stage 2 (Deal Record) or Stage 3 (Registration Record)
+      signature silently never surfaced for ANY buyer member either, not just the seller.
+      Fixed via one shared `pendingSignatureActions()` helper checking all 3 stages, used by
+      both the buyer-member and the new seller-side cards so the two can never drift apart
+      the way the earlier `GroupController`/`DashboardController` next-action logic once did.
+    - **Also added**: a Legal/Broker/Finance provider registrant's own registration status
+      (pending/approved/rejected) now shows directly on their Dashboard — same class of gap as
+      admin's missing queues, just for a different user type; previously only checkable by
+      navigating to their own profile page directly.
+    - **Verified live** (disposable Postgres 16, created and torn down within this fix): seeded
+      a seller + buyer + group with Stage 1 and Stage 2 documents generated but unsigned.
+      Confirmed the seller's dashboard — previously empty — now shows a real card prioritizing
+      the unsigned Consensus Record first, with the unsigned Deal Record as a secondary action;
+      confirmed the buyer's dashboard now shows BOTH pending signatures (previously only
+      Stage 1 was ever checked); confirmed signing both as the seller correctly collapses the
+      card to "Open Group Chat →" with no pending items left. `npm run build` clean.
+    - **Honest answer to "have you fixed everything"**: no — item 32's finding #3 (question
+      proposals have no cross-group admin view) and the public-document-URL exposure are still
+      open, both already flagged to the owner, awaiting a decision rather than silently
+      shipped or silently dropped.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
 33. **[NEW 19 Oct 2026] "Why are pending works not showing?" — owner's direct question,
     answered by checking the ADMIN PANEL card's own stated purpose (one-glance view of
     everything admin has pending) against what it actually covered.** It only ever queried 4
