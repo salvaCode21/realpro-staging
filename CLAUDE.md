@@ -2085,7 +2085,21 @@ every time, no exceptions.
     late-joining member on a group already at `goal_fired` correctly got "Cast Your KR1
     Vote →"; submitting it recorded their vote and left `groups.status` at `goal_fired`,
     unchanged; the normal first-vote path (fresh group, `active → voting → polis_shown →
-    goal_fired`) re-confirmed unaffected. Not yet deployed to EC2.
+    goal_fired`) re-confirmed unaffected. **[DONE 19 Oct 2026]** Committed (`ce4ac83`), pushed,
+    and deployed live to EC2 the same day.
+28. **[NEW 19 Oct 2026] A logged-in user's own identity was never shown anywhere while
+    navigating the app — real gap, owner's own report: "when log in by a user and he moves on
+    pages, his identity is nowhere mentioned."** Confirmed by reading `AppLayout.vue` directly
+    — the sticky header shared by every page (member and admin screens alike) showed only the
+    platform logo, an XP level badge, and the XP bar/badges, with zero reference to
+    `auth.user.name` anywhere, even though it was already shared globally by
+    `HandleInertiaRequests`. **Fixed**: added a persistent identity line directly under the
+    logo on every page — "👋 {FirstName} — you're here to create value" — using the real
+    logged-in user's first name. Shown for any authenticated user (member or admin); hidden on
+    unauthenticated pages (Register/VerifyOtp) since `auth.user` is null there.
+    **Verified live**: a real `register → OTP verify → dashboard` flow via headless Chromium
+    (screenshot confirmed), showing "👋 Rajesh — you're here to create value" rendered
+    correctly in the header. `npm run build` clean. Not yet deployed to EC2.
 
 ---
 

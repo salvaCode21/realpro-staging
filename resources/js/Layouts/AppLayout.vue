@@ -6,6 +6,15 @@
         <span class="logo">We<em>Grow</em>Togetherr</span>
         <span class="xp-level">{{ userLevel }}</span>
       </div>
+      <!-- Found 19 Oct 2026, owner's own report: a logged-in user moving between pages had
+           zero indication anywhere of who they were -- this strip showed only the platform
+           logo and an XP level, never the actual person. Confirmed by reading AppLayout.vue
+           directly: nothing here ever referenced auth.user.name, despite it already being
+           shared globally by HandleInertiaRequests. -->
+      <div v-if="firstName" class="identity-row">
+        <span class="identity-greet">👋 {{ firstName }}</span>
+        <span class="identity-tag">— you're here to create value</span>
+      </div>
       <div class="xp-bar-wrap">
         <div class="xp-bar-fill" :style="{ width: xpPct + '%' }"></div>
       </div>
@@ -34,6 +43,7 @@ import SiteFooter from '@/Components/SiteFooter.vue'
 
 const page = usePage()
 const xp = computed(() => page.props.auth?.user?.xp ?? 0)
+const firstName = computed(() => page.props.auth?.user?.name?.split(' ')[0] ?? null)
 const xpPct = computed(() => Math.min(100, Math.round((xp.value / 600) * 100)))
 
 const userLevel = computed(() => {
@@ -92,6 +102,24 @@ const badges = computed(() => [
   background: rgba(0,245,212,.1);
   color: #00f5d4;
   letter-spacing: .06em;
+}
+.identity-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
+}
+.identity-greet {
+  font-size: 13px;
+  font-weight: 800;
+  color: #00f5d4;
+  letter-spacing: -.01em;
+}
+.identity-tag {
+  font-size: 11px;
+  color: #999;
+  font-weight: 500;
 }
 .xp-bar-wrap {
   height: 3px;
