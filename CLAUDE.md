@@ -4,7 +4,12 @@ Laravel 13.30.1 · Vue 3 · Inertia.js · PostgreSQL 16 · PHP 8.3.6
 (corrected 12 Oct 2026: this line previously said "Laravel 11" -- stale/wrong, confirmed
 against composer.lock's actual locked version and the installed vendor/ copy; never a real
 version this repo ran.)
-GitHub: `Realpra/realpro-app` · EC2: `ubuntu@54.221.9.120` `/var/www/realpro`
+GitHub: `Realpra/realpro-app` · EC2: `ubuntu@98.85.125.143` `/var/www/realpro`
+(corrected 19 Oct 2026: the IP was previously recorded as `54.221.9.120` -- stale, confirmed
+wrong by the owner checking the real AWS Console. This instance has no Elastic IP attached, so
+its public address changes on every stop/restart -- if SSH ever fails again with "connection
+refused" or a changed-IP warning, re-check the real address in the EC2 console rather than
+assuming this note is still current.)
 Dark UI: bg `#0a0a0a`/`#111`, accent `#00f5d4`, borders `#1e1e1e`
 
 ---
@@ -1964,6 +1969,47 @@ every time, no exceptions.
       removed. `git status` confirmed only the same 5 files touched as before this pass (the
       `response_type` fix landed in the same `VoterController.php`).
     - Not committed/pushed — same standing rule as every build this session.
+24. **[NEW 19 Oct 2026] CRITICAL — the 48hr self-correction window has never been auto-closing
+    in production, found live during first-ever EC2 deploy prep this session. FIXED, not yet
+    committed/pushed.** While walking the owner through their first real deploy (nothing had
+    been deployed to EC2 the entire session before this), `git status` on the actual server
+    surfaced a real, working `app/Console/Kernel.php` + `app/Console/Commands/{ImportKrData,
+    ImportProperties}.php` that **existed only on the server, were never committed to this
+    repo, and this sandbox's clone never had them** — a genuinely separate divergence from the
+    "nothing deployed yet" assumption this file had carried all session. Don't assume a repo
+    pull is safe without checking server-side state first — this is exactly why.
+    - **The real finding, confirmed live on the actual production box, not guessed**: that
+      `Kernel.php` registered `$schedule->job(new Check48hrWindow)->everyMinute()` — but this
+      app's `bootstrap/app.php` (Laravel 11+/13 style) never loads `app/Console/Kernel.php` at
+      all; that file's auto-discovery convention is specific to the older Laravel skeleton this
+      app was never scaffolded from. Confirmed definitively on the server itself:
+      `php artisan schedule:list` → *"No scheduled tasks have been defined."*, and
+      `crontab -l` → *"no crontab for ubuntu"* — nothing was even calling the scheduler on a
+      timer in the first place, even if the task had been registered. Net effect: **the 48hr
+      self-correction window has, as far as can be determined, never once auto-closed in
+      production** — every group that ever reached that stage would have sat open indefinitely
+      unless someone manually intervened. `app/Jobs/Check48hrWindow.php` itself (the actual
+      job logic) is real and already in this repo — only the thing that was supposed to *run*
+      it on a timer was missing, and missing specifically because of the orphaned-Kernel
+      mismatch above.
+    - **Fixed**: `bootstrap/app.php` now registers the schedule the way this Laravel version
+      actually expects, via `->withSchedule()` — `php artisan schedule:list` locally now
+      correctly shows `* * * * * App\Jobs\Check48hrWindow .. Next Due: ...`. The two orphaned
+      CLI commands were also recovered into the repo proper, under Laravel's standard
+      `app/Console/Commands/` auto-discovery path (`php artisan list` confirms both
+      `import:kr-data`/`import:properties` now register correctly) — both duplicate logic the
+      real admin web UI (`DataImportController`) already runs, so they're ops-convenience CLI
+      fallbacks, not load-bearing, but real work that shouldn't have been at risk of being lost.
+      `npm run build` still clean (no frontend files touched).
+    - **Still needed, a server config step a code deploy can't do on its own**: once this fix
+      is deployed, the EC2 box's `ubuntu` crontab needs `* * * * * cd /var/www/realpro && php
+      artisan schedule:run >> /dev/null 2>&1` added — without it, the now-correctly-registered
+      schedule still has nothing calling it. Not yet done; deploy was paused mid-way to fix and
+      document this before proceeding, per the standing rule to investigate before overwriting
+      anything found on the server rather than assume a `git pull` is automatically safe.
+    - Not committed/pushed — same standing rule as always; this now sits alongside the already-
+      uncommitted EC2 IP correction (item above this list, header section) as the only pending
+      local changes.
 
 ---
 
