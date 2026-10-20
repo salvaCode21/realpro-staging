@@ -26,8 +26,13 @@
           <a class="nav-link inert">FAQ</a>
         </div>
         <div class="nav-actions">
-          <a class="nav-link" @click="router.visit('/login')">Login</a>
-          <button class="btn-nav-cta" @click="router.visit('/register')">Get Started</button>
+          <template v-if="isAuthed">
+            <button class="btn-nav-cta" @click="router.visit('/dashboard')">My Dashboard →</button>
+          </template>
+          <template v-else>
+            <a class="nav-link" @click="router.visit('/login')">Login</a>
+            <button class="btn-nav-cta" @click="router.visit('/register')">Get Started</button>
+          </template>
         </div>
       </div>
     </nav>
@@ -43,7 +48,7 @@
         <div class="hero-right">
           <div class="hero-tagline">{{ content.hero?.right_tagline }}</div>
           <div class="hero-right-ctas">
-            <button class="btn-hero-primary" @click="router.visit('/register')">{{ content.hero?.get_started_label }}</button>
+            <button class="btn-hero-primary" @click="router.visit(isAuthed ? '/dashboard' : '/register')">{{ isAuthed ? 'Go to My Dashboard' : content.hero?.get_started_label }}</button>
             <button class="btn-hero-invest" @click="router.visit('/properties')">{{ content.hero?.invest_label }}</button>
           </div>
         </div>
@@ -62,7 +67,7 @@
             <a :class="['why-learn-more', { inert: !whyCardLinks[n - 1] }]" @click="whyCardLinks[n - 1] && router.visit(whyCardLinks[n - 1])">{{ content.why_invest?.[`card_${n}_learn_more`] || 'Learn More →' }}</a>
           </div>
         </div>
-        <button class="btn-join" @click="router.visit('/register')">Join Us</button>
+        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
       </div>
     </section>
 
@@ -98,7 +103,7 @@
         <div class="step-dots">
           <span v-for="n in 7" :key="n" :class="['dot', { active: n === stepIndex }]" @click="stepIndex = n"></span>
         </div>
-        <button class="btn-join" @click="router.visit('/register')">Join Us</button>
+        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
       </div>
     </section>
 
@@ -217,7 +222,7 @@
           Real member testimonials will appear here once added by admin.
           Not faked with placeholder names/quotes — flagged for the owner rather than invented.
         </div>
-        <button class="btn-join" @click="router.visit('/register')">Join Us</button>
+        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
       </div>
     </section>
 
@@ -231,9 +236,19 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { computed, reactive, ref } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
+
+// FIX 19 Oct 2026: this page had zero auth-awareness -- a logged-in visitor (reachable once
+// AppLayout.vue's "Website Home" nav button was fixed to actually point here) would have seen
+// "Login"/"Get Started"/"Join Us" everywhere, none of which make sense once already signed in.
+// `auth.user` is already globally shared by HandleInertiaRequests -- just wasn't read here.
+const page = usePage()
+const isAuthed = computed(() => !!page.props.auth?.user)
+const joinCta = computed(() => isAuthed.value
+  ? { label: 'Go to My Dashboard →', href: '/dashboard' }
+  : { label: 'Join Us', href: '/register' })
 
 const props = defineProps({
   properties: { type: Array, default: () => [] },

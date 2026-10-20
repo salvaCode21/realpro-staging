@@ -37,12 +37,18 @@
            (vote/batna/maq/window/etc) since AppLayout wraps all of them -- placed inline,
            directly below that page's own content (the actionables list on Dashboard, the
            question/response card on a portal page), not floating as a fixed overlay. "Website
-           home page" (the real explore-everything hub, /properties -- carries the full site
-           footer with every section), "user home page" (his own Dashboard), and "invest" (the
-           same property-browsing entry point GroupHome.vue's own browseProperties() already
-           uses, routed by his stored ui_flow_preference). -->
+           home page" (the real explore-everything hub -- see the fix note just below), "user
+           home page" (his own Dashboard), and "invest" (the same property-browsing entry point
+           GroupHome.vue's own browseProperties() already uses, routed by his stored
+           ui_flow_preference). -->
+      <!-- FIX 19 Oct 2026: this button pointed at /properties (the plain listing page) --
+           owner caught live that the real public front page (Landing.vue at '/', with the
+           hero/why-invest/7-step carousel/featured-properties/testimonials build) was
+           completely unreachable from inside the logged-in app, since nothing linked to it.
+           Routed to '/' instead -- Landing.vue itself was made auth-aware in the same fix so a
+           logged-in visitor there sees "My Dashboard" instead of Login/Get Started/Join Us. -->
       <nav v-if="firstName" class="bottom-nav">
-        <button class="nav-item" @click="router.visit('/properties')">
+        <button class="nav-item" @click="router.visit('/')">
           <span class="nav-icon">🌐</span>
           <span class="nav-label">Website Home</span>
         </button>
