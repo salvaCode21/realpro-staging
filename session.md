@@ -1022,7 +1022,7 @@ Key decisions recorded in those files:
 ## EC2 Deploy Reference
 
 ```
-ssh -i <path-to-realpro-win.pem> ubuntu@54.221.9.120
+ssh -i <path-to-realpro-win.pem> ubuntu@100.28.8.57
 cd /var/www/realpro
 git pull origin main
 php artisan migrate

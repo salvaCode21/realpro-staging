@@ -61,6 +61,6 @@ class TestGroupSeeder extends Seeder
         }
 
         $this->command->info('Test group created: ' . $groupId);
-        $this->command->info('Visit: http://54.221.9.120/groups/' . $groupId);
+        $this->command->info('Visit: http://100.28.8.57/groups/' . $groupId);
     }
 }
