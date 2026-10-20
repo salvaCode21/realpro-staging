@@ -4,12 +4,19 @@ Laravel 13.30.1 · Vue 3 · Inertia.js · PostgreSQL 16 · PHP 8.3.6
 (corrected 12 Oct 2026: this line previously said "Laravel 11" -- stale/wrong, confirmed
 against composer.lock's actual locked version and the installed vendor/ copy; never a real
 version this repo ran.)
-GitHub: `Realpra/realpro-app` · EC2: `ubuntu@98.85.125.143` `/var/www/realpro`
-(corrected 19 Oct 2026: the IP was previously recorded as `54.221.9.120` -- stale, confirmed
-wrong by the owner checking the real AWS Console. This instance has no Elastic IP attached, so
-its public address changes on every stop/restart -- if SSH ever fails again with "connection
-refused" or a changed-IP warning, re-check the real address in the EC2 console rather than
-assuming this note is still current.)
+GitHub: `Realpra/realpro-app` · EC2: `ubuntu@100.28.8.57` `/var/www/realpro` (instance
+`i-04ab31a14499c738a`)
+(corrected 20 Oct 2026: a real Elastic IP was allocated and associated with this instance --
+`100.28.8.57` -- specifically to stop the address from changing on every stop/restart, the
+problem that caused the two prior stale-IP corrections (`54.221.9.120`, then `98.85.125.143`).
+This address is now permanent as long as the Elastic IP stays associated with this instance --
+no more re-checking the console after a reboot. Root cause of the 19 Oct "wegrowtogetherr.com
+shows a stray blog/ad page" report: the EC2 instance's public IP had drifted from what DNS's A
+record pointed at, and AWS had recycled the old, now-unpointed IP to an unrelated customer.
+DNS's A record for `wegrowtogetherr.com` (and `www`) needs to be updated to this new
+`100.28.8.57` once, by the owner, at their DNS registrar -- not something checkable or doable
+from this sandbox, which has no outbound access to that domain at all (confirmed: the egress
+proxy hard-denies `wegrowtogetherr.com:443`, policy-level, not a transient failure).)
 Dark UI: bg `#0a0a0a`/`#111`, accent `#00f5d4`, borders `#1e1e1e`
 
 ---
