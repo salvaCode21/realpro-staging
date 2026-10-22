@@ -13,6 +13,17 @@
         <textarea v-model="form.description_superiority" class="input" rows="3" placeholder="What makes this property stand out?"></textarea>
         <textarea v-model="form.property_description" class="input" rows="4" placeholder="Full description of the property"></textarea>
 
+        <div class="section-label">REALPRA OTHER ROLE</div>
+        <select v-model="form.alternate_options_interest" class="input">
+          <option value="">Want RealPra to keep options open other than sell?</option>
+          <option value="part_sell">Part sell</option>
+          <option value="retain_use_part_sell">Retain use and part sell</option>
+          <option value="fix_lease_and_sell">Fix lease and sell</option>
+          <option value="lease_out_with_part_sell">Lease out with part sell</option>
+          <option value="co_share">Co-share</option>
+          <option value="any_seller_proposition">Any seller proposition</option>
+        </select>
+
         <div class="section-label">NEIGHBOURHOOD (top 3 nearest per category)</div>
         <div v-for="(n, i) in form.neighbourhood" :key="i" class="row-dyn">
           <select v-model="n.category" class="input"><option value="">Category</option>
@@ -95,6 +106,7 @@ const DOC_TYPES = ['sale_agreement','noc','possession_letter','title_transfer','
 const form = ref({
   description_superiority: props.property.description_superiority || '',
   property_description: props.property.property_description || '',
+  alternate_options_interest: props.property.alternate_options_interest || '',
   neighbourhood: props.neighbourhood?.length ? [...props.neighbourhood] : [],
   ownership_chain: props.ownershipChain?.length ? [...props.ownershipChain] : [],
   documents: props.documents?.length ? props.documents.map(d => ({ ...d, uploading: false, error: '' })) : [],

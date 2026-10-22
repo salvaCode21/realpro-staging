@@ -827,4 +827,46 @@ class AdminController extends Controller
         ]);
         return back()->with('status', 'Provider rejected.');
     }
+
+    // Admin visibility for the new "Query/Consultation" + "Fix an appointment" captures (built
+    // 20 Oct 2026) -- cross-type, pending-first, so a submission is never written with nothing
+    // to surface it. Deliberately minimal: this is submission visibility + a status flip, not
+    // the full staff-routed admin-approval ticket pipeline described separately in CLAUDE.md's
+    // front-end clarifications (that one needs real Legal/Property/Finance staff accounts that
+    // don't exist yet).
+    public function resourceProviderQueries()
+    {
+        $this->requireAdmin();
+        $queries = DB::table('resource_provider_queries as q')
+            ->join('resource_providers as p', 'p.id', '=', 'q.provider_id')
+            ->orderByRaw("q.status = 'pending' desc")
+            ->orderByDesc('q.created_at')
+            ->get(['q.*', 'p.company_name', 'p.provider_type']);
+        $appointments = DB::table('resource_provider_appointments as a')
+            ->join('resource_providers as p', 'p.id', '=', 'a.provider_id')
+            ->orderByRaw("a.status = 'pending' desc")
+            ->orderByDesc('a.created_at')
+            ->get(['a.*', 'p.company_name', 'p.provider_type']);
+
+        return Inertia::render('Admin/ResourceProviderQueries', [
+            'queries' => $queries, 'appointments' => $appointments,
+        ]);
+    }
+
+    public function markQueryAnswered($id)
+    {
+        $this->requireAdmin();
+        DB::table('resource_provider_queries')->where('id', $id)->update(['status' => 'answered', 'updated_at' => now()]);
+        return back()->with('status', 'Query marked answered.');
+    }
+
+    public function respondProviderAppointment(Request $request, $id)
+    {
+        $this->requireAdmin();
+        $request->validate(['status' => 'required|in:confirmed,declined']);
+        DB::table('resource_provider_appointments')->where('id', $id)->update([
+            'status' => $request->status, 'updated_at' => now(),
+        ]);
+        return back()->with('status', 'Appointment updated.');
+    }
 }

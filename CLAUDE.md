@@ -2557,6 +2557,289 @@ every time, no exceptions.
       problem.
     - `npm run build` clean throughout. Not yet committed/pushed — same standing rule as always;
       not yet deployed to EC2.
+38. **[NEW 20 Oct 2026] Legal Agent directory/profile rebuilt to match the owner's re-uploaded
+    reference screenshots exactly — the 19 Oct Legal build (item 30) only added discoverability
+    (nav links), never actually fixed the card/profile layout or the "Query/Consultation"/"Fix
+    an appointment" buttons, both explicitly deferred in that same build as belonging to the
+    separately-sequenced query/ticket system. Owner's direct instruction this round: "contact
+    form... appointment form is also submitted in screen shot, which also is to be made. same
+    be built."** Scoped narrowly to a direct provider-contact capture, NOT the bigger staff-
+    routed query/ticket system described separately in CLAUDE.md's front-end clarifications
+    (that one needs real Legal/Property/Finance staff accounts/roles that don't exist in this
+    app yet).
+    - **2 new fields on `resource_providers`** (migration `2026_10_20_000001`): `contact_name`
+      (the individual "Name" shown separately from the company/practice name) and `sub_type`
+      (the "Attorney"/"Law Company" pill badge under the photo — free-form per `provider_type`,
+      not a fixed enum, since the options differ: legal gets Attorney/Law Company, finance
+      Individual Advisor/Finance Company, broker Individual Agent/Brokerage Firm). Both added
+      to `Register.vue`/`ResourceProviderController`'s register/update validation+insert.
+    - **2 new tables**: `resource_provider_queries` (the "Query/Consultation" — Book
+      Consultation modal: full_name/email/mobile/service/query_text, status
+      pending→answered) and `resource_provider_appointments` (the "Fix an appointment" —
+      Appointment Form modal: full_name/email/requested_date/requested_time/
+      meeting_place_type(property_project/other_place/agent_office)/meeting_place_detail/
+      google_location_url/query_text, status pending→confirmed/declined). Both `user_id`
+      nullable — **deliberately public, not auth-gated**: the directory/show pages themselves
+      are already public (pre-existing), and the reference forms ask for name/email/mobile from
+      scratch rather than assuming a logged-in session, since a visitor browsing the directory
+      may not have a platform account at all yet. **Real bug caught by live testing, not static
+      review**: the two new submit routes were first placed inside the `auth` middleware group
+      by mistake, which would have forced login before submitting either form — directly
+      contradicting the reference's own blank-field forms; moved to the public route section
+      alongside `directory()`/`show()`. `Auth::id()` is captured when the submitter happens to
+      be logged in, never required.
+    - **`Directory.vue` card rebuilt** to match the reference exactly: circular photo + the new
+      `sub_type` pill badge beneath it; labeled Name/Mobile/E-Mail/WhatsApp rows; a social-icon
+      row (reads real `social_links` JSON, dimmed/inert per-icon when that platform isn't set —
+      honest, not fabricated, since the registration form never actually collects social links
+      yet, a known gap flagged below); a "Field of Operations / Specialisations" bulleted list
+      (reuses the existing `services` JSON array, already correctly populated); 3 action
+      buttons — "More About Us" (existing, → Show page), "Query / Consultation" (opens the new
+      Book Consultation modal inline), "Fix an appointment" (opens the new Appointment Form
+      modal inline).
+    - **`Show.vue` rebuilt** into the reference's side-by-side single-profile layout: circular
+      photo + sub_type badge on the left; company name/field_of_service + 2 "dropdown-look"
+      specialization boxes (display-only, not real selects — there's nothing for a visitor to
+      choose there, just matching the reference's visual) + Contact Us/Fix-an-appointment
+      buttons on the right; bio paragraph; full services chip list; "Our {sub_type}" (inert —
+      the reference shows this as a label, not a clear link destination) + "Visit Our Site"
+      (real, existing `website` link); "WE SERVE IN" area tags; a contact-details grid at the
+      bottom. "Contact Us" opens the same Book Consultation modal as Directory's own button.
+    - **2 new shared Vue components** — `Components/ProviderQueryModal.vue` (Book Consultation:
+      Name/Email/Mobile/service dropdown/query textarea/Submit, shows the real flash
+      acknowledgment "Thanks, your query has been received" per the query-system's own spec
+      language) and `Components/ProviderAppointmentModal.vue` (Appointment Form: Name/Email/
+      date+time pickers/a 3-way Meeting Place selector — Property Project No / Any other place
+      / Agent Office, each mapping to the real `meeting_place_type` enum, with a detail input
+      shown only for the two options that need one/Google-location URL paste/query textarea/
+      Submit) — used identically from both Directory and Show pages so the two can never drift
+      apart.
+    - **Admin visibility added**, consistent with this project's standing convention that
+      captured data is never left with nothing to surface it: `AdminController::
+      resourceProviderQueries()` (cross-type, pending-first, new `Admin/
+      ResourceProviderQueries.vue` page) plus `markQueryAnswered()`/
+      `respondProviderAppointment()` (confirm/decline). Wired into all 12 admin pages' nav
+      strips as "Provider Queries", deliberately not repeating this project's "built but
+      unreachable" mistake. **Deliberately minimal, stated plainly**: this is submission
+      visibility + a status flip, not a richer appointment-rescheduling/counter-propose
+      workflow (that exists for property visit requests, `property_visit_requests`, but wasn't
+      asked for here) — not built, flagged rather than silently added.
+    - **Verified live** (disposable Postgres 16, created and torn down within this build): new
+      migration ran clean; a real legal-agent registration correctly saved `sub_type`/
+      `contact_name`; 2 approved providers seeded and directory-screenshot-confirmed matching
+      the reference card layout; **both new forms submitted successfully as a genuinely
+      anonymous, logged-out visitor** (confirmed via direct SQL: the anonymous submission's
+      `user_id` is `NULL`, a separate logged-in submission's `user_id` is the real user id) —
+      this is what caught the auth-middleware placement bug above; the admin page correctly
+      listed both submissions pending-first, and `Mark Answered`/`Confirm` actions correctly
+      flipped their status; the Show page's "Contact Us" button correctly opens the same Book
+      Consultation modal. Screenshots confirmed the Directory, both modals (showing the real
+      "Thanks, your query has been received" flash from the prior submission), and the Show
+      page all visually match the reference's intent. `npm run build` clean throughout.
+    - **Known gaps, flagged not silently built further**: registration still never collects
+      `social_links`, so the directory card's social icons stay honestly inert for every
+      provider until that's added to `Register.vue`'s own form (not asked for this round); "Our
+      {sub_type}" on the Show page has no real destination (reference shows it as a styled
+      label, not clearly a link) — left inert rather than guessed at; the broader staff-routed
+      query/ticket system (Legal/Property/Finance staff drafting responses, admin approval
+      before it reaches the query-seeker) remains separately deferred, same as before this
+      build — this pass only closes the direct provider-contact-form gap the screenshots
+      showed.
+    - **[CORRECTED same day, 20 Oct 2026] Book Consultation / Appointment Form converted from
+      in-page modals to real, distinct pages — owner's direct instruction, after seeing the
+      modal build above: "Book consultaion and appoint form were to come out distinctly. at
+      clear portion or new page with return migration taps."** The two modal overlay
+      components built earlier the same day were the wrong UX pattern — rebuilt as standalone
+      Inertia pages instead, matching the back-link/navigation convention already used
+      everywhere else in this app (Directory → Show → etc.), not a floating layer on top of
+      another screen.
+      - New GET routes `/resources/{type}/{id}/query` and `/resources/{type}/{id}/appointment`
+        (`ResourceProviderController::queryShow()`/`appointmentShow()`, both public, same
+        approved-provider lookup/404 guard as `show()`) render two new pages —
+        `resources/js/Pages/ResourceProviders/Query.vue` and `Appointment.vue` — each with its
+        own "← {provider name}" back link returning to that provider's real Show page. The
+        existing POST routes/`storeQuery()`/`storeAppointment()` handlers are unchanged; only
+        the UI surface moved.
+      - `Directory.vue`'s and `Show.vue`'s "Query / Consultation"/"Fix an appointment" (and
+        "Contact Us") buttons now `router.visit()` straight to these new pages instead of
+        toggling a modal ref. `ProviderQueryModal.vue`/`ProviderAppointmentModal.vue` (never
+        committed to git) were deleted outright once confirmed, by grep, that nothing still
+        referenced them.
+      - **Verified live** (fresh disposable Postgres 16, created and torn down within this
+        correction, real `php artisan serve` + headless Chromium): both new GET routes return
+        `200`; a full click-through (Directory → Query page → submit → back-link correctly
+        returns to Show → Fix an appointment → submit → back-link correctly returns to Show
+        again) confirmed via direct SQL that both submissions landed correctly
+        (`resource_provider_queries`/`resource_provider_appointments`, matching the same
+        anonymous-`user_id`-is-NULL behavior already verified in the modal build). An isolated,
+        direct-navigation screenshot of the Appointment page independently confirmed the real
+        page renders correctly (back link, Name/Email row, date/time row, the 3-way Meeting
+        Place selector, Google Location field, Submit) — the combined click-through script's own
+        screenshot briefly mis-captured a pre-navigation frame (the same Inertia-timing artifact
+        noted elsewhere in this file), not a real defect; the isolated screenshot and the direct
+        SQL confirmation both independently rule that out. `php -l`/`npm run build` both clean.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+39. **[NEW 22 Oct 2026] Four pieces built from the owner's full instruction batch (FAQ content
+    + spec, Sell pages 1-3 remade against re-uploaded old-RealPra references, Finance Agent
+    pages, Broker/Agent pages) — delivered after the owner's explicit "all instructions...
+    have been given... proceed to develop all above" signal. Not yet committed/pushed.**
+
+    **(a) FAQ system — fully new, built from the owner's own `FAQ_Content.xlsx` + written
+    spec** (also handed over as `Instruct_Claude_22Oct26.docx`, word-for-word the same text).
+    Spec: 6 main fields (General/Property Related/Finance/Legal/What is Unique/Miscellaneous),
+    each with its own question listing; a question's content is 1+ paragraphs shown one "page"
+    at a time behind a "...more..." tab, ending in a "...back to {field}..." tab; a question can
+    carry up to 2 cross-cutting tags that append it to the END of another field's own listing
+    too (without leaving its home field); the tag "Why WeGrowTogetherr" has no main field of its
+    own — it's what the top-nav "WHAT IS UNIQUE" bar item pulls together, landing on the exact
+    same `/faq/what-is-unique` page as that field's own hub tile (no separate page needed, since
+    the source file always uses "Why WeGrowTogetherr" as this one field's own tag-synonym, never
+    a literal "What is Unique" tag).
+    - Parsed the real xlsx directly (not guessed): 23 real questions, 84 content paragraphs,
+      grouped correctly by "new row in col B starts a question, blank col B continues it."
+      Normalized real source inconsistencies found during parsing (trailing spaces on
+      `General `/`Finance `, `Property Queries` → `Property Related`, `legal` → `Legal`,
+      the template's own leftover example row filed under General) — all flagged to the owner
+      during the gather-inputs phase, now resolved via this normalization rather than left as
+      live-site typos.
+    - **New tables**: `faq_questions` (main_field, question, home_sequence, `secondary_tags`
+      JSON — up to 2 cross-tags, confirmed real after finding 2 rows in the source that
+      genuinely carry both a col-F and a col-G tag simultaneously — is_active) and
+      `faq_answer_blocks` (one row per paragraph, ordered by `position`). Migration
+      `2026_10_22_000001_create_faq_tables.php` seeds itself in the same `up()` (same
+      convention as `landing_content_blocks`) via the new `FaqContentSeeder`, reading the parsed
+      data from `database/data/faq_content_data.php` — so a plain `php artisan migrate` on
+      deploy leaves the FAQ fully populated, no separate manual seed step.
+    - **`FaqController`** (new) — `index()` (6-tile hub with live per-field counts),
+      `field($slug)` (home questions by sequence + appended cross-tagged questions, the append-
+      match tag being the field's own name for 5 of the 6 fields and "Why WeGrowTogetherr" for
+      "What is Unique" specifically), `show($field, $questionId)` (one content page at a time,
+      `?page=N` query param, computes `isLast` for the tab choice). New public routes
+      `/faq`, `/faq/{field}`, `/faq/{field}/{questionId}` (same public placement as the
+      resource-provider directory, reachable pre-login).
+    - **Vue pages**: `Faq/Index.vue`, `Faq/Field.vue`, `Faq/Question.vue` (new) — dark-UI
+      consistent, back-links and more/end tabs matching the spec's own navigation language
+      exactly ("...more...", "...back to {field}...", "...back to FAQ...").
+    - **Wired from day one**: `Landing.vue`'s previously-inert "What Is Unique"/"FAQ" top-nav
+      links now route to `/faq/what-is-unique`/`/faq`; the why-invest section's cards 3/4
+      "Learn More" links (previously inert, flagged as "also not yet built") now point to `/faq`
+      too; `SiteFooter.vue`'s "Learning Centre"/"FAQs" links (previously inert) now both point to
+      `/faq`.
+    - **Verified live** (disposable Postgres 16, created and torn down within this build, real
+      `php artisan serve` + headless Chromium, zero console errors throughout): migration ran
+      clean, seeded exactly 23 questions / 84 blocks, matching the parsed source exactly; hub
+      tile counts confirmed correct (General 14, Property Related 1, Finance 3, Legal 1, What is
+      Unique 3, Miscellaneous 1); `/faq/general` confirmed showing 16 rows — 14 home + exactly
+      the 2 real cross-tagged rows found in the source (one from Finance, one from What is
+      Unique) — both via direct navigation and via a real click from the hub tile; a full
+      8-block question ("How Does WeGrowTogetherr Work: Seven Steps To Co-Invest") paged
+      correctly through all 8 "...more..." taps before showing "...back to General..." at the
+      end, and that tab correctly returned to the field listing; `/faq/what-is-unique` confirmed
+      showing exactly 9 rows (3 home + 6 cross-tagged by "Why WeGrowTogetherr"), matching the
+      source data exactly. `npm run build` clean.
+    - **Not built this pass, not asked for**: an admin content-editing screen for FAQ text (the
+      owner's instructions were about the navigation/data structure itself, not an admin CMS for
+      it — flagged as a reasonable future follow-up, same precedent as `landing_content_blocks`,
+      not built unprompted).
+
+    **(b) Seller Listing ("Sell") pages 1-3 — real gaps found and closed, re-checked against
+    freshly re-uploaded old-RealPra reference screenshots after the owner reported "the seller
+    pages are not well made... required to be remade."** Checked the real schema + the real
+    `Stage1/2/3.vue` forms + `SellerPropertyController`'s own `validate()`/update lists first
+    (not guessed) before changing anything — most of the reference's fields were already real,
+    working columns; the genuine findings:
+    - **Real, confirmed bug, not a missing-schema issue**: `year_built` and `property_condition`
+      were already validated AND already written by `stage2Store()` — but **never once appeared
+      in `Stage2.vue`'s own form**, so neither field could ever actually be set by a real
+      seller. Same deeper gap for the entire Lease sub-section (`lease_rent_per_month`,
+      `security_deposit`, `lease_total_years`, `tenant_name`, `lease_from_date`/`lease_to_date`,
+      `lease_renewal_provision`, `rent_increase_on_renewal_pct`, `lease_special_notes`) and the
+      entire Construction sub-section (`construction_start_date`, `expected_completion_date`,
+      `construction_progress_pct`, `delay_possible`) — all real, pre-existing columns on
+      `properties`, none of them ever in `stage2Store()`'s `validate()`/`$request->only([...])`
+      lists OR in the Vue form at all. A seller on-lease or under-construction property could
+      never have captured any of this data through the real form, despite the columns existing
+      since the original Seller Pipeline v2 build.
+    - **Genuinely new fields, migration `2026_10_22_000002_add_sell_flow_gap_fields_to_
+      properties.php`**: `project_name`/`builder_name`/`locality` (Stage 1 — the reference's
+      Property Name/Builder Name/Locality fields had no equivalent at all, distinct from the
+      free-text `property_address`); `google_maps_url` (Stage 2's "Select location on map" —
+      built as a pasted map-link field, the same honest-capture convention already used by the
+      Finance-Agent Appointment Form's own "Insert Google Location" field, not a real
+      interactive map widget, since no maps API/budget decision has been made for this app);
+      `lease_escalation_terms` (the lease renewal-rate-vs-negotiate-vs-unlikely categorical
+      choice, distinct from the existing numeric `rent_increase_on_renewal_pct`);
+      `construction_phase`/`construction_period_text`; `has_dispute_or_court_case`/
+      `dispute_case_details` (no column existed for "Cases related to property" at all);
+      `minimum_price_lacs` (kept `expected_price_lacs` as-is for "Target Price" since
+      `PropertyController::financials()` and others already depend on that exact column name —
+      only added the separate Minimum figure the reference also asks for);
+      `min_lease_potential_price_lacs`/`max_lease_potential_price_lacs`; `area_circle_rate_lacs`;
+      `signing_of_sale_agreement`/`signing_of_registry_office`; `other_possible_usage`
+      ("Other Information" in Stage 3 — distinct from the existing `property_categories`/
+      `property_sub_type`, which describe what the property IS, not an alternate use); and
+      `alternate_options_interest` (the reference's "Realpra other role" / "Want RealPra to keep
+      options open other than sell" selector).
+    - **`SellerPropertyController::stage1Store()`/`stage2Store()`/`stage3Store()` updated** to
+      validate and persist all of the above — the genuinely-new fields AND the pre-existing-
+      but-never-collected lease/construction columns, in one pass.
+    - **`Stage1.vue`** gained the Property/Builder/Locality row. **`Stage2.vue`** gained: the
+      map-link field; a "Cases related to property" Yes/No + detail block; Registry
+      (Signing of Sale Agreement/Registry Office); Price's Minimum/Target/Area-circle-rate trio;
+      a Lease sub-section shown only when `property.property_status === 'on_lease'`; a
+      Construction sub-section shown only when `=== 'under_construction'`; Year of Built/
+      Property Condition rating/Other Possible Usage in the Size & General section. **Stage3.vue**
+      gained the "Realpra Other Role" selector. Payment Plan/Neighbourhood/Documents/Media were
+      already fully built in Stage 3 (child tables + real file-upload pipeline, confirmed by
+      reading `stage3Store()` directly) — the reference shows Payment Plan in its own "Step 2,"
+      but relocating it would have meant touching a different, already-correct write path for no
+      real benefit; left where it already works.
+    - **Deliberately not changed**: the reference's single-dropdown Category→Sub-Category
+      pattern was NOT reintroduced over this app's own, already-decided-and-verified multi-tick
+      `property_categories` + `category_specific_data` dynamic-fields design (Still Open #19) —
+      that was a deliberate earlier owner decision ("all categories now"), not a gap to regress.
+    - **Verified live** (disposable Postgres 16, real OTP register→login, real HTTP, created and
+      torn down within this build): a full Stage 1→OTP→Stage 2→Stage 3 submission with every new
+      field populated (including the full Lease sub-section, since the test property was marked
+      `on_lease`) — confirmed via direct SQL that all 17 new columns and all previously-dead
+      lease/construction columns landed exactly as submitted. `npm run build` clean.
+
+    **(c)/(d) Finance Agent and Broker/Agent pages — found already fully built, the one real
+    gap closed.** Checked first, not guessed: `ResourceProviderController`/`Register.vue`/
+    `Directory.vue`/`Show.vue`/`Query.vue`/`Appointment.vue` are already fully generic
+    (parameterized by `type`), built once for Legal (items 30/38) on top of the original
+    Finance-first design (16 Oct 2026) — so Finance and Broker already render the *exact* same
+    rebuilt directory-card/profile-page/contact-form layout as Legal, with correct per-type
+    `sub_type` badges (Attorney/Law Company, Individual Advisor/Finance Company, Individual
+    Agent/Brokerage Firm) and per-type `services` lists, zero new code needed for parity there.
+    Two real, confirmed gaps found and fixed:
+    - **Directory.vue's own register hero/button was scoped to `type === 'legal'` only**
+      (a deliberate narrowing from item 38, made before Finance/Broker's own reference
+      screenshots existed). The owner's newly-uploaded Finance/Broker reference screenshots show
+      the same hero block ("Register for Financing service provide in RealPra" / "Register for
+      Agent / Broker in RealPra") on their own directory pages — extended the hero to all 3
+      types with each one's own real reference copy. This is separate from, and does not
+      reverse, the still-standing Dashboard-specific decision to drop the Finance-agent
+      register/browse buttons there (item 29) — that was about Dashboard, not this directory
+      page.
+    - **Broker had no admin discoverability at all** — "Legal Agents"/"Finance Agents" nav links
+      exist on all 13 admin pages (items 30/38), but no "Broker Agents" link existed anywhere;
+      the only way to reach `/admin/resource-providers/broker` was typing the URL directly, the
+      exact "built but unreachable" class of mistake this project has repeatedly flagged and
+      avoided elsewhere. Added to all 13 admin pages (`Admin/ResourceProviders.vue`'s own
+      type-aware button variant, the other 12 via the same literal-markup batch-replace
+      convention used for Legal/Finance).
+    - **Verified live** (disposable Postgres 16 + real `php artisan serve` + headless Chromium):
+      `/resources/finance` and `/resources/broker` both render their own correct hero title/
+      button text (confirmed against the owner's exact reference wording) with zero console
+      errors, `/resources/legal`'s own hero confirmed unaffected; the admin's new
+      `/admin/resource-providers/broker` route confirmed returning `200` for a real logged-in
+      admin session; the built JS bundles for all 13 admin pages confirmed containing the new
+      "Broker Agents" string. `npm run build` clean.
+
+    **Not yet committed/pushed** — same standing rule as always; not yet deployed to EC2. All 4
+    pieces verified independently; disposable Postgres dropped and `php artisan serve` stopped
+    after each verification pass, `git status` confirmed only the expected files touched.
 
 ---
 

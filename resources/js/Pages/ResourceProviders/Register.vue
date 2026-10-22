@@ -8,7 +8,15 @@
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
       <form @submit.prevent="submit">
+        <div class="section-label">LISTED AS</div>
+        <div class="check-grid">
+          <label v-for="s in subTypeOptions" :key="s" class="check">
+            <input type="radio" :value="s" v-model="form.sub_type" /> {{ s }}
+          </label>
+        </div>
+
         <div class="section-label">COMPANY / PRACTICE</div>
+        <input v-model="form.contact_name" class="input" placeholder="Your name" />
         <input v-model="form.company_name" class="input" placeholder="Company / practice name" />
         <input v-model="form.field_of_service" class="input" placeholder="Field of service (e.g. Home Loans, Wealth Management)" />
 
@@ -68,8 +76,17 @@ const SERVICE_OPTIONS = {
 const serviceOptions = SERVICE_OPTIONS[props.type] || []
 const cityOptions = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Ahmedabad']
 
+// "Attorney"/"Law Company" badge from the reference screenshots -- free-form per type since
+// the options differ, not a fixed enum.
+const SUB_TYPE_OPTIONS = {
+  legal: ['Attorney', 'Law Company'],
+  finance: ['Individual Advisor', 'Finance Company'],
+  broker: ['Individual Agent', 'Brokerage Firm'],
+}
+const subTypeOptions = SUB_TYPE_OPTIONS[props.type] || []
+
 const form = ref({
-  company_name: '', field_of_service: '', email: '', alt_email: '',
+  sub_type: '', company_name: '', contact_name: '', field_of_service: '', email: '', alt_email: '',
   phone: '', alt_phone: '', whatsapp: '', website: '', address: '',
   logo: null, services: [], areas_served: [], bio: '',
 })

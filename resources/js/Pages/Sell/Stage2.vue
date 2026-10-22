@@ -22,6 +22,11 @@
           <input v-model.number="form.distance_from_main_road_km" class="input" type="number" step="0.1" placeholder="Distance from main road (km)" />
           <input v-model.number="form.distance_from_highway_km" class="input" type="number" step="0.1" placeholder="Distance from highway (km)" />
         </div>
+        <!-- Lightweight "select location on map" proxy -- a pasted map link, same honest-
+             capture convention as the Finance-Agent Appointment Form's own Google Location
+             field, not a real interactive map widget (no maps API has been set up for this
+             app). -->
+        <input v-model="form.google_maps_url" class="input" placeholder="Paste Google Maps location link" />
 
         <div class="section-label">OWNERSHIP</div>
         <label class="check"><input type="checkbox" v-model="form.is_first_owner" /> I am the first/original owner</label>
@@ -36,6 +41,21 @@
         </div>
         <label class="check"><input type="checkbox" v-model="form.registry_possible" /> Registry possible <span class="esc-hint">(optional here — flagged for follow-up if left blank)</span></label>
         <input v-if="form.registry_possible === false" v-model="form.registry_blocker_reason" class="input" placeholder="Why not? (completion not given / No NOC / dispute / revenue rule / other)" />
+        <select v-model="form.signing_of_sale_agreement" class="input">
+          <option value="">Signing of Sale Agreement</option>
+          <option value="online">Online</option>
+          <option value="physical_presence">Physical Presence</option>
+          <option value="group_rep">Group Representative</option>
+          <option value="not_applicable">Not applicable</option>
+        </select>
+        <input v-model="form.signing_of_registry_office" class="input" placeholder="Signing of Registry / Notarification Office" />
+
+        <div class="section-label">CASES RELATED TO PROPERTY</div>
+        <div class="pills">
+          <button type="button" v-for="v in [true, false]" :key="String(v)"
+            :class="['pill', { active: form.has_dispute_or_court_case === v }]" @click="form.has_dispute_or_court_case = v">{{ v ? 'Yes' : 'No' }}</button>
+        </div>
+        <textarea v-if="form.has_dispute_or_court_case" v-model="form.dispute_case_details" class="input" rows="2" placeholder="Case detail"></textarea>
 
         <div class="section-label">LOAN STATUS</div>
         <label class="check"><input type="checkbox" v-model="form.property_on_loan" /> Property is currently on loan/mortgage</label>
@@ -54,13 +74,69 @@
         <input v-else-if="form.rera_certified === false" v-model="form.rera_not_certified_reason" class="input" placeholder="Reason (pre-RERA / applied / not applicable / applicable but not applied)" />
 
         <div class="section-label">PRICE</div>
-        <div class="row2">
-          <input v-model.number="form.expected_price_lacs" class="input" type="number" placeholder="Expected price (₹ Lacs) *" />
-          <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price) — optional, flagged if left blank" />
+        <div class="row3">
+          <input v-model.number="form.minimum_price_lacs" class="input" type="number" placeholder="Minimum price (₹ Lacs)" />
+          <input v-model.number="form.expected_price_lacs" class="input" type="number" placeholder="Target price (₹ Lacs) *" />
+          <input v-model.number="form.area_circle_rate_lacs" class="input" type="number" placeholder="Area circle rate for registry (₹ Lacs)" />
         </div>
+        <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price) — optional, flagged if left blank" />
         <label class="check"><input type="checkbox" v-model="form.price_negotiable" /> Price negotiable</label>
 
+        <!-- Lease sub-section -- shown only when Stage 1 marked the property as on_lease. All
+             these columns already existed (lease_rent_per_month, security_deposit, etc.) but
+             this form never collected any of them until now. -->
+        <template v-if="property.property_status === 'on_lease'">
+          <div class="section-label">LEASE DETAILS</div>
+          <div class="row3">
+            <input v-model.number="form.lease_rent_per_month" class="input" type="number" placeholder="Lease rent (₹/month)" />
+            <input v-model.number="form.security_deposit" class="input" type="number" placeholder="Security amount (₹)" />
+            <input v-model.number="form.lease_total_years" class="input" type="number" placeholder="Total years on lease approx" />
+          </div>
+          <div class="row2">
+            <input v-model.number="form.min_lease_potential_price_lacs" class="input" type="number" placeholder="Minimum lease potential (₹ Lacs)" />
+            <input v-model.number="form.max_lease_potential_price_lacs" class="input" type="number" placeholder="Maximum lease potential (₹ Lacs)" />
+          </div>
+          <textarea v-model="form.tenant_name" class="input" rows="2" placeholder="Tenant details"></textarea>
+          <div class="row3">
+            <input v-model="form.lease_from_date" class="input" type="date" />
+            <input v-model="form.lease_to_date" class="input" type="date" />
+            <label class="check"><input type="checkbox" v-model="form.lease_renewal_provision" /> Lease renewal provision</label>
+          </div>
+          <select v-model="form.lease_escalation_terms" class="input">
+            <option value="">Lease escalation terms on renewal</option>
+            <option value="same_rate_increase">Same rate of interest increase</option>
+            <option value="negotiate_reduce_rate">Negotiate to reduce rate</option>
+            <option value="negotiate_reduce_period">Negotiate to reduce total lease period</option>
+            <option value="unlikely_future_leasing">Unlikely for future leasing</option>
+          </select>
+        </template>
+
+        <!-- Construction sub-section -- shown only when Stage 1 marked under_construction.
+             Same gap as Lease above: real columns, never collected. -->
+        <template v-if="property.property_status === 'under_construction'">
+          <div class="section-label">CONSTRUCTION DETAILS</div>
+          <div class="row3">
+            <input v-model="form.construction_start_date" class="input" type="date" placeholder="Start date" />
+            <input v-model="form.construction_period_text" class="input" placeholder="Construction period" />
+            <select v-model.number="form.construction_phase" class="input"><option value="">Construction phase</option>
+              <option v-for="n in [1,2,3,4,5]" :key="n" :value="n">{{ n }}</option></select>
+          </div>
+          <div class="row3">
+            <input v-model="form.expected_completion_date" class="input" type="date" placeholder="Target completion date" />
+            <input v-model="form.construction_progress_pct" class="input" placeholder="Progress in %" />
+            <label class="check"><input type="checkbox" v-model="form.delay_possible" /> Delay possible</label>
+          </div>
+        </template>
+
         <div class="section-label">SIZE & GENERAL</div>
+        <div class="row3">
+          <input v-model.number="form.year_built" class="input" type="number" placeholder="Year of built" />
+          <select v-model.number="form.property_condition" class="input"><option value="">Property condition rating</option>
+            <option v-for="n in [1,2,3,4,5]" :key="n" :value="n">{{ n }} / 5</option></select>
+          <select v-model="form.other_possible_usage" class="input"><option value="">Other possible usage</option>
+            <option value="farm_house">Farm house</option><option value="guest_house">Guest house</option>
+            <option value="industry_factory">Industry/factory</option><option value="office">Office</option></select>
+        </div>
         <div class="row3">
           <input v-model.number="form.plot_size_sqyard" class="input" type="number" placeholder="Plot size (sq yd)" />
           <input v-model.number="form.carpet_area_sqft" class="input" type="number" placeholder="Carpet area (sq ft)" />
@@ -129,13 +205,34 @@ const form = ref({
   last_registered_sale_value_lacs: props.property.last_registered_sale_value_lacs,
   last_registered_sale_date: props.property.last_registered_sale_date,
   registry_possible: props.property.registry_possible, registry_blocker_reason: props.property.registry_blocker_reason || '',
+  signing_of_sale_agreement: props.property.signing_of_sale_agreement || '',
+  signing_of_registry_office: props.property.signing_of_registry_office || '',
+  has_dispute_or_court_case: props.property.has_dispute_or_court_case,
+  dispute_case_details: props.property.dispute_case_details || '',
+  google_maps_url: props.property.google_maps_url || '',
   property_on_loan: props.property.property_on_loan, loan_amount_lacs: props.property.loan_amount_lacs,
   loan_from: props.property.loan_from || '', qualifies_for_loan: props.property.qualifies_for_loan,
   loan_ineligible_reason: props.property.loan_ineligible_reason || '',
   rera_certified: props.property.rera_certified, rera_number: props.property.rera_number || '',
   rera_not_certified_reason: props.property.rera_not_certified_reason || '',
-  expected_price_lacs: props.property.expected_price_lacs, price_basis: props.property.price_basis || '',
+  expected_price_lacs: props.property.expected_price_lacs, minimum_price_lacs: props.property.minimum_price_lacs,
+  area_circle_rate_lacs: props.property.area_circle_rate_lacs, price_basis: props.property.price_basis || '',
   price_negotiable: props.property.price_negotiable,
+  lease_rent_per_month: props.property.lease_rent_per_month, security_deposit: props.property.security_deposit,
+  lease_total_years: props.property.lease_total_years,
+  min_lease_potential_price_lacs: props.property.min_lease_potential_price_lacs,
+  max_lease_potential_price_lacs: props.property.max_lease_potential_price_lacs,
+  tenant_name: props.property.tenant_name || '', lease_from_date: props.property.lease_from_date,
+  lease_to_date: props.property.lease_to_date, lease_renewal_provision: props.property.lease_renewal_provision,
+  lease_escalation_terms: props.property.lease_escalation_terms || '',
+  construction_start_date: props.property.construction_start_date,
+  construction_period_text: props.property.construction_period_text || '',
+  construction_phase: props.property.construction_phase ?? '',
+  expected_completion_date: props.property.expected_completion_date,
+  construction_progress_pct: props.property.construction_progress_pct || '',
+  delay_possible: props.property.delay_possible,
+  year_built: props.property.year_built, property_condition: props.property.property_condition ?? '',
+  other_possible_usage: props.property.other_possible_usage || '',
   plot_size_sqyard: props.property.plot_size_sqyard, carpet_area_sqft: props.property.carpet_area_sqft,
   built_up_area_sqft: props.property.built_up_area_sqft, saleable_area_sqft: props.property.saleable_area_sqft,
   total_floors_in_building: props.property.total_floors_in_building, floor_no: props.property.floor_no,

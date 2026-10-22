@@ -1,0 +1,54 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="hdr">
+        <div class="back" @click="router.visit('/faq')">← FAQ</div>
+        <div class="title">{{ fieldName }}</div>
+      </div>
+
+      <div v-if="!homeQuestions.length && !appendedQuestions.length" class="empty">
+        No questions here yet.
+      </div>
+
+      <div v-else class="list">
+        <div v-for="q in homeQuestions" :key="q.id" class="q-row" @click="router.visit(`/faq/${fieldSlug}/${q.id}`)">
+          {{ q.question }}
+        </div>
+        <!-- Cross-tagged questions appended after the home list, per the owner's own rule. -->
+        <div v-for="q in appendedQuestions" :key="q.id" class="q-row appended" @click="router.visit(`/faq/${fieldSlug}/${q.id}`)">
+          {{ q.question }}
+        </div>
+      </div>
+
+      <div class="back-row">
+        <span class="back-tab" @click="router.visit('/faq')">...back to FAQ...</span>
+      </div>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { router } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+defineProps({ fieldSlug: String, fieldName: String, homeQuestions: Array, appendedQuestions: Array })
+</script>
+
+<style scoped>
+.screen { padding: 16px 20px 80px; }
+.hdr { margin-bottom: 16px; }
+.back { font-size: 12px; color: #444; cursor: pointer; margin-bottom: 8px; }
+.back:hover { color: #00f5d4; }
+.title { font-size: 19px; font-weight: 900; color: #fff; }
+.empty { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.list { max-width: 680px; }
+.q-row {
+  background: #111; border: 1px solid #1e1e1e; border-radius: 10px;
+  padding: 14px 16px; margin-bottom: 8px; font-size: 13px; color: #ddd; cursor: pointer;
+}
+.q-row:hover { border-color: #00f5d4; color: #fff; }
+.q-row.appended { border-left: 2px solid #00f5d4; }
+.back-row { margin-top: 24px; text-align: center; }
+.back-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back-tab:hover { text-decoration: underline; }
+</style>

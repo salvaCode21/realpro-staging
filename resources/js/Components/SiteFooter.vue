@@ -56,11 +56,11 @@ const aboutUs = [
 const resources = [
   { label: 'How It Works', href: null },
   { label: 'Portfolio Investments', href: null },
-  { label: 'Learning Centre', href: null },
+  { label: 'Learning Centre', href: '/faq' },
   { label: 'Financing', href: null },
   { label: 'Bring Your Own Property', href: '/sell' },
   { label: 'Fund Partners', href: null },
-  { label: 'FAQs', href: null },
+  { label: 'FAQs', href: '/faq' },
 ]
 const services = [
   { label: 'Legals', href: '/resources/legal' },

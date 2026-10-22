@@ -18,6 +18,7 @@ use App\Http\Controllers\SellerPropertyController;
 use App\Http\Controllers\ResourceProviderController;
 use App\Http\Controllers\GroupDocumentController;
 use App\Http\Controllers\Admin\AccordDocumentController;
+use App\Http\Controllers\FaqController;
 use Inertia\Inertia;
 
 // ── PUBLIC ────────────────────────────────────────────────
@@ -52,6 +53,32 @@ Route::get('/resources/{type}/{id}', [ResourceProviderController::class, 'show']
     ->name('resource.provider.show')
     ->where('type', 'legal|broker|finance')
     ->where('id', '[0-9a-fA-F-]{36}');
+// "Query / Consultation" and "Fix an appointment" -- built 20 Oct 2026 from the reference
+// screenshots, then corrected the same day from in-page modals to real, distinct pages (each
+// with a "← back" link) per the owner's direct instruction. Public, same as directory()/show()
+// above: the reference forms ask for name/email/mobile from scratch rather than assuming a
+// logged-in session, since the whole directory is meant for a visitor who may not have an
+// account yet. user_id is captured when the submitter happens to be logged in (Auth::id() is
+// nullable-safe here), never required.
+Route::get('/resources/{type}/{id}/query', [ResourceProviderController::class, 'queryShow'])
+    ->name('resource.provider.query.show')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+Route::post('/resources/{type}/{id}/query', [ResourceProviderController::class, 'storeQuery'])
+    ->name('resource.provider.query')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+Route::get('/resources/{type}/{id}/appointment', [ResourceProviderController::class, 'appointmentShow'])
+    ->name('resource.provider.appointment.show')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+Route::post('/resources/{type}/{id}/appointment', [ResourceProviderController::class, 'storeAppointment'])
+    ->name('resource.provider.appointment')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+
+// FAQ -- built 22 Oct 2026 from the owner's own FAQ_Content.xlsx + written spec. Public, same
+// as the directory above -- reachable pre-login from Landing.vue's own top nav. {field} is
+// constrained to the 6 known slugs so it can never collide with another top-level route.
+Route::get('/faq', [FaqController::class, 'index'])->name('faq.index');
+Route::get('/faq/{field}', [FaqController::class, 'field'])
+    ->name('faq.field')->where('field', 'general|property-related|finance|legal|what-is-unique|miscellaneous');
+Route::get('/faq/{field}/{questionId}', [FaqController::class, 'show'])
+    ->name('faq.show')
+    ->where('field', 'general|property-related|finance|legal|what-is-unique|miscellaneous')
+    ->where('questionId', '[0-9a-fA-F-]{36}');
 
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
@@ -248,6 +275,13 @@ Route::middleware('auth')->prefix('admin')->group(function () {
         ->name('admin.resource.provider.approve');
     Route::post('/resource-providers/{id}/reject', [AdminController::class, 'rejectResourceProvider'])
         ->name('admin.resource.provider.reject');
+    // Provider "Query/Consultation" + "Fix an appointment" admin visibility — built 20 Oct 2026
+    Route::get('/resource-provider-queries', [AdminController::class, 'resourceProviderQueries'])
+        ->name('admin.resource.provider.queries');
+    Route::post('/resource-provider-queries/{id}/answered', [AdminController::class, 'markQueryAnswered'])
+        ->name('admin.resource.provider.query.answered');
+    Route::post('/resource-provider-appointments/{id}/respond', [AdminController::class, 'respondProviderAppointment'])
+        ->name('admin.resource.provider.appointment.respond');
 
     // Property Links — Stage 0.1
     Route::get('/property-links', [AdminController::class, 'propertyLinks'])->name('admin.property.links');

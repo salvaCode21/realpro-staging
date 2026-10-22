@@ -22,8 +22,8 @@
         </div>
         <div class="nav-links right">
           <a class="nav-link inert">About Us</a>
-          <a class="nav-link inert">What Is Unique</a>
-          <a class="nav-link inert">FAQ</a>
+          <a class="nav-link" @click="router.visit('/faq/what-is-unique')">What Is Unique</a>
+          <a class="nav-link" @click="router.visit('/faq')">FAQ</a>
         </div>
         <div class="nav-actions">
           <template v-if="isAuthed">
@@ -274,9 +274,9 @@ const explore = [
 
 // Why-invest "Learn More" destinations, per the owner's own link-mapping table (19 Oct 2026):
 // card 1 (Small to Large) -> Invest; card 2 (Diversify) -> the not-yet-built "Part Sell"
-// (Divest Part of a Property) mechanism; cards 3/4 -> FAQ, also not yet built. Honest inert
-// placeholders for anything not built, same convention as SiteFooter.vue.
-const whyCardLinks = ['/properties', null, null, null]
+// (Divest Part of a Property) mechanism, stays an honest inert placeholder; cards 3/4 -> FAQ,
+// now real (22 Oct 2026 FAQ build).
+const whyCardLinks = ['/properties', null, '/faq', '/faq']
 </script>
 
 <style scoped>

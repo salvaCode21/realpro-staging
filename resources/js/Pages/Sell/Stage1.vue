@@ -28,6 +28,13 @@
         </div>
         <input v-if="form.seller_type === 'other'" v-model="form.seller_role_other" class="input" placeholder="Please specify" />
 
+        <div class="section-label">PROJECT / PROPERTY LOCATION</div>
+        <div class="row3">
+          <input v-model="form.project_name" class="input" placeholder="Property / project name" />
+          <input v-model="form.builder_name" class="input" placeholder="Builder name" />
+          <input v-model="form.locality" class="input" placeholder="Locality" />
+        </div>
+
         <div class="section-label">TYPE OF PROPERTY *</div>
         <div class="pills">
           <button type="button" v-for="t in ['residential','commercial','industrial','others']" :key="t"
@@ -105,6 +112,7 @@ const agreed = ref(false)
 const form = ref({
   seller_name: '', seller_email: '', seller_email_2: '', seller_phone: '', seller_mobile_2: '',
   seller_type: '', seller_role_other: '',
+  project_name: '', builder_name: '', locality: '',
   property_type: '', property_categories: [],
   ownership_papers_available: '', title_document_type: '', papers_unavailable_explanation: '',
   property_status: '', possession_timeline: '',
