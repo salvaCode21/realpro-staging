@@ -2,7 +2,10 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
-        <div class="back" @click="router.visit('/faq')">← FAQ</div>
+        <div class="back-row">
+          <div class="back" @click="router.visit('/faq')">← FAQ</div>
+          <div class="home-tab" @click="router.visit('/')">🏠 Home</div>
+        </div>
         <div class="title">{{ fieldName }}</div>
       </div>
 
@@ -37,7 +40,10 @@ defineProps({ fieldSlug: String, fieldName: String, homeQuestions: Array, append
 <style scoped>
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
-.back { font-size: 12px; color: #444; cursor: pointer; margin-bottom: 8px; }
+.back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.back { font-size: 12px; color: #444; cursor: pointer; }
+.home-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.home-tab:hover { text-decoration: underline; }
 .back:hover { color: #00f5d4; }
 .title { font-size: 19px; font-weight: 900; color: #fff; }
 .empty { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }

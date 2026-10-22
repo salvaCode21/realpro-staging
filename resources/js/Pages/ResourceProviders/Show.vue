@@ -64,7 +64,7 @@ import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({ type: String, provider: Object })
-const typeLabel = { legal: 'Legal Agent', broker: 'Broker', finance: 'Finance Agent' }[props.type] || props.type
+const typeLabel = { legal: 'Legal Agent', broker: 'Broker', finance: 'Finance Agent', developer: 'Developer', 'channel-partner': 'Channel Partner', 'financial-fund': 'Financial Fund', 'financial-institution': 'Financial Institution' }[props.type] || props.type
 
 function parseJson(v) {
   if (Array.isArray(v)) return v

@@ -12,6 +12,136 @@ Working rules (apply to all sessions):
 
 ---
 
+## Session 2026-10-22 — FAQ system, Sell flow gaps, Finance/Broker/4-new-provider-type parity,
+## and the full landing-page TAB-link table built, word-for-word-checked, committed and pushed
+
+**Note on this log's own gap**: session.md was not kept current between 2026-10-16 and
+2026-10-22 — six real sessions' worth of work (Legal Agent rebuild, security audit, Dashboard/
+identity fixes, the front-page build across many correction rounds, the 3-stage legal document
+system, etc.) happened in that window and is fully documented, day by day, in CLAUDE.md's own
+dated "Still Open" items (24 through 38) and section history, just never mirrored here. Not
+reconstructed retroactively in this file to avoid restating CLAUDE.md from memory where the
+primary record already exists and is correct — CLAUDE.md is the one to read for that window.
+This entry picks the log back up with today's work, built from the owner's own instruction
+batch (a FAQ spreadsheet + a written instructions doc, re-uploaded Sell/Finance/Broker/Landing
+reference screenshots) and driven to full completion, commit, and push in one continuous pass
+per the owner's own closing instruction.
+
+### FAQ system (new)
+
+Built from the owner's own `FAQ_Content.xlsx` + `Instruct_Claude_22Oct26.docx`. 6 main fields
+(General/Property Related/Finance/Legal/What is Unique/Miscellaneous), each listing home
+questions by sequence plus cross-tagged questions appended from other fields; a question's
+content pages one at a time behind a "...more..." tab, ending "...back to {field}...". New
+`faq_questions`/`faq_answer_blocks` tables, `FaqController`, `Faq/Index.vue`/`Field.vue`/
+`Question.vue`. Parsed the real xlsx directly: 23 questions, 84 content blocks, normalizing real
+source inconsistencies (trailing-space field names, a `Why WeGrowTogetherr` tag-synonym for the
+"What is Unique" field). Wired into Landing.vue's top nav and why-invest cards, and
+`SiteFooter.vue`'s FAQ links.
+
+### Sell flow (Stage 1-3) gaps closed
+
+Re-checked the real schema + `Stage1/2/3.vue` + `SellerPropertyController`'s own validate/
+update lists against freshly re-uploaded old-RealPra reference screenshots. Real, confirmed bug
+(not just a missing field): `year_built`/`property_condition` and the entire Lease and
+Construction sub-sections' columns existed on `properties` and were already validated/written
+by `stage2Store()`, but **never appeared in `Stage2.vue`'s own form at all** — a seller could
+never actually set any of them. Fixed, plus added the genuinely new columns the reference
+needed (`project_name`/`builder_name`/`locality`, a map-link field, dispute/registry/price-
+range fields, etc. — 17 new columns in all, migration `2026_10_22_000002`).
+
+### Finance Agent / Broker Agent parity + 4 new provider types
+
+Found `ResourceProviderController`/`Register.vue`/`Directory.vue`/`Show.vue`/`Query.vue`/
+`Appointment.vue` were already fully generic (parameterized by `type`) from the earlier Legal
+rebuild — Finance and Broker already got the same real rebuilt pages for free. Closed 2 real
+gaps: the directory's own register hero was scoped to `legal` only (widened to all types with
+each one's real reference copy); Broker had no admin nav link at all (added to all 13 admin
+pages). Then, per the owner's "More ▾" dropdown instruction, added 4 more provider types
+(Developers/Channel Partners/Financial Funds/Financial Institutions) — converted
+`resource_providers.provider_type` from a 3-value CHECK constraint to a plain validated
+`varchar(30)` (migration `2026_10_22_000003`) rather than growing the constraint a 2nd time,
+widened every route's `type` regex, gave each new type its own real `SERVICE_OPTIONS`/
+`SUB_TYPE_OPTIONS` (not copy-pasted from Legal).
+
+### The landing-page TAB-link table — found missed, then built, then word-for-word checked
+
+The owner's own instructions doc has a full table of landing-page TAB-link/content
+instructions that was missed on first read (only the doc's paragraph text was extracted, not
+its embedded table) — the owner caught this directly ("have you done the linking on the
+landing page TAB links... described in the word file") and it was built in full on the
+re-read: Invest/Sell/Get Started nav anchors and destinations corrected, Services dropdown
+reordered and renamed, the 4 new provider types' "More ▾" dropdown, a new `/about-us` page
+(two founder blocks + a real contact block, admin-editable via `landing_content_blocks`), all 4
+why-invest cards' content and Learn-More links corrected to the table's own dictated copy
+(2 deep-linking to specific real FAQ questions, computed server-side by exact question-text
+lookup since `faq_questions.id` is a generated UUID), and Featured Properties restructured into
+4 real verticals (Commercial/Residential/New/Hot Properties, one property per column).
+
+A second, stricter re-check (owner: "have you done all the development... word for word...
+check and confirm") then found and fixed 2 more real gaps missed in the first pass: Broker's
+sub-type options never included "Property Consultant" (the table's own correction on the
+recycled Legal screenshots); 3 of the 4 why-invest cards' FAQ deep-links explicitly ask for a
+"return tab to Home," which the FAQ pages didn't have at all (added to all 3 FAQ pages). A
+third, literal word-for-word pass against the stored copy then found 2 more: two cards' text
+had been silently paraphrased from the table's own exact wording during the first build
+(fixed, migration `2026_10_22_000004`), and one genuine reading ambiguity was surfaced rather
+than guessed at — the "Technological Advantage" card's Learn-More cell reads, taken completely
+literally, as a non-sequential Step 3 → Step 5 → Step 6 jump ending in a "back to Home" tab, not
+the question's real sequential pages. Put to the owner directly rather than assumed either way.
+
+**Owner's final answer, this same session**: "Step 3 to 5 to 6 as literally written, do it" —
+built exactly that (a per-question override in `FaqController::show()`, scoped to this one FAQ
+question's id only, every other question keeps normal sequential pagination); confirmed the
+Featured Properties vertical order (Commercial, Residential, New, Hot Properties) and asked for
+"Hot Properties" to be renamed "Active Co-Ownership Properties" (done); and posted a screenshot
+of the real sorting/filter properties page "View all properties" needs to reach — built as a
+genuine rebuild of `Properties/Browse.vue` (location/property-type/price sidebar filters, a Sort
+By dropdown wired to real columns — price/rent/lease-period-remaining/leased-property — and a
+grid/list toggle), `PropertyController::browse()` extended to serve all of it.
+
+### Verified live (disposable Postgres 16, created and torn down within this session, real
+`php artisan serve` + headless Chromium + real curl/OTP HTTP throughout — no bypass routes)
+
+```
+$ php artisan migrate --force
+ 2026_10_22_000001_create_faq_tables .............................. DONE
+ 2026_10_22_000002_add_sell_flow_gap_fields_to_properties ......... DONE
+ 2026_10_22_000003_widen_resource_providers_type_and_landing_content DONE
+ 2026_10_22_000004_fix_why_invest_card_copy_word_for_word ......... DONE
+```
+
+- FAQ: 23 questions / 84 blocks seeded exactly as parsed; `/faq/general` showed 16 rows (14 home
+  + 2 real cross-tagged); an 8-block question paged correctly end to end.
+- Sell: a full Stage 1→OTP→Stage 2→Stage 3 submission (property marked `on_lease` to exercise
+  the Lease sub-section) — all 17 new columns and every previously-dead lease/construction
+  column confirmed landed exactly as submitted, via direct SQL.
+- Finance/Broker: `/resources/finance`/`/resources/broker` both render their own correct hero
+  copy; a real `developer`-type registration (OTP login → real POST) landed correctly with
+  `provider_type='developer'`; the admin's `/admin/resource-providers/developer` queue
+  returned `200` for a real admin session.
+- Landing-page table: Services dropdown order confirmed (`Brokers & Agents, Legal Agents,
+  Finance Agent`); About Us rendered both founder blocks + the real contact email; card 1's
+  Learn More landed on `/faq/finance`; card 3's/card 4's Learn More landed on the correct real
+  FAQ questions; the literal Step 3→5→6→Home flow confirmed exactly (`?page=3` → `?page=5` →
+  `?page=6`, "...back to home..." tab, no "more" tab left at step 6); Featured Properties
+  headings confirmed `Commercial, Residential, New, Active Co-Ownership Properties`.
+- Sorting properties page: real authenticated HTTP (OTP login) against `/properties?sort=price`
+  returned 3 seeded properties correctly ordered 60L→85L→120L; `/properties?cities[]=Pune&
+  types[]=residential` correctly returned exactly the 1 matching property.
+- `npm run build` clean throughout every round. Disposable Postgres dropped and
+  `php artisan serve` stopped after every verification pass; `git status` confirmed only the
+  expected files touched at each checkpoint.
+
+### Committed and pushed, per the owner's own explicit "commit and push" instruction
+
+All of the above, plus the earlier-built-but-still-uncommitted Legal Agent Query/Appointment
+pages from the prior session, committed and pushed to `origin/main` in one commit. See the git
+log for the exact hash and file list — CLAUDE.md's own item 39/40 entries carry the full,
+line-by-line build detail this summary doesn't repeat.
+
+---
+
 ## Session 2026-10-15 — Group-added questions and Discover/Properties reconciliation built and pushed; CLAUDE.md corrected to match
 
 Owner asked to build the two remaining "specified but not yet built" items from Still Open #15

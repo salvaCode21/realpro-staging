@@ -103,15 +103,34 @@ class FaqController extends Controller
         $page = max(1, min($page, max(1, $total)));
         $current = $blocks->firstWhere('position', $page);
 
+        // Owner's own landing-page link table, taken completely literally (22 Oct 2026,
+        // "Step 3 to 5 to 6 as literally written, do it"): the why-invest "Technological
+        // Advantage" card's deep-link into this exact question does NOT follow the normal
+        // sequential "...more..." chain -- it specifically jumps Step 3 -> Step 5 -> Step 6,
+        // then ends in a "back to home" tab at Step 6 (not the question's real last page,
+        // Step 8, and not a "back to field" tab). Scoped to this one question's id only --
+        // every other FAQ question keeps the normal sequential pagination.
+        $isSevenSteps = str_starts_with(trim($question->question), 'How Does WeGrowTogetherr Work: Seven Steps To Co-Invest');
+        $nextPage = $page + 1;
+        $isLast = $page >= $total;
+        $backTarget = 'field';
+        if ($isSevenSteps) {
+            if ($page === 3) { $nextPage = 5; $isLast = false; }
+            elseif ($page === 5) { $nextPage = 6; $isLast = false; }
+            elseif ($page === 6) { $isLast = true; $backTarget = 'home'; }
+        }
+
         return Inertia::render('Faq/Question', [
             'fieldSlug' => $fieldSlug,
             'fieldName' => $fieldName,
             'questionId' => $question->id,
             'question' => $question->question,
             'page' => $page,
+            'nextPage' => $nextPage,
             'totalPages' => $total,
             'body' => $current->body ?? '',
-            'isLast' => $page >= $total,
+            'isLast' => $isLast,
+            'backTarget' => $backTarget,
         ]);
     }
 }

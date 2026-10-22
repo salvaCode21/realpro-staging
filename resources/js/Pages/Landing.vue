@@ -8,20 +8,32 @@
           <span class="brand-name">We<em>Grow</em>Togetherr</span>
         </div>
         <div class="nav-links">
-          <a class="nav-link" @click="router.visit('/properties')">Invest</a>
-          <a class="nav-link" @click="router.visit('/sell')">Sell</a>
+          <!-- "Invest" TAB -> owner's own link table: scroll to this same page's own Featured
+               Properties section, not a navigation to /properties. -->
+          <a class="nav-link" href="#featured-properties">Invest</a>
+          <!-- "Sell" TAB -> Step 1 of the real Sell flow directly, not the My-Sell listing. -->
+          <a class="nav-link" @click="router.visit('/sell/new')">Sell</a>
           <div class="nav-dropdown">
             <a class="nav-link">Services ▾</a>
             <div class="nav-dropdown-menu">
+              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
               <a @click="router.visit('/resources/legal')">Legal Agents</a>
-              <a @click="router.visit('/resources/finance')">Finance Agents</a>
-              <a @click="router.visit('/resources/broker')">Brokers</a>
+              <a @click="router.visit('/resources/finance')">Finance Agent</a>
             </div>
           </div>
-          <a class="nav-link inert">More ▾</a>
+          <!-- "More ▾" -- 4 new provider types, built the same format as Services above. -->
+          <div class="nav-dropdown">
+            <a class="nav-link">More ▾</a>
+            <div class="nav-dropdown-menu">
+              <a @click="router.visit('/resources/developer')">Developers</a>
+              <a @click="router.visit('/resources/channel-partner')">Channel Partners</a>
+              <a @click="router.visit('/resources/financial-fund')">Financial Funds</a>
+              <a @click="router.visit('/resources/financial-institution')">Financial Institutions</a>
+            </div>
+          </div>
         </div>
         <div class="nav-links right">
-          <a class="nav-link inert">About Us</a>
+          <a class="nav-link" @click="router.visit('/about-us')">About Us</a>
           <a class="nav-link" @click="router.visit('/faq/what-is-unique')">What Is Unique</a>
           <a class="nav-link" @click="router.visit('/faq')">FAQ</a>
         </div>
@@ -31,7 +43,9 @@
           </template>
           <template v-else>
             <a class="nav-link" @click="router.visit('/login')">Login</a>
-            <button class="btn-nav-cta" @click="router.visit('/register')">Get Started</button>
+            <!-- "Get Started" TAB -> owner's own link table: the landing page's own "Seven
+                 Steps to get started" section, not straight to registration. -->
+            <a class="btn-nav-cta" href="#seven-steps">Get Started</a>
           </template>
         </div>
       </div>
@@ -80,14 +94,14 @@
             <div class="explore-circle" :class="{ inert: !e.href }">
               <span>{{ e.label }}</span>
             </div>
-            <button :class="['btn-explore', { inert: !e.href }]" @click="e.href && router.visit(e.href)">{{ e.cta }}</button>
+            <button :class="['btn-explore', { inert: !e.href }]" @click="exploreClick(e.href)">{{ e.cta }}</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- Seven steps carousel -->
-    <section class="steps-section">
+    <section id="seven-steps" class="steps-section">
       <div class="props-inner">
         <div class="section-title">{{ content.seven_steps?.heading }}</div>
         <div class="steps-carousel">
@@ -107,29 +121,31 @@
       </div>
     </section>
 
-    <!-- Featured Properties -->
-    <section v-if="properties.length" class="props-section">
+    <!-- Featured Properties -- restructured 22 Oct 2026 per the owner's own link table: one
+         row heading, 4 verticals (Commercial/Residential/New/Hot Properties), one real
+         property shown below each. "View all properties" -> the sorted/filtered list. -->
+    <section id="featured-properties" class="props-section">
       <div class="props-inner">
         <div class="section-title">Featured Properties</div>
-        <div class="props-row props-row-5">
-          <div v-for="p in properties.slice(0, 4)" :key="p.id" class="prop-card" @click="router.visit(`/properties/${p.id}`)">
-            <div class="prop-photo">
-              <span>{{ p.property_type === 'commercial' ? '🏢' : '🏠' }}</span>
-              <div class="prop-badge">{{ p.property_type }}</div>
+        <div class="verticals-row">
+          <div v-for="v in verticalsList" :key="v.key" class="vertical-col">
+            <div class="vertical-heading">{{ v.label }}</div>
+            <div v-if="v.property" class="prop-card" @click="router.visit(`/properties/${v.property.id}`)">
+              <div class="prop-photo">
+                <span>{{ v.property.property_type === 'commercial' ? '🏢' : '🏠' }}</span>
+                <div class="prop-badge">{{ v.property.property_type }}</div>
+              </div>
+              <div class="prop-body">
+                <div class="prop-loc">{{ v.property.city }}</div>
+                <div class="prop-price" v-if="v.property.expected_price_lacs">₹{{ v.property.expected_price_lacs }}L</div>
+                <div class="prop-status">{{ v.property.status_label }}</div>
+                <div class="prop-rating" v-if="v.property.admin_rating">★ {{ v.property.admin_rating }}</div>
+              </div>
             </div>
-            <div class="prop-body">
-              <div class="prop-loc">{{ p.city }}</div>
-              <div class="prop-price" v-if="p.expected_price_lacs">₹{{ p.expected_price_lacs }}L</div>
-              <div class="prop-status">{{ p.status_label }}</div>
-              <div class="prop-rating" v-if="p.admin_rating">★ {{ p.admin_rating }}</div>
-            </div>
-          </div>
-          <div class="prop-card prop-card-more" @click="router.visit('/properties?filter=voting_started&sort=bid_desc')">
-            <span class="more-arrow">→</span>
-            <span class="more-label">Go to<br />Featured Properties</span>
+            <div v-else class="prop-card-empty">No {{ v.label.toLowerCase() }} listing yet</div>
           </div>
         </div>
-        <button class="btn-view-all" @click="router.visit('/properties')">View All Properties</button>
+        <button class="btn-view-all" @click="router.visit('/properties?filter=voting_started&sort=bid_desc')">View All Properties</button>
       </div>
     </section>
 
@@ -190,9 +206,9 @@
           <div class="nav-dropdown center">
             <button class="btn-explore">{{ content.income_growth_services?.box_3_cta }} ▾</button>
             <div class="nav-dropdown-menu">
+              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
               <a @click="router.visit('/resources/legal')">Legal Agents</a>
-              <a @click="router.visit('/resources/finance')">Finance Agents</a>
-              <a @click="router.visit('/resources/broker')">Brokers</a>
+              <a @click="router.visit('/resources/finance')">Finance Agent</a>
             </div>
           </div>
         </div>
@@ -255,7 +271,17 @@ const props = defineProps({
   cities: { type: Array, default: () => [] },
   content: { type: Object, default: () => ({}) },
   testimonials: { type: Array, default: () => [] },
+  faqLinks: { type: Object, default: () => ({}) },
+  featuredVerticals: { type: Object, default: () => ({}) },
 })
+
+// Featured Properties -- 4 verticals, per the owner's own link table.
+const verticalsList = computed(() => [
+  { key: 'commercial', label: 'Commercial', property: props.featuredVerticals.commercial },
+  { key: 'residential', label: 'Residential', property: props.featuredVerticals.residential },
+  { key: 'new', label: 'New', property: props.featuredVerticals.new },
+  { key: 'hot', label: 'Active Co-Ownership Properties', property: props.featuredVerticals.hot },
+])
 
 const stepIndex = ref(1)
 function nextStep() { stepIndex.value = stepIndex.value >= 7 ? 1 : stepIndex.value + 1 }
@@ -265,18 +291,29 @@ const expanded = reactive({})
 
 // "Let's explore" -- reference had Invest/Sell/Lease. Lease isn't a built feature yet (same
 // honest-placeholder convention as SiteFooter.vue's own "keep the tab, no build yet" items) --
-// shown dimmed/inert rather than a fake link.
+// shown dimmed/inert rather than a fake link. 22 Oct 2026: "Buy a Property" now scrolls to this
+// same page's Featured Properties section (owner's own link table), not a /properties nav.
 const explore = [
-  { label: 'Invest in Properties', cta: 'Buy a Property', href: '/properties?filter=voting_started&sort=bid_desc' },
+  { label: 'Invest in Properties', cta: 'Buy a Property', href: '#featured-properties' },
   { label: 'Sell Your Property', cta: 'Sell a Property', href: '/sell/new' },
   { label: 'Lease Your Property', cta: 'Lease a Property', href: null },
 ]
+function exploreClick(href) {
+  if (!href) return
+  if (href.startsWith('#')) document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' })
+  else router.visit(href)
+}
 
-// Why-invest "Learn More" destinations, per the owner's own link-mapping table (19 Oct 2026):
-// card 1 (Small to Large) -> Invest; card 2 (Diversify) -> the not-yet-built "Part Sell"
-// (Divest Part of a Property) mechanism, stays an honest inert placeholder; cards 3/4 -> FAQ,
-// now real (22 Oct 2026 FAQ build).
-const whyCardLinks = ['/properties', null, '/faq', '/faq']
+// Why-invest "Learn More" destinations, per the owner's own 22 Oct 2026 link-mapping table:
+// card 1 (Small to Big) -> FAQ > Finance; card 2 (Diversification) -> FAQ > "Why
+// WeGrowTogetherr"; cards 3/4 deep-link to a specific real FAQ question (computed server-side
+// in LandingController, since faq_questions.id is a generated UUID).
+const whyCardLinks = computed(() => [
+  '/faq/finance',
+  '/faq/what-is-unique',
+  props.faqLinks.technology || '/faq/general',
+  props.faqLinks.guarantee || '/faq/general',
+])
 </script>
 
 <style scoped>
@@ -302,7 +339,7 @@ const whyCardLinks = ['/properties', null, '/faq', '/faq']
 .nav-dropdown-menu a { font-size: 12px; color: #aaa; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .nav-dropdown-menu a:hover { background: #1a1a1a; color: #00f5d4; }
 .nav-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
-.btn-nav-cta { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 9px 16px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.btn-nav-cta { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 9px 16px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; }
 
 /* Hero */
 .hero { position: relative; background-size: cover; background-position: center; min-height: 420px; display: flex; align-items: center; }
@@ -368,15 +405,16 @@ const whyCardLinks = ['/properties', null, '/faq', '/faq']
 .props-section { padding: 60px 20px; }
 .props-section.alt { background: #0d0d0d; }
 .props-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
-.props-row-5 { grid-template-columns: repeat(5, 1fr); }
+/* Featured Properties -- 4 verticals, one real property per column (22 Oct 2026). */
+.verticals-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+.vertical-col { display: flex; flex-direction: column; }
+.vertical-heading { font-size: 13px; font-weight: 800; color: #00f5d4; text-align: center; margin-bottom: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.prop-card-empty { background: #111; border: 1px dashed #333; border-radius: 14px; padding: 40px 14px; text-align: center; font-size: 11.5px; color: #555; }
 .prop-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
 .prop-card:hover { border-color: #00f5d4; }
 .prop-photo { position: relative; height: 180px; background: #1a1a1a; display: flex; align-items: center; justify-content: center; font-size: 56px; }
 .prop-badge { position: absolute; top: 10px; left: 10px; background: rgba(0,245,212,.15); color: #00f5d4; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 10px; text-transform: capitalize; }
 .prop-body { padding: 12px 14px 14px; }
-.prop-card-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(0,245,212,.05); border: 1px dashed #00f5d4; min-height: 268px; }
-.more-arrow { font-size: 30px; color: #00f5d4; }
-.more-label { font-size: 12px; font-weight: 700; color: #00f5d4; text-align: center; line-height: 1.4; }
 .prop-loc { font-size: 13px; font-weight: 700; color: #fff; }
 .prop-price { font-size: 14px; font-weight: 800; color: #00f5d4; margin-top: 4px; }
 .prop-status { font-size: 11px; color: #999; margin-top: 4px; }
@@ -416,7 +454,7 @@ const whyCardLinks = ['/properties', null, '/faq', '/faq']
 
 @media (max-width: 860px) {
   .why-grid, .different-grid { grid-template-columns: repeat(2, 1fr); }
-  .props-row, .igs-grid { grid-template-columns: repeat(2, 1fr); }
+  .props-row, .igs-grid, .verticals-row { grid-template-columns: repeat(2, 1fr); }
   .explore-grid { grid-template-columns: 1fr; gap: 20px; }
   .hero-inner { justify-content: center; text-align: center; }
   .hero-right { text-align: center; margin: 0 auto; }
@@ -429,7 +467,7 @@ const whyCardLinks = ['/properties', null, '/faq', '/faq']
   .step-left, .step-right { width: 140px; font-size: 12px; }
 }
 @media (max-width: 480px) {
-  .why-grid, .different-grid, .props-row, .igs-grid { grid-template-columns: 1fr; }
+  .why-grid, .different-grid, .props-row, .igs-grid, .verticals-row { grid-template-columns: 1fr; }
   .testimonial-card { width: 100%; flex-basis: 100%; }
   .brand-name { font-size: 13px; }
   .steps-carousel { flex-direction: column; }

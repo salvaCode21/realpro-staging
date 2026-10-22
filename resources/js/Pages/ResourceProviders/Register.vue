@@ -66,12 +66,20 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({ type: String })
 
-const typeLabel = { legal: 'Legal Service Provider', broker: 'Broker / Agent', finance: 'Finance Agent' }[props.type] || props.type
+const typeLabel = { legal: 'Legal Service Provider', broker: 'Broker / Agent', finance: 'Finance Agent', developer: 'Developer', 'channel-partner': 'Channel Partner', 'financial-fund': 'Financial Fund', 'financial-institution': 'Financial Institution' }[props.type] || props.type
 
+// 22 Oct 2026: 4 more provider types added per the owner's own "More ▾" dropdown instruction
+// (Developers/Channel Partners/Financial Funds/Financial Institutions), "same format" as the
+// 3 built earlier -- same generic Register/Directory/Show/Query/Appointment pages, just their
+// own service/sub-type options below.
 const SERVICE_OPTIONS = {
   finance: ['Home Loan', 'Loan Against Property', 'Mortgage Advisory', 'Investment Advisory', 'Tax Planning', 'Insurance', 'NRI Services', 'Wealth Management'],
   legal: ['Title Verification', 'Documentation', 'Dispute Resolution', 'RERA Compliance', 'LLP/SPV Formation'],
   broker: ['Residential Sales', 'Commercial Sales', 'Rentals/Leasing', 'Property Valuation'],
+  developer: ['Residential Projects', 'Commercial Projects', 'Plotted Development', 'Redevelopment'],
+  'channel-partner': ['Project Marketing', 'Lead Generation', 'Sales Closure', 'Channel Sales'],
+  'financial-fund': ['Private Equity', 'Debt Fund', 'REIT/SM-REIT', 'Structured Finance'],
+  'financial-institution': ['Housing Finance', 'Construction Finance', 'Loan Against Property', 'NBFC Lending'],
 }
 const serviceOptions = SERVICE_OPTIONS[props.type] || []
 const cityOptions = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Pune', 'Hyderabad', 'Chennai', 'Kolkata', 'Ahmedabad']
@@ -81,7 +89,14 @@ const cityOptions = ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Pune', 'Hyderabad', 'C
 const SUB_TYPE_OPTIONS = {
   legal: ['Attorney', 'Law Company'],
   finance: ['Individual Advisor', 'Finance Company'],
-  broker: ['Individual Agent', 'Brokerage Firm'],
+  // Owner's own correction on the Broker reference screenshots (which were recycled from the
+  // Legal set): "the screen pages at some places use attorney but we have to write 'Property
+  // Consultant'" -- added as a real broker sub-type option, not just a label swap on Legal's.
+  broker: ['Property Consultant', 'Individual Agent', 'Brokerage Firm'],
+  developer: ['Individual Developer', 'Development Company'],
+  'channel-partner': ['Individual Partner', 'Channel Partner Firm'],
+  'financial-fund': ['Fund Manager', 'Fund House'],
+  'financial-institution': ['Bank', 'NBFC'],
 }
 const subTypeOptions = SUB_TYPE_OPTIONS[props.type] || []
 

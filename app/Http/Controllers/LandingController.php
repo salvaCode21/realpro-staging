@@ -61,7 +61,91 @@ class LandingController extends Controller
             'cities'       => $cities,
             'content'      => $content,
             'testimonials' => $testimonials,
+            // 22 Oct 2026, owner's own landing-page link table: "Technological Advantage"'s
+            // Learn More deep-links to a specific step inside the real "Seven Steps To
+            // Co-Invest" FAQ question, and "Better Exit Strategies"'s to the real exit-
+            // strategies question -- both looked up by their real (seeded) ids here rather
+            // than hardcoded in Vue, since faq_questions.id is a generated UUID that would
+            // otherwise differ across environments/reseeds.
+            'faqLinks' => $this->faqDeepLinks(),
+            'featuredVerticals' => $this->featuredVerticals(),
         ]);
+    }
+
+    private function faqDeepLinks(): array
+    {
+        $sevenSteps = DB::table('faq_questions')
+            ->where('question', 'How Does WeGrowTogetherr Work: Seven Steps To Co-Invest ')
+            ->orWhere('question', 'How Does WeGrowTogetherr Work: Seven Steps To Co-Invest')
+            ->first();
+        $exitStrategies = DB::table('faq_questions')
+            ->where('question', 'What are are the Exit Startegies ?')
+            ->first();
+
+        return [
+            'technology' => $sevenSteps ? "/faq/general/{$sevenSteps->id}?page=3" : '/faq/general',
+            'guarantee'  => $exitStrategies ? "/faq/general/{$exitStrategies->id}" : '/faq/general',
+        ];
+    }
+
+    // "Featured Properties" restructured 22 Oct 2026 into the owner's own 4-vertical layout
+    // (Commercial / Residential / New / Hot Properties), one representative property per
+    // column. Reuses the same "voting underway" + stake-weighted logic PropertyController's
+    // own `voting_started`/`bid_desc` filter already uses -- duplicated rather than shared,
+    // same deliberate decoupling this controller's own file header already documents.
+    private function featuredVerticals(): array
+    {
+        $votingPropertyIds = DB::table('groups')
+            ->whereNotIn('status', ['forming', 'active'])
+            ->whereNotNull('property_id')
+            ->pluck('property_id');
+
+        $withBid = function ($query) {
+            return $query->get()->map(function ($p) {
+                $pendingPct = DB::table('property_interests')->where('property_id', $p->id)->where('status', 'pending')->sum('requested_stake_pct');
+                $groupIds = DB::table('groups')->where('property_id', $p->id)->pluck('id');
+                $approvedPct = $groupIds->isEmpty() ? 0 : DB::table('group_members')->whereIn('group_id', $groupIds)->where('status', 'active')->sum('stake_pct');
+                return (object) ['property' => $p, 'total_bid_pct' => round($pendingPct + $approvedPct, 2)];
+            })->sortByDesc('total_bid_pct')->first();
+        };
+
+        $base = fn() => DB::table('properties')->where('admin_status', 'approved')->where('is_active', true);
+
+        $commercial = $withBid($base()->whereIn('id', $votingPropertyIds)->where('property_type', 'commercial'));
+        $residential = $withBid($base()->whereIn('id', $votingPropertyIds)->where('property_type', 'residential'));
+        $hot = $withBid($base()->whereIn('id', $votingPropertyIds));
+        $new = $base()->orderByDesc('created_at')->first();
+
+        $toCard = function ($p) {
+            if (!$p) return null;
+            return [
+                'id' => $p->id, 'city' => $p->city, 'property_type' => $p->property_type,
+                'expected_price_lacs' => $p->expected_price_lacs,
+                'admin_rating' => $p->admin_rating !== null ? (float) $p->admin_rating : null,
+                'status_label' => $this->formatStatusLabel($p),
+            ];
+        };
+
+        return [
+            'commercial' => $toCard($commercial?->property),
+            'residential' => $toCard($residential?->property),
+            'new' => $toCard($new),
+            'hot' => $toCard($hot?->property),
+        ];
+    }
+
+    // About Us -- built 22 Oct 2026 from the owner's own landing-page link table: two founder
+    // blocks (oval photo placeholder, no real photo supplied yet) + a "Want to Connect" contact
+    // block, all admin-editable via the same landing_content_blocks row shape as every other
+    // section on this page.
+    public function aboutUs()
+    {
+        $content = [];
+        foreach (DB::table('landing_content_blocks')->where('section', 'about_us')->where('is_active', true)->orderBy('sequence')->get() as $row) {
+            $content[$row->block_key] = $row->value;
+        }
+
+        return Inertia::render('AboutUs', ['content' => $content]);
     }
 
     // Same formatting PropertyController::formatStatusLabel() uses -- duplicated here (not

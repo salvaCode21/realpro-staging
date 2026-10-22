@@ -15,6 +15,10 @@
         <button :class="['nav-btn', { active: type === 'finance' }]" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
         <button :class="['nav-btn', { active: type === 'legal' }]" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
         <button :class="['nav-btn', { active: type === 'broker' }]" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
+        <button :class="['nav-btn', { active: type === 'developer' }]" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
+        <button :class="['nav-btn', { active: type === 'channel-partner' }]" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
+        <button :class="['nav-btn', { active: type === 'financial-fund' }]" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
+        <button :class="['nav-btn', { active: type === 'financial-institution' }]" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
         <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
         <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
@@ -46,7 +50,7 @@ import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({ type: String, providers: Array })
-const typeLabel = { legal: 'Legal', broker: 'Broker/Agent', finance: 'Finance Agent' }[props.type] || props.type
+const typeLabel = { legal: 'Legal', broker: 'Broker/Agent', finance: 'Finance Agent', developer: 'Developer', 'channel-partner': 'Channel Partner', 'financial-fund': 'Financial Fund', 'financial-institution': 'Financial Institution' }[props.type] || props.type
 
 function approve(id) {
   router.post(`/admin/resource-providers/${id}/approve`)

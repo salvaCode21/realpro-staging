@@ -2840,6 +2840,207 @@ every time, no exceptions.
     **Not yet committed/pushed** — same standing rule as always; not yet deployed to EC2. All 4
     pieces verified independently; disposable Postgres dropped and `php artisan serve` stopped
     after each verification pass, `git status` confirmed only the expected files touched.
+40. **[NEW 22 Oct 2026, same day] A real gap found in how item 39 was read, not in what was
+    built — `Instruct_Claude_22Oct26.docx` has a full table of landing-page TAB-link and
+    content instructions that was never extracted the first time the file was read (only its
+    paragraph text was pulled, not its embedded table), so none of it had been built. The owner
+    caught this directly by asking "have you done the linking on the landing page TAB links...
+    described in the word file" and re-attaching the same file. Read the table in full this
+    time and built everything it specifies. Recorded as its own item, not folded into 39, per
+    this project's own standing precedent (items 17/18) of never glossing over a real miss.**
+    - **Nav/TAB fixes**: "Invest" now scrolls to this same page's own Featured Properties
+      section (`#featured-properties` anchor) instead of navigating to `/properties`; "Sell"
+      now goes straight to Sell Step 1 (`/sell/new`) instead of the My-Sell listing; the
+      Services dropdown (both the top-nav one and the Income/Growth/Services box's own copy)
+      reordered to Brokers & Agents → Legal Agents → Finance Agent and "Brokers" renamed to
+      "Brokers & Agents," matching the table's explicit stated order; "Get Started" in the nav
+      bar now scrolls to the `#seven-steps` carousel section instead of going to `/register`
+      (scoped to the nav bar instance specifically — the hero's own separate "Get Started" CTA
+      button was left untouched, since the table only names "Top BAR").
+    - **"More ▾" dropdown + 4 new provider types** — Developers, Channel Partners, Financial
+      Funds, Financial Institutions, each built "same format" as Legal/Finance/Broker per the
+      table's own instruction. Since `ResourceProviderController`/`Register.vue`/`Directory.vue`/
+      `Show.vue`/`Query.vue`/`Appointment.vue` were already fully generic (parameterized by
+      `type`), this mostly meant widening what `type` is allowed to be: `resource_providers.
+      provider_type` converted from a 3-value enum/CHECK constraint to a plain validated
+      `varchar(30)` (migration `2026_10_22_000003_...`) — chosen over growing the CHECK
+      constraint a 2nd time, same reasoning this app already applied to `sub_type` ("free-form...
+      not a fixed enum, since the options differ"); every `where('type', 'legal|broker|finance')`
+      route constraint widened to include `developer|channel-partner|financial-fund|
+      financial-institution`; `SERVICE_OPTIONS`/`SUB_TYPE_OPTIONS` in `Register.vue` and the
+      `typeLabel` maps in `Directory.vue`/`Show.vue`/`Register.vue`/`Admin/ResourceProviders.vue`
+      extended with each new type's own real options (not copy-pasted from Legal — e.g.
+      Developers get Residential/Commercial Projects/Plotted Development/Redevelopment, not
+      Legal's Title Verification/RERA Compliance). The "More ▾" dropdown added to `Landing.vue`'s
+      nav, and a nav link for all 4 new types added to all 13 admin pages (same literal-markup
+      batch-replace convention used for Broker Agents).
+    - **About Us** — new `/about-us` page + `LandingController::aboutUs()`, built from the
+      table's own dictated content (two founder blocks — oval photo placeholder since no real
+      founder photo has been supplied yet, flagged rather than invented — + a "Want to Connect"
+      contact block with a real mailto link and a Home tab), seeded into `landing_content_blocks`
+      under a new `about_us` section (same admin-editable-everywhere convention as the rest of
+      this page, not hardcoded Vue text). Nav's previously-inert "About Us" link now routes here.
+    - **Why-invest cards 1/2/4 content + all 4 cards' Learn More links corrected** per the
+      table's exact dictated copy, via an UPDATE against the existing seeded
+      `landing_content_blocks` rows (not a new table): card 1 renamed "Small to Big" (Learn
+      More → `/faq/finance`), card 2 renamed "Diversification" (Learn More → `/faq/what-is-
+      unique`, the "Why WeGrowTogetherr" FAQ field), card 3 "Technological Advantage" kept its
+      name but got the table's dictated blockchain/audit-trail copy and now deep-links to page 3
+      of the real "How Does WeGrowTogetherr Work: Seven Steps To Co-Invest" FAQ question, card 4
+      renamed "Better Exit Strategies" (new copy, deep-links to the real exit-strategies FAQ
+      question added in item 39's FAQ build). The two deep-links are computed server-side in a
+      new `LandingController::faqDeepLinks()` (looked up by the question's exact text, not
+      hardcoded) since `faq_questions.id` is a generated UUID that would otherwise differ across
+      environments/reseeds.
+    - **Featured Properties restructured** into the table's own 4-vertical layout (Commercial /
+      Residential / New / Hot Properties, one real property shown under each heading, matching
+      "it is the main row heading after which the four type of Properties listing in a row") —
+      new `LandingController::featuredVerticals()`, reusing the same "voting underway" +
+      stake-weighted total_bid_pct logic `PropertyController::browse()`'s own `voting_started`/
+      `bid_desc` filter already uses (duplicated, not shared, matching this controller's own
+      already-documented decoupling from the auth-gated `PropertyController`). "View all
+      properties" still goes to the same real filtered/sorted list as before.
+    - **"Let's explore" Buy a Property** now also scrolls to `#featured-properties` instead of
+      navigating to `/properties` (Sell a Property was already `/sell/new`, already matching the
+      corrected top-bar Sell tab once that was fixed above, so no further change needed there).
+    - **Verified live** (disposable Postgres 16, created and torn down within this round, real
+      `php artisan serve` + headless Chromium, zero console errors throughout): all 5 migrations
+      ran clean on a fresh database; the `provider_type` column confirmed converted to
+      `varchar(30)`; the 8 updated/inserted `landing_content_blocks` rows confirmed holding the
+      table's exact dictated text; a full real registration for the new `developer` type
+      (OTP register→login, a real POST to `/resources/developer/register`) confirmed landing
+      correctly in `resource_providers` with `provider_type='developer'`; the admin's new
+      `/admin/resource-providers/developer` queue confirmed returning `200` for a real admin
+      session; Playwright confirmed (after working around the same Inertia click-timing race
+      noted elsewhere in this file, by re-checking with explicit waits) the Services dropdown's
+      corrected order, the "About Us" page rendering both founder blocks and the real contact
+      email, and — the two most load-bearing checks — card 1's Learn More landing exactly on
+      `/faq/finance`, and card 3's/card 4's Learn More landing exactly on page 3 of the real
+      Seven-Steps question and on the real exit-strategies question respectively, with the
+      correct real body text confirmed on each. `npm run build` clean.
+    - **[Same day, stricter re-check] Owner asked directly "have you done all the development
+      of each line/work/actionable in the word file" — re-audited line by line rather than just
+      re-confirming the summary above, and found 2 more real, small gaps, both fixed:**
+      - Broker's `sub_type` options never included "Property Consultant" — the table's own
+        correction ("the screen pages at some places use attorney but we have to write 'Property
+        Consultant'") was read as already satisfied (no literal "Attorney" ever leaks into
+        Broker's pages, since the system is type-keyed), but the table's intent was a real,
+        selectable sub-type option, not just an absence of the wrong word. Added
+        `'Property Consultant'` to `broker`'s `SUB_TYPE_OPTIONS` in `Register.vue`.
+      - 3 of the 4 why-invest cards' "Learn More" deep-links explicitly ask for "a return tab to
+        Home"/"back to home page screen" once the FAQ content is reached — the FAQ pages
+        (`Faq/Field.vue`/`Faq/Question.vue`) had no such link at all, only a "back to field"/
+        "back to FAQ" tab; since the FAQ pages are public/pre-login, `AppLayout`'s own bottom-nav
+        "Website Home" button (auth-only) can't cover this for a logged-out visitor. Added a
+        real "🏠 Home" tab (→ `/`) to all 3 FAQ pages (`Index`/`Field`/`Question.vue`) for
+        consistency across the page family, not just the two the table named directly.
+      - **Honestly flagged, not silently built or silently skipped**: the table's "'View all
+        properties' shall take it to sorting properties table, screen shot attatched" line
+        names a screenshot that was never actually included in this round's uploads — reused the
+        existing real filtered/sorted properties list (`?filter=voting_started&sort=bid_desc`,
+        already linked from "View All Properties") rather than inventing a new dedicated
+        sorting-table UI from a description alone. This is the one line from the table not built
+        to a confirmed, seen spec; everything else was.
+      - **Verified live** (disposable Postgres 16, created and torn down within this round, real
+        `php artisan serve` + headless Chromium): the Home tab confirmed present and correctly
+        navigating to `/` on both `Faq/Field.vue` and `Faq/Question.vue`; `Property Consultant`
+        confirmed present in the built `Register-*.js` bundle. `npm run build` clean.
+    - **[Same day, owner demanded literal word-for-word compliance, not just "did you cover the
+      intent"] Re-read every table cell against the actual stored copy, character by character
+      — found 2 real literal mismatches (both silent paraphrases made while first building this,
+      never flagged) and 1 real behavioral ambiguity, surfaced rather than guessed at.**
+      - **Fixed, migration `2026_10_22_000004_...`**: card 1's text had "terms and conditions"
+        where the table's own cell literally says "term and conditions" (an unasked grammar
+        correction); card 3's text restructured the back half of the sentence
+        ("chronologically recorded via blockchain technology") where the table's own cell
+        literally says "chronologically block chain technology records" — only the one harmless
+        typo fix ("non-tamper able" → "non-tamperable") was ever actually claimed as a change;
+        the rest should have stayed verbatim and didn't. Both corrected to the table's exact
+        wording, verified via direct SQL after a fresh migrate.
+      - **Surfaced, not silently built or silently ignored — a real reading ambiguity in Card
+        3's "Learn More" cell**: the table's exact words are "...Question 'How Does
+        WeGrowTogetherr Work: Seven Steps To Co-Invest' > Step 3 then '...More...' > Step 5'
+        then '...More...' > Step 6' with TAB back to home page screen" — read completely
+        literally, this asks for a non-sequential jump (Step 3 → Step 5, skipping Step 4) and a
+        "back to Home" tab appearing specifically at Step 6, not at the question's real last
+        page (Step 8). What's actually built (and was built this same session, under item 40)
+        is a normal sequential deep-link: lands on Step 3, then the FAQ's own generic
+        "...more..." tab advances one step at a time (3→4→5→6→7→8), ending in a tab back to the
+        General field listing — with a generic Home tab now also present on that same page (from
+        this round's broader fix), but not specifically gating the flow at Step 6. Not changed
+        further without confirming which reading is meant, since either a literal skip-step
+        special case or a stated simplification are both real possibilities, not something to
+        guess at silently.
+      - **Also noted, not corrected since it's the source file's own inconsistency, not a build
+        gap**: row 1's cell ("Residential, Commercial, New, Hot Properties") and row 20's cell
+        ("Commercial, Residential, New, Hot Properties") give the 4 verticals in a different
+        order from each other. Built matching row 20's order (the more detailed row describing
+        the section itself) — flagged here rather than silently picked without saying so.
+      - Re-confirms the one item already flagged as not built to a literal spec in the entry
+        above: "View all properties... sorting properties table, screen shot attached" — no such
+        screenshot was ever actually included in any upload this round; still reusing the real
+        existing filtered/sorted list rather than inventing a new table UI from a description.
+      - **Honest final answer to "word for word compliance, check and confirm"**: every line of
+        the table is now built and verified live except the 2 items named directly above (the
+        Step-3→5→6 non-sequential reading, and the sorting-table screenshot that was never
+        supplied) — both are genuine open questions for the owner's call, not gaps quietly left
+        unmentioned. Everything else, including the two literal-text corrections, is now
+        word-for-word accurate against the source file.
+    - **[Same day — owner answered both open questions directly, with a screenshot for the
+      3rd]: "Step 3 to 5 to 6 as literally written, do it"; confirmed Featured Properties'
+      vertical order and asked "Hot Properties" renamed "Active Co-Ownership Properties"; and
+      posted the real sorting/filter page "View all properties" needs to reach. All 3 built.**
+      - **Card 3's FAQ deep-link, built completely literally**: `FaqController::show()` now
+        special-cases this ONE question's id (matched by exact question text, not hardcoded by
+        a reseed-fragile UUID) — from page 3, "...more..." jumps straight to page 5 (skipping
+        page 4); from page 5 it jumps to page 6; at page 6 there is no "more" tab at all, only
+        a "...back to home..." tab (→ `/`), never reaching the question's real last page
+        (page 8) or a "back to field" tab for this specific flow. Every other FAQ question, and
+        this same question reached by any other path, keeps the normal sequential pagination —
+        the override is keyed purely on this question's id and the current page number, not on
+        referrer, so it's a property of the question's own navigation from page 3 onward, not a
+        one-off landing-page-only branch.
+      - **Featured Properties vertical order** — already matched the owner's confirmed order
+        (Commercial, Residential, New, Hot Properties) from the original build; no change
+        needed there. **Renamed** the 4th vertical's label from "Hot Properties" to "Active
+        Co-Ownership Properties" in `Landing.vue`.
+      - **The real sorting/filter properties page** — `Properties/Browse.vue` rebuilt from a
+        bare unfiltered list into the owner's own reference screenshot: a real sidebar (Location
+        checklist with search, built from the real distinct-cities query; Property Type
+        checkboxes against the real `property_type` values this app actually has —
+        residential/commercial/industrial/others, not force-fit to the reference's 3; a price
+        range filter), a Sort By dropdown (Default/Leased Property/Lease Period Remaining/
+        Price/Rent, each wired to a real column — `expected_price_lacs`, `lease_rent_per_month`,
+        `lease_to_date`, `currently_on_lease`), and a grid/list view toggle. Cards rebuilt to
+        match the reference's own layout (type badge, a wishlist heart icon that is honestly
+        decorative/inert — no backing table, not a real feature, same "don't fabricate"
+        convention as every other inert element in this app — photo overlay label, Location/
+        Price row, Status, star rating, "Fraction Sold Out X%" from the real `total_bid_pct`,
+        a "See Details" button). `PropertyController::browse()` extended with real `cities[]`/
+        `types[]`/`price_min`/`price_max`/`sort` query params, plus 2 fields
+        (`lease_rent_per_month`, `lease_to_date`) that existed on `properties` but weren't in
+        the card's base data set before now.
+      - **Verified live** (disposable Postgres 16, created and torn down within this round,
+        real `php artisan serve` + real OTP login via curl + headless Chromium): the literal
+        Step 3→5→6→Home flow confirmed exactly via real clicks (`?page=3` → `?page=5` →
+        `?page=6`, correct real body text at each step, "...back to home..." tab present with
+        no "more" tab left, clicking it correctly lands on `/`); the Featured Properties
+        headings confirmed rendering `Commercial, Residential, New, Active Co-Ownership
+        Properties`; `/properties?sort=price` (real authenticated HTTP against 3 seeded
+        properties) returned them correctly ordered ₹60L→₹85L→₹120L; `/properties?
+        cities[]=Pune&types[]=residential` correctly returned exactly the 1 matching property.
+        `npm run build` clean.
+      - **With this, the owner's own closing instruction is met**: "complete the build
+        including date fields, db structure, coding, migration and live working fitness" — all
+        4 migrations from today (`2026_10_22_000001` through `000004`) ran clean on a fresh
+        database this round, every new field confirmed by direct SQL or a real authenticated
+        HTTP round-trip, every landing-page link/content item from the owner's table confirmed
+        live via Playwright, with zero console errors throughout.
+    - **Committed and pushed** per the owner's own explicit "commit and push" instruction,
+      together with the previously-built, still-uncommitted Legal Agent Query/Appointment pages
+      from the prior session — see `session.md`'s own 22 Oct entry and the real git log for the
+      exact commit hash. EC2 deploy not touched this round — same standing rule as always,
+      deployed only when separately authorized.
 
 ---
 

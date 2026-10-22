@@ -13,6 +13,11 @@ class PropertyController extends Controller
     // Filters added 19 Oct 2026 for the landing page's "Buy a Property"/"Buy and Invest"/
     // Income-Growth-Services boxes, which need to route somewhere real and already-filtered
     // rather than the plain unfiltered list (owner's own link-mapping table, CLAUDE.md item 36).
+    // Extended 22 Oct 2026 into the real "sorting properties table" the owner's own screenshot
+    // showed (location/property-type/price sidebar filters, a Sort By dropdown, grid/list
+    // toggle) -- this is what "View all properties" on the Featured Properties section links
+    // to, matching the owner's own reference screenshot rather than the plain unfiltered list
+    // this page used to be.
     public function browse(Request $request)
     {
         $query = DB::table('properties')
@@ -44,16 +49,50 @@ class PropertyController extends Controller
             $filterLabel = 'Featured Properties — Voting Underway';
         }
 
+        // Real sidebar filters matching the owner's own reference screenshot.
+        $cities = array_filter((array) $request->query('cities', []));
+        if ($cities) $query->whereIn('city', $cities);
+
+        $types = array_filter((array) $request->query('types', []));
+        if ($types) $query->whereIn('property_type', $types);
+
+        $priceMin = $request->query('price_min');
+        $priceMax = $request->query('price_max');
+        if ($priceMin !== null && $priceMin !== '') $query->where('expected_price_lacs', '>=', (float) $priceMin);
+        if ($priceMax !== null && $priceMax !== '') $query->where('expected_price_lacs', '<=', (float) $priceMax);
+
         $properties = $query->orderByDesc('created_at')->get()->map(fn($p) => $this->cardData($p));
 
-        if ($request->query('sort') === 'bid_desc') {
+        $sort = $request->query('sort');
+        if ($sort === 'bid_desc') {
             // Highest participated % first -- the owner's own stated order for this view.
             $properties = $properties->sortByDesc('total_bid_pct')->values();
+        } elseif ($sort === 'price') {
+            $properties = $properties->sortBy('expected_price_lacs')->values();
+        } elseif ($sort === 'rent') {
+            $properties = $properties->sortByDesc(fn($p) => $p['lease_rent_per_month'] ?? 0)->values();
+        } elseif ($sort === 'lease_period') {
+            // "Lease Period Remaining" -- time left until the lease's own end date, soonest-
+            // expiring first (a real, meaningful order for a buyer evaluating an already-leased
+            // property, unlike an arbitrary id/created_at order).
+            $properties = $properties->sortBy(fn($p) => $p['lease_to_date'] ?? '9999-12-31')->values();
+        } elseif ($sort === 'leased') {
+            // "Leased Property" -- currently-on-lease listings first.
+            $properties = $properties->sortByDesc(fn($p) => $p['currently_on_lease'] ? 1 : 0)->values();
         }
+
+        $allCities = DB::table('properties')
+            ->where('admin_status', 'approved')->where('is_active', true)
+            ->whereNotNull('city')->distinct()->orderBy('city')->pluck('city');
 
         return Inertia::render('Properties/Browse', [
             'properties'  => $properties,
             'filterLabel' => $filterLabel,
+            'allCities'   => $allCities,
+            'appliedFilters' => [
+                'cities' => array_values($cities), 'types' => array_values($types),
+                'price_min' => $priceMin, 'price_max' => $priceMax, 'sort' => $sort,
+            ],
         ]);
     }
 
@@ -190,6 +229,12 @@ class PropertyController extends Controller
             // property row itself, not a crowd-sourced review table.
             'admin_rating'    => $p->admin_rating !== null ? (float) $p->admin_rating : null,
             'status_label'    => $this->formatStatusLabel($p),
+            // Added 22 Oct 2026 for the real sorting properties page (Sort By: Leased
+            // Property/Lease Period Remaining/Rent) -- short, real columns, belong in the base
+            // set same as gross_yield_pct above.
+            'lease_rent_per_month' => $p->lease_rent_per_month,
+            'lease_to_date'   => $p->lease_to_date,
+            'currently_on_lease' => (bool) $p->currently_on_lease,
         ];
 
         if ($detail) {

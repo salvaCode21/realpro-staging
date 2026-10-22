@@ -2,6 +2,7 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
+        <div class="home-tab" @click="router.visit('/')">🏠 Home</div>
         <div class="title">Frequently Asked <em>Questions</em></div>
       </div>
 
@@ -26,6 +27,8 @@ defineProps({ fields: Array })
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 20px; }
 .title { font-size: 20px; font-weight: 900; color: #fff; }
+.home-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+.home-tab:hover { text-decoration: underline; }
 .title em { font-style: normal; color: #00f5d4; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; max-width: 760px; }
 .tile {

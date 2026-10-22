@@ -30,6 +30,7 @@ use Inertia\Inertia;
 // 2026 (full front-page build) so real property cards/cities can be fed in, not just a bare
 // Inertia::render.
 Route::get('/', [\App\Http\Controllers\LandingController::class, 'index'])->name('home');
+Route::get('/about-us', [\App\Http\Controllers\LandingController::class, 'aboutUs'])->name('about-us');
 Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
@@ -48,10 +49,10 @@ Route::post('/resend-otp', [OtpController::class, 'resend'])->middleware('thrott
 // so it can never collide with the authed /resources/{type}/register|profile|settings routes
 // below, regardless of registration order.
 Route::get('/resources/{type}', [ResourceProviderController::class, 'directory'])
-    ->name('resource.provider.directory')->where('type', 'legal|broker|finance');
+    ->name('resource.provider.directory')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
 Route::get('/resources/{type}/{id}', [ResourceProviderController::class, 'show'])
     ->name('resource.provider.show')
-    ->where('type', 'legal|broker|finance')
+    ->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution')
     ->where('id', '[0-9a-fA-F-]{36}');
 // "Query / Consultation" and "Fix an appointment" -- built 20 Oct 2026 from the reference
 // screenshots, then corrected the same day from in-page modals to real, distinct pages (each
@@ -61,13 +62,13 @@ Route::get('/resources/{type}/{id}', [ResourceProviderController::class, 'show']
 // account yet. user_id is captured when the submitter happens to be logged in (Auth::id() is
 // nullable-safe here), never required.
 Route::get('/resources/{type}/{id}/query', [ResourceProviderController::class, 'queryShow'])
-    ->name('resource.provider.query.show')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+    ->name('resource.provider.query.show')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution')->where('id', '[0-9a-fA-F-]{36}');
 Route::post('/resources/{type}/{id}/query', [ResourceProviderController::class, 'storeQuery'])
-    ->name('resource.provider.query')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+    ->name('resource.provider.query')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution')->where('id', '[0-9a-fA-F-]{36}');
 Route::get('/resources/{type}/{id}/appointment', [ResourceProviderController::class, 'appointmentShow'])
-    ->name('resource.provider.appointment.show')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+    ->name('resource.provider.appointment.show')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution')->where('id', '[0-9a-fA-F-]{36}');
 Route::post('/resources/{type}/{id}/appointment', [ResourceProviderController::class, 'storeAppointment'])
-    ->name('resource.provider.appointment')->where('type', 'legal|broker|finance')->where('id', '[0-9a-fA-F-]{36}');
+    ->name('resource.provider.appointment')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution')->where('id', '[0-9a-fA-F-]{36}');
 
 // FAQ -- built 22 Oct 2026 from the owner's own FAQ_Content.xlsx + written spec. Public, same
 // as the directory above -- reachable pre-login from Landing.vue's own top nav. {field} is
@@ -108,17 +109,17 @@ Route::middleware('auth')->group(function () {
 
     // Resource Providers -- registration/profile/settings (16 Oct 2026, Finance Agent first)
     Route::get('/resources/{type}/register', [ResourceProviderController::class, 'registerShow'])
-        ->name('resource.provider.register')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.register')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::post('/resources/{type}/register', [ResourceProviderController::class, 'registerStore'])
-        ->name('resource.provider.register.store')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.register.store')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::get('/resources/{type}/profile', [ResourceProviderController::class, 'profileShow'])
-        ->name('resource.provider.profile')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.profile')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::post('/resources/{type}/profile', [ResourceProviderController::class, 'profileUpdate'])
-        ->name('resource.provider.profile.update')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.profile.update')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::get('/resources/{type}/settings', [ResourceProviderController::class, 'settingsShow'])
-        ->name('resource.provider.settings')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.settings')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::post('/resources/{type}/settings/delete', [ResourceProviderController::class, 'deleteAccount'])
-        ->name('resource.provider.settings.delete')->where('type', 'legal|broker|finance');
+        ->name('resource.provider.settings.delete')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
 
     // Group
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
@@ -270,7 +271,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 
     // Resource Providers — 16 Oct 2026 review queue (Finance Agent first)
     Route::get('/resource-providers/{type}', [AdminController::class, 'resourceProviders'])
-        ->name('admin.resource.providers')->where('type', 'legal|broker|finance');
+        ->name('admin.resource.providers')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
     Route::post('/resource-providers/{id}/approve', [AdminController::class, 'approveResourceProvider'])
         ->name('admin.resource.provider.approve');
     Route::post('/resource-providers/{id}/reject', [AdminController::class, 'rejectResourceProvider'])

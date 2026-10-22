@@ -2,7 +2,13 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
-        <div class="back" @click="router.visit(`/faq/${fieldSlug}`)">← {{ fieldName }}</div>
+        <div class="back-row">
+          <div class="back" @click="router.visit(`/faq/${fieldSlug}`)">← {{ fieldName }}</div>
+          <!-- Owner's own landing-page link table: several why-invest cards' "Learn More"
+               deep-link here and explicitly ask for "a return tab to Home" -- the FAQ pages are
+               public/pre-login, so AppLayout's own auth-only bottom nav can't serve this. -->
+          <div class="home-tab" @click="router.visit('/')">🏠 Home</div>
+        </div>
         <div class="title">{{ question }}</div>
       </div>
 
@@ -14,7 +20,8 @@
         </div>
 
         <div class="nav-row">
-          <span v-if="!isLast" class="more-tab" @click="goPage(page + 1)">...more...</span>
+          <span v-if="!isLast" class="more-tab" @click="goPage(nextPage)">...more...</span>
+          <span v-else-if="backTarget === 'home'" class="back-tab" @click="router.visit('/')">...back to home...</span>
           <span v-else class="back-tab" @click="router.visit(`/faq/${fieldSlug}`)">...back to {{ fieldName }}...</span>
         </div>
       </div>
@@ -28,7 +35,8 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
   fieldSlug: String, fieldName: String, questionId: String, question: String,
-  page: Number, totalPages: Number, body: String, isLast: Boolean,
+  page: Number, nextPage: { type: Number, default: null }, totalPages: Number, body: String,
+  isLast: Boolean, backTarget: { type: String, default: 'field' },
 })
 
 function goPage(p) {
@@ -39,7 +47,10 @@ function goPage(p) {
 <style scoped>
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
-.back { font-size: 12px; color: #444; cursor: pointer; margin-bottom: 8px; }
+.back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.back { font-size: 12px; color: #444; cursor: pointer; }
+.home-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.home-tab:hover { text-decoration: underline; }
 .back:hover { color: #00f5d4; }
 .title { font-size: 17px; font-weight: 900; color: #fff; }
 .content-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 22px; max-width: 680px; }
