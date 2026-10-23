@@ -3358,6 +3358,68 @@ every time, no exceptions.
       the FAQ system are genuinely live for real visitors, not just present in the repo.
     - **Not touched this round**: no new migrations beyond `2026_10_23_000001` were pending: no
       code changes were made to the app itself, only this file's own status corrections above.
+44. **[DONE 23 Oct 2026, pushed `8079ebf`] Two of Still Open #32's security findings closed —
+    private document downloads, upload filename sanitization. No migration, no frontend
+    changes.**
+    - **(a) Legal/financial PDFs and seller ownership documents moved off the public disk.**
+      `accord-documents/{groupId}/...` (all 3 stages' PDFs, the company-registration doc, the
+      government registration-proof upload, written by `Admin\AccordDocumentController` and
+      `GroupDocumentController`) and `seller-uploads/{propertyId}/documents/...` (the seller's
+      own uploaded ownership/title papers, written by `SellerPropertyController`) now write to
+      the **private** `local` disk (`storage/app/private`, never symlinked to the public web
+      root) instead of `public`. `BuildsAccordDocumentData` gained `secureAccordUrl()`, the one
+      place every accord-document URL is now built; every existing read site
+      (`GroupDocumentController`/`Admin\AccordDocumentController`'s own `pdfUrl`/`charterPdfUrl`
+      props, `VoterController::accordCard()`'s `charterPdfUrl`, `RegistrationRecord.vue`'s
+      direct `registration.registration_proof_url` read) needed **zero changes** — they just
+      read whatever URL string sits in the same DB column, which now happens to be the new
+      secured route instead of a bare public one.
+      - Two new GET routes (both inside the existing `auth` middleware group, no new
+        middleware needed): `/groups/{groupId}/document-file/{path}` (re-checks admin/seller/
+        active-member via the controller's own existing `actorRole()` — the exact check every
+        other screen in that controller already uses) and `/sell/{propertyId}/document-file/
+        {path}` (re-checks admin-or-the-listing's-own-seller). Both reject a `..` in `$path`
+        with a `404` before ever touching the disk.
+      - **Property photos (`property_media`, the `media` subdir) were deliberately left
+        public** — confirmed by reading `PropertyController::show()` directly, those are
+        genuinely meant to be seen on the now-public `/properties`/`/properties/{id}` pages;
+        moving them would have broken a real feature, not fixed a bug. Only the `documents`
+        subdir (ownership/title papers, never shown on any public page — confirmed by grep,
+        only read by the admin review screen) moved.
+    - **(b) Admin Data Import upload/import filenames sanitized.** `Admin\DataImportController::
+      upload()` previously saved an uploaded `.xlsx` under the exact client-supplied filename
+      verbatim — a classic path-traversal shape. New `safeImportFilename()` strips to a
+      basename, keeps only `[A-Za-z0-9_.-]` (replacing everything else with `_`), and strips
+      leading dots — chosen over full randomization because the import handlers match on
+      substrings of the real filename (`Full_KR2_GOAL`/`Property`), so a random name would have
+      broken that matching. `importFile()`'s own filename-to-path lookup also now runs through
+      `basename()` first, closing the same class of gap on the read side.
+    - **Verified live** (disposable Postgres 16, created and torn down within this fix): seeded
+      a real property + group + seller + an active member + an unrelated stranger + admin.
+      Generated a real Stage 1 PDF via the actual `AccordDocumentController::generate()` and
+      uploaded a real document via the actual `SellerPropertyController::uploadFile()` —
+      both landed on the private disk with the new secured-route URL in the DB column, confirmed
+      absent from the public disk. Exercised the full access matrix directly against the
+      controllers (same precedent as item 23's reflection-based testing — the access-control
+      logic itself was under test, not the surrounding HTTP plumbing): member/seller/admin all
+      correctly got the real file content back (`200`); a stranger and an unrelated member
+      correctly got `403`; a `..` path-traversal attempt correctly got `404`. Independently
+      confirmed via a real `curl` against a live `php artisan serve` that the *old* public URL
+      for the same file now returns `403` (the symlinked public disk genuinely doesn't have it
+      anymore). `safeImportFilename()` tested directly: `../../../../etc/cron.d/evil.xlsx` →
+      `evil.xlsx`; the two real filenames this app actually imports (`Full_KR2_GOAL_Engine_
+      Complete.xlsx`, `WeGrowTogetherr_Property_Data_Template_Filled.xlsx`) pass through
+      completely unchanged; a traversal read attempt via `importFile()` correctly resolved to
+      looking for a file literally named `.env` inside `storage/data-files/` (not found) rather
+      than reading the real one at the project root. `php -l` clean on all 6 touched files.
+    - **Still open from item 32, not touched this pass**: item 32's third finding (group-added
+      question proposals have no cross-group admin listing) remains a separate, bigger ask,
+      flagged for the owner's call, not built unprompted — unrelated to this item's two fixes.
+    - Disposable Postgres dropped, `.env` restored, test files/dirs removed; `git status`
+      confirmed only the 6 intended files touched. **Committed and pushed** (`8079ebf`) per the
+      owner's explicit instruction. Not yet deployed to EC2 — no migration involved, so the next
+      deploy just needs the usual `git pull` + cache clears, no `php artisan migrate` step for
+      this particular change.
 
 ---
 
