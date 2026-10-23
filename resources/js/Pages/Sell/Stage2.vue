@@ -3,7 +3,7 @@
     <div class="screen">
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
-        <div class="title">Sell Your Property — Step 2 of 3</div>
+        <div class="title">{{ property.listing_intent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 2 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:66%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -79,7 +79,12 @@
           <input v-model.number="form.expected_price_lacs" class="input" type="number" placeholder="Target price (₹ Lacs) *" />
           <input v-model.number="form.area_circle_rate_lacs" class="input" type="number" placeholder="Area circle rate for registry (₹ Lacs)" />
         </div>
-        <input v-model="form.price_basis" class="input" placeholder="Basis (valuation / similar sale / purchase price) — optional, flagged if left blank" />
+        <!-- Owner's item 9(b), 23 Oct 2026: a real dropdown (was free text), with a distinct
+             option set for the Lease variant. -->
+        <select v-model="form.price_basis" class="input">
+          <option value="">Basis for expectation</option>
+          <option v-for="o in priceBasisOptions" :key="o" :value="o">{{ o }}</option>
+        </select>
         <label class="check"><input type="checkbox" v-model="form.price_negotiable" /> Price negotiable</label>
 
         <!-- Lease sub-section -- shown only when Stage 1 marked the property as on_lease. All
@@ -193,6 +198,11 @@ function parseJson(v, fallback) {
 }
 
 const selectedCategories = computed(() => parseJson(props.property.property_categories, []))
+
+// Item 9(b), 23 Oct 2026: distinct option set for the Lease variant.
+const priceBasisOptions = computed(() => props.property.listing_intent === 'lease'
+  ? ['Valuation got done', 'Basis of price of property', 'Similar Property on lease']
+  : ['Valuation got done', 'Sale of similar property', 'Basis of purchase price', 'Similar property on sale'])
 
 const form = ref({
   city: props.property.city || '', landmark: props.property.landmark || '',

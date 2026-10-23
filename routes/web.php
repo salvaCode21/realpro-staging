@@ -81,6 +81,28 @@ Route::get('/faq/{field}/{questionId}', [FaqController::class, 'show'])
     ->where('field', 'general|property-related|finance|legal|what-is-unique|miscellaneous')
     ->where('questionId', '[0-9a-fA-F-]{36}');
 
+// Property browse + detail -- found 23 Oct 2026, owner's own live-site report: "View all
+// properties" on the Landing page's Featured Properties section was landing on /login, not the
+// real sorting page. Root cause: these two GET routes were inside the auth group below, so any
+// logged-out visitor hit the login wall before ever seeing a listing. Browsing is now public
+// (same as the FAQ/resource-provider/About Us pages above) -- only the *actions* on a property
+// (express interest, request a visit) still require login, and stay in the auth group below.
+Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
+Route::get('/properties/{id}', [PropertyController::class, 'show'])->name('properties.show');
+
+// Sell/Lease Stage 1 -- made public 23 Oct 2026 (owner's items 8/10): a visitor is actively
+// discouraged from hitting a login wall before they've committed any real effort ("asking to
+// log in upfront often develop allergic to web sites") -- Stage 1 is reachable and fully
+// fillable without an account; only tapping Submit (stage1Store) decides whether to continue
+// straight through (if already logged in) or capture the data as a real lead + offer a login
+// gate (if not), per the owner's explicit answer. Stage 2/3 (property edit, file upload) stay
+// auth-gated below -- those require being the real, logged-in owner of the listing.
+Route::get('/sell/new', [SellerPropertyController::class, 'stage1Show'])->name('sell.stage1.show');
+Route::post('/sell/new', [SellerPropertyController::class, 'stage1Store'])->name('sell.stage1.store');
+Route::get('/lease/new', fn () => app(SellerPropertyController::class)->stage1Show('lease'))->name('lease.stage1.show');
+Route::post('/lease/new', [SellerPropertyController::class, 'stage1Store'])->name('lease.stage1.store');
+Route::get('/listing/{propertyId}/continue', [SellerPropertyController::class, 'guestContinueShow'])->name('sell.guest.continue');
+
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
     Route::get('/profile-setup', fn() => Inertia::render('ProfileSetup'))->name('profile.setup');
@@ -88,16 +110,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/discover', [PropertyController::class, 'discover'])->name('discover');
 
-    // Property browse + interest (Checkpoint 1 — 14 Oct 2026)
-    Route::get('/properties', [PropertyController::class, 'browse'])->name('properties.browse');
-    Route::get('/properties/{id}', [PropertyController::class, 'show'])->name('properties.show');
+    // Property interest + visit-request (Checkpoint 1 — 14 Oct 2026). browse()/show() moved to
+    // the public section above 23 Oct 2026 -- only the actions here still require login.
     Route::post('/properties/{id}/interest', [PropertyInterestController::class, 'store'])->name('properties.interest');
     Route::post('/properties/{id}/visit-request', [PropertyController::class, 'requestVisit'])->name('properties.visit.request');
 
-    // Seller Listing Pipeline v2 — 15 Oct 2026 (full 3-stage seller form)
+    // Seller Listing Pipeline v2 — 15 Oct 2026 (full 3-stage seller form). Stage 1 (show+store)
+    // moved to the public section above 23 Oct 2026 -- everything from here on still requires
+    // being the real, logged-in owner of the listing.
     Route::get('/sell', [SellerPropertyController::class, 'mySell'])->name('sell.my');
-    Route::get('/sell/new', [SellerPropertyController::class, 'stage1Show'])->name('sell.stage1.show');
-    Route::post('/sell/new', [SellerPropertyController::class, 'stage1Store'])->name('sell.stage1.store');
     Route::get('/sell/{propertyId}/verify-otp', [SellerPropertyController::class, 'verifyOtpShow'])->name('sell.verify-otp');
     Route::post('/sell/{propertyId}/verify-otp', [SellerPropertyController::class, 'verifyOtpStore'])->name('sell.verify-otp.store');
     Route::get('/sell/{propertyId}/stage2', [SellerPropertyController::class, 'stage2Show'])->name('sell.stage2');

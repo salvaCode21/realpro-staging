@@ -87,14 +87,18 @@ class SellerPropertyController extends Controller
     }
 
     // ---- Stage 1 — Basic Details ----
-    public function stage1Show()
+    // Made public 23 Oct 2026 (owner's items 8/10) -- $intent selects the Sell vs Lease
+    // heading/copy; the real behavioral differences (Step 2's price-basis options, Step 3's
+    // Payment Plan section) live on the property row itself (`listing_intent`) once it exists.
+    public function stage1Show(string $intent = 'sale')
     {
-        return Inertia::render('Sell/Stage1');
+        return Inertia::render('Sell/Stage1', ['listingIntent' => $intent]);
     }
 
     public function stage1Store(Request $request)
     {
         $request->validate([
+            'listing_intent'      => 'nullable|in:sale,lease',
             'seller_name'        => 'required|string|max:150',
             'seller_email'       => 'required|email',
             'seller_email_2'     => 'nullable|email',
@@ -120,6 +124,7 @@ class SellerPropertyController extends Controller
         ]);
 
         $id = Str::uuid()->toString();
+        $isGuest = !Auth::check();
 
         // 3-stage legal document system, 18 Oct 2026 -- owner confirmed (directly, "yes") a new
         // human-readable property reference code is wanted, since "property number reference on
@@ -132,7 +137,9 @@ class SellerPropertyController extends Controller
         DB::table('properties')->insert([
             'id'           => $id,
             'reference_code' => $referenceCode,
-            'seller_user_id' => Auth::id(),
+            'listing_intent' => $request->listing_intent ?? 'sale',
+            'seller_user_id' => $isGuest ? null : Auth::id(),
+            'is_guest_lead' => $isGuest,
             'seller_name'  => $request->seller_name,
             'seller_email' => $request->seller_email,
             'seller_email_2' => $request->seller_email_2,
@@ -163,6 +170,16 @@ class SellerPropertyController extends Controller
             'updated_at'   => now(),
         ]);
 
+        // Owner's items 8/10: a guest who fills Stage 1 but doesn't log in must still have their
+        // real contact details captured (the row above already has seller_name/email/phone) --
+        // "the site tracker picks the mail/mobile... and marketing team chases for joining."
+        // Held in session so OtpController::verify() can claim this exact row the moment they
+        // do log in, from any entry point, not just by clicking back into this same flow.
+        if ($isGuest) {
+            session(['pending_guest_property_id' => $id]);
+            return redirect()->route('sell.guest.continue', $id);
+        }
+
         // Spec: "AT END OF STEP 1 SENT OTP FOR GENUINITY OF SELLER POSTING THE PROPERTY" --
         // reuses the same users.otp/otp_expires_at columns the login flow already has, since
         // the seller is already an authenticated user here (not re-logging in, just
@@ -174,6 +191,22 @@ class SellerPropertyController extends Controller
         \Log::info("Seller listing OTP for property {$id}: {$otp}");
 
         return redirect()->route('sell.verify-otp', $id)->with('status', 'Basic details saved. Verify your mobile to continue.');
+    }
+
+    // The "log in page popped" gate for a guest who just submitted Stage 1 (owner's items
+    // 8/10, answered directly: a fresh page is fine, not a true non-navigating modal). Offers
+    // "log in to continue" (their already-saved data waits for them, claimed the moment they
+    // log in -- see OtpController::verify()) or "back to home" -- either way nothing is lost.
+    public function guestContinueShow($propertyId)
+    {
+        $property = DB::table('properties')->where('id', $propertyId)->whereNull('seller_user_id')->first();
+        if (!$property) abort(404);
+
+        return Inertia::render('Sell/GuestContinue', [
+            'propertyId'    => $propertyId,
+            'sellerName'    => $property->seller_name,
+            'listingIntent' => $property->listing_intent,
+        ]);
     }
 
     public function verifyOtpShow($propertyId)

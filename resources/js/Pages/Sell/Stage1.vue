@@ -2,8 +2,10 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
-        <div class="back" @click="router.visit('/sell')">← My Sell</div>
-        <div class="title">Sell Your Property — Step 1 of 3</div>
+        <!-- Stage 1 is reachable by guests now (23 Oct 2026, owner's items 8/10) -- "My
+             Sell"/"My Lease" is an authed-only page, so this always goes home instead. -->
+        <div class="back" @click="router.visit('/')">← Home</div>
+        <div class="title">{{ listingIntent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 1 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:33%"></div></div>
 
@@ -107,9 +109,12 @@ import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
+const props = defineProps({ listingIntent: { type: String, default: 'sale' } })
+
 const agreed = ref(false)
 
 const form = ref({
+  listing_intent: props.listingIntent,
   seller_name: '', seller_email: '', seller_email_2: '', seller_phone: '', seller_mobile_2: '',
   seller_type: '', seller_role_other: '',
   project_name: '', builder_name: '', locality: '',
@@ -129,7 +134,7 @@ const CATEGORY_MAP = {
 const categoryOptions = computed(() => CATEGORY_MAP[form.value.property_type] || [])
 
 function submit() {
-  router.post('/sell/new', form.value)
+  router.post(props.listingIntent === 'lease' ? '/lease/new' : '/sell/new', form.value)
 }
 </script>
 

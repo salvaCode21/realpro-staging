@@ -3,7 +3,7 @@
     <div class="screen">
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
-        <div class="title">Sell Your Property — Step 3 of 3</div>
+        <div class="title">{{ property.listing_intent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 3 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:100%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -76,14 +76,18 @@
         </div>
         <button type="button" class="btn-add" @click="form.media.push({media_type:'', url:'', uploading:false, error:''})">+ Add media</button>
 
-        <div class="section-label">PAYMENT PLAN</div>
-        <div v-for="(p, i) in form.payment_plan" :key="i" class="row-dyn">
-          <input v-model="p.stage_name" class="input" placeholder="Stage name (e.g. Booking, Registry)" />
-          <input v-model.number="p.due_days_after_booking" class="input" type="number" placeholder="Due day +N" />
-          <input v-model.number="p.percent_of_price" class="input" type="number" placeholder="% of price" />
-          <button type="button" class="btn-del" @click="form.payment_plan.splice(i,1)">✕</button>
-        </div>
-        <button type="button" class="btn-add" @click="form.payment_plan.push({stage_name:'', due_days_after_booking:null, percent_of_price:null})">+ Add payment stage</button>
+        <!-- Owner's item 9(c), 23 Oct 2026: Payment Plan and its sub-fields are dropped
+             entirely for the Lease variant. -->
+        <template v-if="property.listing_intent !== 'lease'">
+          <div class="section-label">PAYMENT PLAN</div>
+          <div v-for="(p, i) in form.payment_plan" :key="i" class="row-dyn">
+            <input v-model="p.stage_name" class="input" placeholder="Stage name (e.g. Booking, Registry)" />
+            <input v-model.number="p.due_days_after_booking" class="input" type="number" placeholder="Due day +N" />
+            <input v-model.number="p.percent_of_price" class="input" type="number" placeholder="% of price" />
+            <button type="button" class="btn-del" @click="form.payment_plan.splice(i,1)">✕</button>
+          </div>
+          <button type="button" class="btn-add" @click="form.payment_plan.push({stage_name:'', due_days_after_booking:null, percent_of_price:null})">+ Add payment stage</button>
+        </template>
 
         <button class="btn-main" type="submit">Submit for RealPra Review →</button>
       </form>

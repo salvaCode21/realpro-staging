@@ -65,6 +65,13 @@
         <button v-for="(l, i) in providers.links" :key="i" :disabled="!l.url"
           :class="['page-btn', { active: l.active }]" @click="l.url && router.visit(l.url)" v-html="l.label"></button>
       </div>
+
+      <!-- Item 19(iv), 23 Oct 2026: the Financial Funds directory specifically gets a cross-
+           link to its sibling Financial Institutions directory, besides the normal back-home
+           nav AppLayout already gives every page. -->
+      <div v-if="type === 'financial-fund'" class="cross-link-row">
+        <a class="cross-link" @click="router.visit('/resources/financial-institution')">Go to Financial Institutions →</a>
+      </div>
     </div>
   </AppLayout>
 </template>
@@ -133,5 +140,8 @@ function socials(p) {
 .pagination { display:flex; gap:6px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
 .page-btn { background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:6px; padding:6px 10px; font-size:11px; cursor:pointer; }
 .page-btn.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
+.cross-link-row { text-align:center; margin-top:24px; }
+.cross-link { font-size:12.5px; color:#00f5d4; cursor:pointer; font-weight:700; }
+.cross-link:hover { text-decoration:underline; }
 .page-btn:disabled { opacity:.3; cursor:default; }
 </style>

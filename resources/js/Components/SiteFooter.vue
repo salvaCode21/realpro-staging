@@ -3,21 +3,39 @@
     <div class="footer-grid">
       <div class="footer-col">
         <div class="footer-heading">Our Products</div>
-        <a v-for="item in ourProducts" :key="item.label" :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">
-          {{ item.label }}
-        </a>
+        <template v-for="item in ourProducts" :key="item.label">
+          <div v-if="item.dropdown" class="footer-dropdown">
+            <a class="footer-link">{{ item.label }} ▾</a>
+            <div class="footer-dropdown-menu">
+              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
+            </div>
+          </div>
+          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
+        </template>
       </div>
       <div class="footer-col">
         <div class="footer-heading">About Us</div>
-        <a v-for="item in aboutUs" :key="item.label" :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">
-          {{ item.label }}
-        </a>
+        <template v-for="item in aboutUs" :key="item.label">
+          <div v-if="item.dropdown" class="footer-dropdown">
+            <a class="footer-link">{{ item.label }} ▾</a>
+            <div class="footer-dropdown-menu">
+              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
+            </div>
+          </div>
+          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
+        </template>
       </div>
       <div class="footer-col">
         <div class="footer-heading">Resources</div>
-        <a v-for="item in resources" :key="item.label" :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">
-          {{ item.label }}
-        </a>
+        <template v-for="item in resources" :key="item.label">
+          <div v-if="item.dropdown" class="footer-dropdown">
+            <a class="footer-link">{{ item.label }} ▾</a>
+            <div class="footer-dropdown-menu">
+              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
+            </div>
+          </div>
+          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
+        </template>
       </div>
       <div class="footer-col">
         <div class="footer-heading">Services</div>
@@ -36,39 +54,61 @@
 <script setup>
 import { router } from '@inertiajs/vue3'
 
-// Owner's exact 18 Oct 2026 footer nav/link map (CLAUDE.md "Front-end flow clarifications").
-// Items with a real destination today route there; items the owner explicitly said to "keep
-// the tab" without a build yet render as inert (no fake link to a page that doesn't exist).
+// Owner's original 18 Oct 2026 footer nav/link map, fully re-wired 23 Oct 2026 per items
+// 16-20 of the owner's itemized batch -- every item now live, per that exact instruction set.
+// Items with a `dropdown` render as a hover menu (same pattern as the top-nav Services/More
+// dropdowns), per the owner's own "shall show scroll options... when the cursor hovers over
+// it" wording for several of these.
+const provider4 = [
+  { label: 'Developers', href: '/resources/developer' },
+  { label: 'Channel Partners', href: '/resources/channel-partner' },
+  { label: 'Financial Funds', href: '/resources/financial-fund' },
+  { label: 'Financial Institutions', href: '/resources/financial-institution' },
+]
+const services3 = [
+  { label: 'Legal Agents', href: '/resources/legal' },
+  { label: 'Brokers & Agents', href: '/resources/broker' },
+  { label: 'Finance Agent', href: '/resources/finance' },
+]
+
 const ourProducts = [
   { label: 'Buy Properties', href: '/properties' },
-  { label: 'Sell Properties', href: '/sell' },
-  { label: 'Lease Properties', href: null },
+  { label: 'Sell Properties', href: '/sell/new' },
+  { label: 'Lease Properties', href: '/lease/new' },
   { label: 'Agent and Brokers', href: '/resources/broker' },
-  { label: 'Become an Affiliate', href: null },
-  { label: 'Restructured Sale', href: null },
-  { label: 'Divest Part of a Property', href: null },
+  { label: 'Become an Affiliate', dropdown: provider4 },
+  { label: 'Restructured Sale', href: '/sell/new' },
+  { label: 'Divest Part of a Property', href: '/sell/new' },
 ]
 const aboutUs = [
-  { label: 'What We Do', href: '/dashboard' },
-  { label: 'Our Team', href: null },
-  { label: 'Our Partners', href: null },
+  { label: 'What We Do', href: '/faq/what-is-unique' },
+  { label: 'Our Team', dropdown: services3 },
+  { label: 'Our Partners', dropdown: provider4 },
 ]
 const resources = [
-  { label: 'How It Works', href: null },
-  { label: 'Portfolio Investments', href: null },
+  { label: 'How It Works', href: '/faq/general' },
+  { label: 'Portfolio Investments', href: '/faq/finance' },
   { label: 'Learning Centre', href: '/faq' },
-  { label: 'Financing', href: null },
-  { label: 'Bring Your Own Property', href: '/sell' },
-  { label: 'Fund Partners', href: null },
+  { label: 'Financing', href: '/resources/financial-fund' },
+  // Corrected 23 Oct 2026, owner's direct clarification: "Bring Your Own Property" is for two
+  // purposes only -- Sell or Lease -- not a 3-way Invest/Buy/Lease split.
+  { label: 'Bring Your Own Property', dropdown: [
+    { label: 'Sell', href: '/sell/new' },
+    { label: 'Lease', href: '/lease/new' },
+  ] },
+  { label: 'Fund Partners', dropdown: [
+    { label: 'Financial Funds', href: '/resources/financial-fund' },
+    { label: 'Financial Institutions', href: '/resources/financial-institution' },
+  ] },
   { label: 'FAQs', href: '/faq' },
 ]
 const services = [
   { label: 'Legals', href: '/resources/legal' },
-  { label: 'Property Loans', href: null },
+  { label: 'Property Loans', href: '/resources/finance' },
   { label: 'Agent / Brokers', href: '/resources/broker' },
-  { label: 'Lease', href: null },
+  { label: 'Lease', href: '/lease/new' },
   { label: 'Valuation', href: '/resources/finance' },
-  { label: 'Innovative Financing', href: '/dashboard' },
+  { label: 'Innovative Financing', href: '/resources/finance' },
 ]
 
 const year = new Date().getFullYear()
@@ -116,6 +156,11 @@ function go(href) {
   cursor: default;
 }
 .footer-link.inert:hover { color: #444; }
+.footer-dropdown { position: relative; width: fit-content; }
+.footer-dropdown-menu { display: none; position: absolute; bottom: 100%; left: 0; background: #111; border: 1px solid #1e1e1e; border-radius: 8px; padding: 6px; min-width: 170px; flex-direction: column; z-index: 10; margin-bottom: 4px; }
+.footer-dropdown:hover .footer-dropdown-menu { display: flex; }
+.footer-dropdown-menu a { font-size: 12px; color: #aaa; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.footer-dropdown-menu a:hover { background: #1a1a1a; color: #00f5d4; }
 .footer-bottom {
   max-width: 1100px;
   margin: 28px auto 0;

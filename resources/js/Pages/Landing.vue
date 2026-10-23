@@ -8,11 +8,14 @@
           <span class="brand-name">We<em>Grow</em>Togetherr</span>
         </div>
         <div class="nav-links">
-          <!-- "Invest" TAB -> owner's own link table: scroll to this same page's own Featured
-               Properties section, not a navigation to /properties. -->
-          <a class="nav-link" href="#featured-properties">Invest</a>
+          <!-- "Invest" TAB -> corrected 23 Oct 2026 (owner's item 2): the real Sorting
+               Properties page, not an in-page scroll. -->
+          <a class="nav-link" @click="router.visit('/properties')">Invest</a>
           <!-- "Sell" TAB -> Step 1 of the real Sell flow directly, not the My-Sell listing. -->
           <a class="nav-link" @click="router.visit('/sell/new')">Sell</a>
+          <!-- "Lease" TAB -- new 23 Oct 2026 (owner's item 10), same Step-1 page as Sell, Lease
+               variant. -->
+          <a class="nav-link" @click="router.visit('/lease/new')">Lease</a>
           <div class="nav-dropdown">
             <a class="nav-link">Services ▾</a>
             <div class="nav-dropdown-menu">
@@ -43,9 +46,10 @@
           </template>
           <template v-else>
             <a class="nav-link" @click="router.visit('/login')">Login</a>
-            <!-- "Get Started" TAB -> owner's own link table: the landing page's own "Seven
-                 Steps to get started" section, not straight to registration. -->
-            <a class="btn-nav-cta" href="#seven-steps">Get Started</a>
+            <!-- "Get Started" TAB -- corrected 23 Oct 2026 (owner's item 3): the real Sorting
+                 Properties page, not an in-page scroll. That page itself links back to this
+                 page's own "Why Invest" section (Browse.vue's own back-link). -->
+            <a class="btn-nav-cta" @click="router.visit('/properties')">Get Started</a>
           </template>
         </div>
       </div>
@@ -86,7 +90,7 @@
     </section>
 
     <!-- Let's explore -->
-    <section class="explore">
+    <section id="explore" class="explore">
       <div class="explore-inner">
         <div class="section-title">Let's explore <em>WeGrowTogetherr</em></div>
         <div class="explore-grid">
@@ -161,9 +165,18 @@
           </div>
         </div>
         <div class="different-ctas">
-          <button class="btn-explore" @click="router.visit('/properties?filter=voting_started&sort=bid_desc')">{{ content.how_different?.buy_invest_label }}</button>
+          <!-- Item 11, 23 Oct 2026: the real Sorting Properties page, not a pre-filtered view. -->
+          <button class="btn-explore" @click="router.visit('/properties')">{{ content.how_different?.buy_invest_label }}</button>
           <button class="btn-explore" @click="router.visit('/sell/new')">{{ content.how_different?.sell_label }}</button>
-          <button class="btn-explore inert">{{ content.how_different?.service_label }}</button>
+          <!-- Item 13, 23 Oct 2026: made live -- same Services dropdown as the top nav. -->
+          <div class="nav-dropdown center">
+            <button class="btn-explore">{{ content.how_different?.service_label }} ▾</button>
+            <div class="nav-dropdown-menu">
+              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
+              <a @click="router.visit('/resources/legal')">Legal Agents</a>
+              <a @click="router.visit('/resources/finance')">Finance Agent</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -195,11 +208,16 @@
       <div class="igs-grid">
         <div class="igs-box">
           <div class="igs-title">{{ content.income_growth_services?.box_1_title }}</div>
-          <button class="btn-explore" @click="router.visit('/properties?filter=on_lease')">{{ content.income_growth_services?.box_1_cta }}</button>
+          <!-- Item 14, 23 Oct 2026: lands on the real Sorting page with its own "More: On
+               Lease" quick-filter applied (not the landing page's separate filter param). -->
+          <button class="btn-explore" @click="router.visit('/properties?more=on_lease')">{{ content.income_growth_services?.box_1_cta }}</button>
         </div>
         <div class="igs-box">
           <div class="igs-title">{{ content.income_growth_services?.box_2_title }}</div>
-          <button class="btn-explore" @click="router.visit('/properties?filter=near_possession')">{{ content.income_growth_services?.box_2_cta }}</button>
+          <!-- Item 15, 23 Oct 2026: owner's literal spec is Location all / Price all / More
+               "all" -- i.e. the plain unfiltered Sorting page, not the previous near_possession
+               filter. -->
+          <button class="btn-explore" @click="router.visit('/properties')">{{ content.income_growth_services?.box_2_cta }}</button>
         </div>
         <div class="igs-box">
           <div class="igs-title">{{ content.income_growth_services?.box_3_title }}</div>
@@ -238,7 +256,10 @@
           Real member testimonials will appear here once added by admin.
           Not faked with placeholder names/quotes — flagged for the owner rather than invented.
         </div>
-        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
+        <!-- Item 15 (Client Testimonials), 23 Oct 2026: this one Join Us scrolls back to
+             "Let's Explore WeGrowTogetherr" instead of the register/dashboard destination
+             every other Join Us button uses. -->
+        <button class="btn-join" @click="scrollToExplore">Join Us</button>
       </div>
     </section>
 
@@ -296,23 +317,33 @@ const expanded = reactive({})
 const explore = [
   { label: 'Invest in Properties', cta: 'Buy a Property', href: '#featured-properties' },
   { label: 'Sell Your Property', cta: 'Sell a Property', href: '/sell/new' },
-  { label: 'Lease Your Property', cta: 'Lease a Property', href: null },
+  // Item 9/10, 23 Oct 2026: made live -- same real Stage 1, Lease variant.
+  { label: 'Lease Your Property', cta: 'Lease a Property', href: '/lease/new' },
 ]
 function exploreClick(href) {
   if (!href) return
   if (href.startsWith('#')) document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' })
   else router.visit(href)
 }
+function scrollToExplore() {
+  document.querySelector('#explore')?.scrollIntoView({ behavior: 'smooth' })
+}
 
 // Why-invest "Learn More" destinations, per the owner's own 22 Oct 2026 link-mapping table:
 // card 1 (Small to Big) -> FAQ > Finance; card 2 (Diversification) -> FAQ > "Why
 // WeGrowTogetherr"; cards 3/4 deep-link to a specific real FAQ question (computed server-side
 // in LandingController, since faq_questions.id is a generated UUID).
+// 23 Oct 2026, items 4/5: each link also carries `?wi=<card-slug>` so the FAQ pages on the
+// other end know to show an extra "back to Why Invest WeGrowTogetherr ({card})" tab -- only
+// shown on a page reached via one of these 4 deep links, never on normal FAQ browsing.
+function withWi(url, slug) {
+  return url + (url.includes('?') ? '&' : '?') + 'wi=' + slug
+}
 const whyCardLinks = computed(() => [
-  '/faq/finance',
-  '/faq/what-is-unique',
-  props.faqLinks.technology || '/faq/general',
-  props.faqLinks.guarantee || '/faq/general',
+  withWi('/faq/finance', 'small-to-big'),
+  withWi('/faq/what-is-unique', 'diversification'),
+  withWi(props.faqLinks.technology || '/faq/general', 'technological-advantage'),
+  withWi(props.faqLinks.guarantee || '/faq/general', 'better-exit-strategies'),
 ])
 </script>
 
@@ -346,7 +377,11 @@ const whyCardLinks = computed(() => [
 .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,.92) 10%, rgba(10,10,10,.45) 50%, rgba(10,10,10,.8) 100%); }
 .hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .hero-text { max-width: 480px; }
-.hero-headline { font-size: 38px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
+/* Item 1, 23 Oct 2026: reduced so "Grow Togetherr in Real Estate" fits one line at desktop
+   widths instead of wrapping to two -- a wider text column (not forced nowrap, so it still
+   wraps gracefully rather than overflowing at narrow/mobile widths) plus a smaller size. */
+.hero-headline { font-size: 30px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
+.hero-text { max-width: 620px; }
 .hero-headline em { font-style: normal; color: #00f5d4; }
 .btn-learn-more { display: inline-block; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; padding: 10px 18px; }
 .btn-learn-more:hover { border-color: #00f5d4; color: #00f5d4; }

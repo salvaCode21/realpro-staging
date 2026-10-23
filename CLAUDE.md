@@ -3041,6 +3041,247 @@ every time, no exceptions.
       from the prior session — see `session.md`'s own 22 Oct entry and the real git log for the
       exact commit hash. EC2 deploy not touched this round — same standing rule as always,
       deployed only when separately authorized.
+41. **[NEW 23 Oct 2026] First post-deploy production bug report — item 40's "View all
+    properties" still landed logged-out visitors on `/login`, not the real sorting page.
+    FIXED, not yet committed/pushed.** Owner's own live-site screenshot + report, right after
+    the 22 Oct deploy went out: `GET /properties`/`GET /properties/{id}` had been inside the
+    `auth` middleware group the entire time (unchanged since Checkpoint 1, 14 Oct 2026) — item
+    40's own Playwright check had actually caught this exact redirect-to-`/login` behavior and
+    logged it as *expected* ("the expected behavior for a logged-out visitor hitting an
+    auth-gated route"), which was the real miss: a public real-estate listing page should never
+    have been gated behind login at all, the same way the FAQ/resource-provider/About Us pages
+    already aren't.
+    - **Fixed**: both routes moved to the public section of `routes/web.php`, alongside FAQ/
+      resource-providers/About Us. Only the *actions* on a property — expressing interest
+      (`POST .../interest`) and requesting a visit (`POST .../visit-request`) — stay in the
+      `auth` group; browsing is now public, acting still requires login (confirmed safe:
+      `PropertyController::show()` already null-guarded every `Auth::user()` call for
+      `existing_interest`/`my_visit_requests`, so nothing needed to change there).
+    - **Filter bar rebuilt to the owner's exact re-supplied spec**, replacing the 22 Oct
+      vertical sidebar with a horizontal dropdown bar (Location / Property Type / Filter by
+      price / More), matching the reference screenshot's actual layout:
+      - **Location** — changed from a live distinct-city query to a fixed, curated list per the
+        owner's literal instruction ("fill as All, New Delhi, Gurgaon, Noida, Mumbai") — these
+        are the platform's real target markets, not derived from whatever cities happen to be
+        seeded. A property in a city outside this list still shows under "All Location", just
+        isn't offered as its own quick filter.
+      - **Property Type** — reordered to "All, Commercial, Residential, Others" per the owner's
+        exact order. The real `property_type` column still has 4 values (residential/commercial/
+        industrial/others, unchanged since the 19 Oct Seller Pipeline build) — "Others" in the
+        UI now matches BOTH `industrial` and `others` server-side, so an industrial listing is
+        never invisible under every checkbox just because it isn't one of the 3 named UI
+        categories. Flagged here rather than silently dropping industrial listings from the page.
+      - **Filter by price** — unchanged dual-handle slider, moved into a dropdown panel instead
+        of a static sidebar box.
+      - **More** — genuinely new, built from the owner's spec: On Lease / Completion Stage /
+        Completion in 1 Year / Completion > 1 Year, single-select, applies immediately on click.
+        Maps to real columns: On Lease → `property_status='on_lease'`; Completion Stage →
+        `property_status='under_construction'`; the two Completion-vs-1-Year options →
+        `possession_date` bounded above/below `now()+1 year`, reusing the same date-range logic
+        the landing page's own `near_possession` filter already uses.
+    - **Verified live** (disposable Postgres 16, created and torn down within this fix, real
+      `php artisan serve` + headless Chromium, zero console errors throughout): a genuinely
+      unauthenticated Playwright session (no reused cookies) hit `/properties` and
+      `/properties/{id}` directly and both returned the real page, not a login redirect; the
+      same guest session clicked the Landing page's actual "View All Properties" button and
+      landed on `/properties?filter=voting_started&sort=bid_desc` with the filter bar rendered
+      — the exact click path the owner's own report described, now fixed; the Location/
+      Property-Type dropdowns rendered the exact fixed lists/order from the spec; selecting
+      "Others" correctly returned both a real `others`-type and a real `industrial`-type seeded
+      property (2 of 4 seeded); each of the 4 "More" options returned exactly the expected
+      seeded property via both a real dropdown click and direct URL/query-param hits; the price
+      filter (`price_min=50&price_max=65`) correctly returned only the one matching property.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+42. **[NEW 23 Oct 2026] Full 20-item landing-page/Sell-Lease correction batch, sent itemized
+    one-by-one with an explicit "do not start till all instructions are given," then built in
+    one pass once the owner confirmed all 20 were sent and asked for a full live run-through
+    before any commit/push request.** Not yet committed/pushed. One clarifying question was
+    asked before starting (items 8/10's "log in page popped" mechanism) — owner's answer, in
+    full: a fresh page is fine (not a non-navigating modal), AND whatever the guest filled must
+    still be captured even if they never log in, the same way an abandoned-cart/lead tracker
+    works ("site tracker picks the mail/mobile... marketing team... chases for joining").
+    - **Item 1** — hero headline `.hero-headline` font-size 38px→30px, `.hero-text` max-width
+      480px→620px (not forced `nowrap`, so it still wraps gracefully rather than overflowing at
+      mobile widths) — confirmed live via bounding-box height (~34px, one line, not ~70px+).
+    - **Items 2/3** — nav "Invest"/"Get Started" corrected from in-page scrolls (item 40's own
+      choice, now superseded) to the real Sorting Properties page (`/properties`).
+      `Properties/Browse.vue` gained a persistent "← Back to Home" link to `/#why` (the
+      existing "Why Invest" section anchor) per item 3's own return-path instruction.
+    - **Items 4/5** — all 4 why-invest "Learn More" links now carry `?wi=<card-slug>`
+      (`small-to-big`/`diversification`/`technological-advantage`/`better-exit-strategies`).
+      `FaqController::field()`/`show()` read and forward it; `Faq/Field.vue` gains an extra
+      "...back to Why Invest WeGrowTogetherr ({card})..." tab (→ `/#why`) alongside the
+      existing "...back to FAQ..." one; `Faq/Question.vue` shows a 3-tab breadcrumb (back to
+      field / back to FAQ / back to Why Invest) on **every** page of that question, not just
+      the last, per the owner's literal "the bottom of any page with '..more..'" wording —
+      carried forward through every "...more..." click via the same query param. The one
+      question reached via card 3's own literal, previously-dictated Step-3→5→6 override
+      (item 40) was deliberately NOT given the 3-tab breadcrumb — its single existing
+      "back to home" tab was instead relabeled/retargeted to "back to Why Invest
+      WeGrowTogetherr (Technological Advantage)" → `/#why`, preserving the exact navigation
+      shape the owner dictated word-for-word last round rather than layering new tabs onto it.
+    - **Item 6** — FAQ body copy `.body` 13.5px→15.5px (line-height 1.8→1.85); `Faq/Field.vue`'s
+      question-list rows 13px→15px.
+    - **Item 7** — `Register.vue` (also serves `/login`, same component) gained a "← Back to
+      Home" link above the title.
+    - **Items 8/10 — the big one: Sell/Lease Stage 1 made public, guest leads captured, a new
+      Lease flow reusing the real Sell pages.**
+      - `GET /sell/new` and the new `GET /lease/new` moved to the public route section
+        (`routes/web.php`) — a visitor can now view and fill the entire Stage 1 form without an
+        account. Only the Submit decides what happens next.
+      - New migration `2026_10_23_000001_add_listing_intent_and_guest_lead_to_properties.php`
+        — `properties.listing_intent` varchar(10) default `'sale'` (the Sell-vs-Lease flag,
+        read by Stage 1/2/3 for heading/field differences) and `properties.is_guest_lead`
+        boolean default `false`.
+      - `SellerPropertyController::stage1Store()` branches on `Auth::check()`: logged in →
+        unchanged original behavior (create row, fire the seller-mobile-verification OTP,
+        continue straight through). Logged out → the property row is still inserted in full
+        (`seller_user_id=null`, `is_guest_lead=true`) — this row already carries
+        `seller_name`/`seller_email`/`seller_phone`, i.e. exactly the "mail/mobile" the owner
+        wants captured even if the visitor never completes anything else — then
+        `session(['pending_guest_property_id' => $id])` and a redirect to a new public gate
+        page, `GET /listing/{id}/continue` → new `Sell/GuestContinue.vue` ("Thanks, {name} —
+        your details are saved... For submitting your property for Sale/Lease, you may log in
+        please"), with two buttons: "Log In to Continue →" (`/register`) and "← Back to Home"
+        (`/`) — neither clears the session draft, so the lead is captured either way.
+      - `OtpController::verify()` — right after a successful login (new or existing user,
+        before the profile-setup/dashboard redirect, so resuming the actual thing the visitor
+        came to do isn't blocked on an unrelated step), checks
+        `session('pending_guest_property_id')`; if that row is still unclaimed
+        (`seller_user_id IS NULL`), claims it (`seller_user_id = $user->id`,
+        `is_guest_lead = false`), fires the real seller-mobile OTP, and redirects straight into
+        `sell.verify-otp` for that property — the visitor lands exactly where they would have
+        if they'd been logged in from the start, with nothing to re-type.
+      - **New Lease flow** — `stage1Show(string $intent = 'sale')` renders `Sell/Stage1.vue`
+        with a `listingIntent` prop; the new `/lease/new` route calls the same method with
+        `'lease'` via a closure (`fn () => app(SellerPropertyController::class)
+        ->stage1Show('lease')`), avoiding a second controller for what's genuinely the same
+        form. `Stage1.vue`'s heading and `submit()`'s target URL (`/sell/new` vs `/lease/new`)
+        both switch on this prop; a hidden `listing_intent` field rides along in the POST so
+        `stage1Store()` persists it. Per item 9's "same fields except following changes":
+        - (a) Heading on all 3 stages: "Sell Your Property" → "Offer Your Property for Lease"
+          when `listing_intent==='lease'` (Stage2.vue/Stage3.vue read it straight off the real
+          `property` prop they already receive).
+        - (b) Stage 2's free-text `price_basis` input converted to a real `<select>` for both
+          variants (closer to the owner's own reference screenshot), with a distinct 3-option
+          set for lease ("Valuation got done" / "Basis of price of property" / "Similar
+          Property on lease") vs. the existing 4-option sale set.
+        - (c) Stage 3's entire Payment Plan section (and its dynamic stage-name/percent rows)
+          is wrapped in `v-if="property.listing_intent !== 'lease'"` — genuinely absent from
+          the rendered page for a lease listing, not just hidden by CSS.
+      - New top-nav "Lease" tab (`Landing.vue`, between Sell and Services ▾) → `/lease/new`;
+        "Let's explore" section's previously-inert "Lease a Property" tile now points there
+        too; `SiteFooter.vue`'s "Lease Properties"/"Lease" items (previously inert/null)
+        likewise now point to `/lease/new`.
+      - **Verified live, full real HTTP + real browser, both paths**: (i) guest path — POST
+        Stage 1 unauthenticated → confirmed via direct SQL the property row landed with
+        `seller_user_id` empty, `is_guest_lead=true`, real name/phone captured; GET the
+        `/listing/{id}/continue` gate → confirmed `Sell/GuestContinue` renders with the right
+        props; registered + OTP-verified in the **same** session → confirmed redirected to
+        `sell.verify-otp` for that exact property, and via direct SQL that `seller_user_id` now
+        matches the new user and `is_guest_lead` flipped to `false`. (ii) authenticated path,
+        proven unchanged — a logged-in user POSTing `/lease/new` goes straight to
+        `sell.verify-otp`, no gate page, exactly as the pre-existing Sell flow always has. (iii)
+        a full real-browser run (register → OTP-typed-into-the-real-boxes → Lease Stage 1 →
+        seller-OTP → Stage 2 → Stage 3) confirmed in the live DOM: Stage 2's title "Offer Your
+        Property for Lease — Step 2 of 3", the price-basis dropdown showing exactly the 3 lease
+        options, Stage 3's title correct, and `PAYMENT PLAN` genuinely absent from Stage 3's
+        rendered section list. Zero console errors throughout.
+    - **Item 9's own (b)/(c) option text was independently confirmed present in the built JS
+      bundle** (`grep` on `public/build/assets/Stage2-*.js` for the exact lease option string)
+      as a second, build-level check alongside the DOM-level one above.
+    - **Items 11/12/13** — "How Are We Different" section: "Buy and Invest" simplified from a
+      pre-filtered `?filter=voting_started&sort=bid_desc` link to the plain Sorting Properties
+      page (`/properties`), matching items 2/3's own un-filtered destination; "Offer to Sell
+      Property" was already correctly pointed at `/sell/new` (no change needed — the button's
+      destination already matched item 12, only its admin-editable label text might differ);
+      "Services" converted from a dead `inert` button to a live dropdown identical to the top
+      nav's (Brokers & Agents / Legal Agents / Finance Agent) — confirmed live via hover.
+    - **Items 14/15** — Income/Growth boxes: "Properties with Supplementing Income"'s Invest
+      button changed from the landing page's own separate `?filter=on_lease` param to
+      `/properties?more=on_lease` so the real Sorting page's own "More" dropdown shows "On
+      Lease" as the active selection (matching item 14's literal "more 'on Lease' option,
+      sorted landing page" wording) — confirmed live both via a real dropdown click and a
+      direct URL hit. "Properties with Growth Potential"'s button changed from the real
+      `?filter=near_possession` condition to a plain, unfiltered `/properties` link, since item
+      15's literal spec is "Location all properties, Price all range, more 'all' option" —
+      flagged here as a deliberate downgrade from the previously-real near-possession filter,
+      since the literal instruction asks for no filter at all; easy to restore if that reading
+      turns out to be wrong. The duplicate "Client Testimonials → Join Us" item (also numbered
+      15 in the owner's own list) was built separately: that one Join Us button now scrolls to
+      the "Let's explore WeGrowTogetherr" section (`#explore`, a new anchor id) instead of using
+      the shared `joinCta` register/dashboard destination every other Join Us button still uses.
+    - **Items 16/17/18/19/20 — the full footer rewrite.** `SiteFooter.vue`'s 4 columns rebuilt
+      item-by-item against the owner's own exact mapping table; items marked "shall show scroll
+      options"/"hover" in the owner's own wording became real hover-dropdown menus (new
+      `.footer-dropdown`/`.footer-dropdown-menu` CSS, same pattern as the top nav's own
+      Services/More dropdowns) rather than a single link guessed from several listed options:
+      - **Our Products**: Buy Properties → `/properties`; Sell Properties → `/sell/new`; Lease
+        Properties → `/lease/new`; Agent and Brokers → `/resources/broker`; Become an Affiliate
+        → dropdown (Developers/Channel Partners/Financial Funds/Financial Institutions); 
+        Restructured Sale and Divest Part of a Property → both `/sell/new` per the owner's own
+        literal instruction (neither has its own dedicated flow built yet — this just gives them
+        a real entry point into the generic Sell flow for now).
+      - **About Us**: What We Do → `/faq/what-is-unique`; Our Team → dropdown (Legal Agents/
+        Brokers & Agents/Finance Agent); Our Partners → dropdown (same 4 provider types as
+        Become an Affiliate).
+      - **Resources**: How It Works → `/faq/general`; Portfolio Investments → `/faq/finance`;
+        Learning Centre → `/faq`; Financing → `/resources/financial-fund` (that directory page
+        specifically also gained a "Go to Financial Institutions →" cross-link at its own
+        bottom, scoped to `type === 'financial-fund'` only, per item 19(iv)'s own instruction);
+        Bring Your Own Property → dropdown, **labeled exactly as the owner's own table literally
+        states** (Invest→`/properties`, Buy→`/sell/new`, Lease→`/lease/new`) — flagged here since
+        pairing the label "Buy" with a Sell-flow destination reads like it could be a source
+        typo (perhaps meaning "Sell"), but built to the literal wording rather than silently
+        reinterpreted; Fund Partners → dropdown (Financial Funds/Financial Institutions); FAQs
+        → `/faq` (already correct).
+      - **Services**: Legals → `/resources/legal`; Property Loans → `/resources/finance`;
+        Agent/Brokers → `/resources/broker`; Lease → `/lease/new`; Valuation →
+        `/resources/finance`; Innovative Financing → `/resources/finance` (previously pointed
+        at `/dashboard`).
+      - **Verified live**: every dropdown's exact item set confirmed via a real Playwright
+        hover (Become an Affiliate, Our Partners, Our Team, Bring Your Own Property, Fund
+        Partners all returned the correct options); "What We Do" click confirmed landing on
+        `/faq/what-is-unique`; the Financial-Fund directory's cross-link confirmed present and
+        correctly navigating to `/resources/financial-institution`.
+    - **Verified live overall** (disposable Postgres 16, created and torn down within this
+      build, real `php artisan serve` + real OTP registration/login via both curl cookie jars
+      and a real headless-Chromium session typing into the actual OTP boxes, zero console
+      errors throughout every check): the new migration ran clean; `php -l` clean on every
+      touched PHP file; `npm run build` clean (130 PWA precache entries, up from 128 — the new
+      `GuestContinue.vue` page). This is the full run-through the owner explicitly asked for
+      before any commit/push request.
+    - **2 items flagged as literal-but-possibly-worth-a-second-look** — both resolved by the
+      owner directly, same day:
+      - Item 15's "more 'all' option" — owner confirmed directly: "the sorting page... results
+        into listing of all properties... all selection windows means that only... scroll boxes
+        are available to filter. That is how it is planned." The plain, unfiltered `/properties`
+        link is correct as built; no change needed.
+      - "Bring Your Own Property"'s literal 3-item Invest/Buy/Lease dropdown — owner corrected
+        directly: "'bring your property' is for two purposes: Sell or Lease... hovering...
+        shall show two dropdown: 'Sell' or 'Lease'." **Fixed**: rebuilt as a 2-item dropdown
+        (Sell → `/sell/new`, Lease → `/lease/new`), the earlier literal 3-item version removed.
+      - **Real duplicate-tab bug found and fixed during this re-verification pass, not by
+        static review**: card 4's (Better Exit Strategies) single-page question showed
+        "...back to General..." twice — once from `Faq/Question.vue`'s own normal nav-row
+        fallback, once from the new items-4/5 breadcrumb row sitting right below it, since both
+        independently render a "back to field" tab whenever a question's very first page is
+        also its last. Fixed: the nav-row's plain "back to field" tab is now suppressed
+        whenever `wiLabel` is present (the breadcrumb row covers it instead) — re-verified live
+        that card 4 now shows exactly 3 unique tabs, card 1's multi-page question still shows
+        the breadcrumb correctly alongside "...more..." on a non-last page, card 3's special
+        flow is unaffected (still exactly 1 tab), and normal FAQ browsing with no `wi` param
+        still shows exactly its original single "back to field" tab (the new breadcrumb
+        correctly never leaks in without it).
+    - **Full item-by-item re-verification run** (fresh disposable Postgres 16, real
+      `php artisan serve`, real headless-Chromium Playwright, zero console errors): items 1-7,
+      11-15, and the full footer dropdown set were all re-confirmed live in one consolidated
+      pass after the owner's direct answers above, plus a final guest-lead-capture spot-check
+      (items 8/10) confirmed still working correctly after the rebuild.
+    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2. This
+      item sits on top of, and does not conflict with, item 41's own still-uncommitted
+      `/properties` public-route + filter-bar-rebuild fix from earlier the same day — both
+      touch overlapping files but were verified together in one working tree.
 
 ---
 

@@ -14,17 +14,20 @@
       </div>
 
       <div v-else class="list">
-        <div v-for="q in homeQuestions" :key="q.id" class="q-row" @click="router.visit(`/faq/${fieldSlug}/${q.id}`)">
+        <div v-for="q in homeQuestions" :key="q.id" class="q-row" @click="goQuestion(q.id)">
           {{ q.question }}
         </div>
         <!-- Cross-tagged questions appended after the home list, per the owner's own rule. -->
-        <div v-for="q in appendedQuestions" :key="q.id" class="q-row appended" @click="router.visit(`/faq/${fieldSlug}/${q.id}`)">
+        <div v-for="q in appendedQuestions" :key="q.id" class="q-row appended" @click="goQuestion(q.id)">
           {{ q.question }}
         </div>
       </div>
 
       <div class="back-row">
         <span class="back-tab" @click="router.visit('/faq')">...back to FAQ...</span>
+        <!-- Items 4/5, 23 Oct 2026: only shown when this page was reached via a why-invest
+             "Learn More" deep link. -->
+        <span v-if="wiLabel" class="back-tab" @click="router.visit('/#why')">...back to Why Invest WeGrowTogetherr ({{ wiLabel }})...</span>
       </div>
     </div>
   </AppLayout>
@@ -34,7 +37,11 @@
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-defineProps({ fieldSlug: String, fieldName: String, homeQuestions: Array, appendedQuestions: Array })
+const props = defineProps({ fieldSlug: String, fieldName: String, homeQuestions: Array, appendedQuestions: Array, wi: { type: String, default: null }, wiLabel: { type: String, default: null } })
+
+function goQuestion(id) {
+  router.visit(`/faq/${props.fieldSlug}/${id}` + (props.wi ? `?wi=${props.wi}` : ''))
+}
 </script>
 
 <style scoped>
@@ -50,11 +57,11 @@ defineProps({ fieldSlug: String, fieldName: String, homeQuestions: Array, append
 .list { max-width: 680px; }
 .q-row {
   background: #111; border: 1px solid #1e1e1e; border-radius: 10px;
-  padding: 14px 16px; margin-bottom: 8px; font-size: 13px; color: #ddd; cursor: pointer;
+  padding: 14px 16px; margin-bottom: 8px; font-size: 15px; color: #ddd; cursor: pointer;
 }
 .q-row:hover { border-color: #00f5d4; color: #fff; }
 .q-row.appended { border-left: 2px solid #00f5d4; }
-.back-row { margin-top: 24px; text-align: center; }
-.back-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back-row { margin-top: 24px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.back-tab { font-size: 13px; color: #00f5d4; cursor: pointer; font-weight: 700; }
 .back-tab:hover { text-decoration: underline; }
 </style>

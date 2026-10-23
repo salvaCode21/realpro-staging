@@ -45,6 +45,33 @@ class OtpController extends Controller
         // Clear session
         session()->forget('pending_phone');
 
+        // Owner's items 8/10 (23 Oct 2026): a guest who filled Sell/Lease Stage 1 without
+        // logging in gets that exact draft claimed the moment they do log in, from any entry
+        // point -- straight back into their own listing (the seller-mobile-verification OTP,
+        // not this login OTP) rather than a generic dashboard/profile-setup landing. Checked
+        // before profile-setup so resuming the thing they actually came to do isn't blocked on
+        // an unrelated step.
+        $pendingPropertyId = session('pending_guest_property_id');
+        if ($pendingPropertyId) {
+            $claimed = DB::table('properties')->where('id', $pendingPropertyId)->whereNull('seller_user_id')->exists();
+            if ($claimed) {
+                DB::table('properties')->where('id', $pendingPropertyId)->update([
+                    'seller_user_id' => $userModel->id, 'is_guest_lead' => false, 'updated_at' => now(),
+                ]);
+                session()->forget('pending_guest_property_id');
+
+                $sellerOtp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                DB::table('users')->where('id', $userModel->id)->update([
+                    'otp' => $sellerOtp, 'otp_expires_at' => now()->addMinutes(10), 'updated_at' => now(),
+                ]);
+                \Log::info("Seller listing OTP for property {$pendingPropertyId}: {$sellerOtp}");
+
+                return redirect()->route('sell.verify-otp', $pendingPropertyId)
+                    ->with('status', 'Welcome back! Verify your mobile to continue your listing.');
+            }
+            session()->forget('pending_guest_property_id');
+        }
+
         // Redirect based on profile completion
         if (!$user->city) {
             return redirect()->route('profile.setup');

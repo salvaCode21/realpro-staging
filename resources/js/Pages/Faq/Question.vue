@@ -21,8 +21,22 @@
 
         <div class="nav-row">
           <span v-if="!isLast" class="more-tab" @click="goPage(nextPage)">...more...</span>
-          <span v-else-if="backTarget === 'home'" class="back-tab" @click="router.visit('/')">...back to home...</span>
-          <span v-else class="back-tab" @click="router.visit(`/faq/${fieldSlug}`)">...back to {{ fieldName }}...</span>
+          <span v-else-if="backTarget === 'home'" class="back-tab" @click="router.visit(wiLabel ? '/#why' : '/')">{{ wiLabel ? `...back to Why Invest WeGrowTogetherr (${wiLabel})...` : '...back to home...' }}</span>
+          <!-- When reached via a why-invest deep link, the breadcrumb row below already covers
+               "back to field" on the last page -- skip the duplicate here (found and fixed
+               23 Oct 2026: card 4's last page was showing "back to General" twice). -->
+          <span v-else-if="!wiLabel" class="back-tab" @click="router.visit(`/faq/${fieldSlug}`)">...back to {{ fieldName }}...</span>
+        </div>
+
+        <!-- Items 4/5, 23 Oct 2026: on a page reached via a why-invest "Learn More" deep link,
+             every page (not just the last) also shows this breadcrumb back to the field, to
+             FAQ, and to the originating Why-Invest card. Skipped for the Seven-Steps special
+             flow (backTarget 'home') above, which already has its own single purpose-built tab
+             to the same destination. -->
+        <div v-if="wiLabel && backTarget !== 'home'" class="wi-row">
+          <span class="back-tab" @click="router.visit(`/faq/${fieldSlug}`)">...back to {{ fieldName }}...</span>
+          <span class="back-tab" @click="router.visit('/faq')">...back to FAQ...</span>
+          <span class="back-tab" @click="router.visit('/#why')">...back to Why Invest WeGrowTogetherr ({{ wiLabel }})...</span>
         </div>
       </div>
     </div>
@@ -37,10 +51,11 @@ const props = defineProps({
   fieldSlug: String, fieldName: String, questionId: String, question: String,
   page: Number, nextPage: { type: Number, default: null }, totalPages: Number, body: String,
   isLast: Boolean, backTarget: { type: String, default: 'field' },
+  wi: { type: String, default: null }, wiLabel: { type: String, default: null },
 })
 
 function goPage(p) {
-  router.visit(`/faq/${props.fieldSlug}/${props.questionId}?page=${p}`)
+  router.visit(`/faq/${props.fieldSlug}/${props.questionId}?page=${p}` + (props.wi ? `&wi=${props.wi}` : ''))
 }
 </script>
 
@@ -54,11 +69,13 @@ function goPage(p) {
 .back:hover { color: #00f5d4; }
 .title { font-size: 17px; font-weight: 900; color: #fff; }
 .content-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 22px; max-width: 680px; }
-.body { font-size: 13.5px; color: #ddd; line-height: 1.8; white-space: pre-line; margin: 0; }
+/* item 6, 23 Oct 2026: FAQ body copy made larger/easier to read */
+.body { font-size: 15.5px; color: #ddd; line-height: 1.85; white-space: pre-line; margin: 0; }
 .page-dots { display: flex; gap: 5px; margin-top: 20px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: #333; }
 .dot.active { background: #00f5d4; }
 .nav-row { margin-top: 24px; text-align: center; padding-top: 16px; border-top: 1px solid #1e1e1e; }
-.more-tab, .back-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.more-tab, .back-tab { font-size: 13px; color: #00f5d4; cursor: pointer; font-weight: 700; }
 .more-tab:hover, .back-tab:hover { text-decoration: underline; }
+.wi-row { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 </style>

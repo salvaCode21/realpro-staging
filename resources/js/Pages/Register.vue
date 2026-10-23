@@ -5,6 +5,9 @@
       <div class="glow2"></div>
 
       <div class="inner">
+        <!-- Item 7, 23 Oct 2026: "Join Us" shouldn't be a one-way door -- a visitor not ready
+             to commit yet can still get back to the landing page from here. -->
+        <div class="back-home" @click="router.visit('/')">← Back to Home</div>
         <div class="title">Create your<br><em>account</em></div>
         <div class="sub">Join India's co-ownership platform</div>
 
@@ -70,7 +73,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const focused = ref('')
@@ -119,6 +122,14 @@ const submit = () => {
   max-width: 380px;
   position: relative;
 }
+.back-home {
+  font-size: 12px;
+  color: #666;
+  cursor: pointer;
+  margin-bottom: 18px;
+  font-weight: 600;
+}
+.back-home:hover { color: #00f5d4; }
 .title {
   font-size: 32px;
   font-weight: 900;

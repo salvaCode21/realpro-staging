@@ -49,17 +49,45 @@ class PropertyController extends Controller
             $filterLabel = 'Featured Properties — Voting Underway';
         }
 
-        // Real sidebar filters matching the owner's own reference screenshot.
+        // Real filter-bar filters matching the owner's own reference screenshot (23 Oct 2026
+        // correction) -- Location is a fixed, curated list of this platform's real target
+        // markets (not a live distinct-city query, per the owner's own explicit spec), and
+        // Property Type's "Others" bucket also folds in the real 'industrial' column value so
+        // no listing silently disappears from every checkbox just because it isn't one of the
+        // 3 named categories.
         $cities = array_filter((array) $request->query('cities', []));
         if ($cities) $query->whereIn('city', $cities);
 
         $types = array_filter((array) $request->query('types', []));
-        if ($types) $query->whereIn('property_type', $types);
+        if ($types) {
+            $dbTypes = [];
+            foreach ($types as $t) {
+                if ($t === 'others') { $dbTypes[] = 'others'; $dbTypes[] = 'industrial'; }
+                else $dbTypes[] = $t;
+            }
+            $query->whereIn('property_type', array_unique($dbTypes));
+        }
 
         $priceMin = $request->query('price_min');
         $priceMax = $request->query('price_max');
         if ($priceMin !== null && $priceMin !== '') $query->where('expected_price_lacs', '>=', (float) $priceMin);
         if ($priceMax !== null && $priceMax !== '') $query->where('expected_price_lacs', '<=', (float) $priceMax);
+
+        // "More" dropdown -- added 23 Oct 2026 per the owner's own spec: On Lease / Completion
+        // Stage / Completion in 1 Year / Completion > 1 Year. Single-select, independent of the
+        // landing page's own `filter` param above (different mechanism, same underlying columns).
+        $more = $request->query('more');
+        if ($more === 'on_lease') {
+            $query->where('property_status', 'on_lease');
+        } elseif ($more === 'completion_stage') {
+            $query->where('property_status', 'under_construction');
+        } elseif ($more === 'completion_lt_1y') {
+            $query->whereNotNull('possession_date')
+                ->where('possession_date', '>=', now())
+                ->where('possession_date', '<=', now()->addYear());
+        } elseif ($more === 'completion_gt_1y') {
+            $query->whereNotNull('possession_date')->where('possession_date', '>', now()->addYear());
+        }
 
         $properties = $query->orderByDesc('created_at')->get()->map(fn($p) => $this->cardData($p));
 
@@ -81,17 +109,17 @@ class PropertyController extends Controller
             $properties = $properties->sortByDesc(fn($p) => $p['currently_on_lease'] ? 1 : 0)->values();
         }
 
-        $allCities = DB::table('properties')
-            ->where('admin_status', 'approved')->where('is_active', true)
-            ->whereNotNull('city')->distinct()->orderBy('city')->pluck('city');
-
         return Inertia::render('Properties/Browse', [
             'properties'  => $properties,
             'filterLabel' => $filterLabel,
-            'allCities'   => $allCities,
+            // Fixed, curated list per the owner's own spec (23 Oct 2026) -- these are this
+            // platform's real target markets, not a derived distinct-city query, so a city
+            // outside this list simply isn't offered as a quick filter (it still shows up
+            // under "All Location").
+            'allCities'   => ['New Delhi', 'Gurgaon', 'Noida', 'Mumbai'],
             'appliedFilters' => [
                 'cities' => array_values($cities), 'types' => array_values($types),
-                'price_min' => $priceMin, 'price_max' => $priceMax, 'sort' => $sort,
+                'price_min' => $priceMin, 'price_max' => $priceMax, 'sort' => $sort, 'more' => $more,
             ],
         ]);
     }

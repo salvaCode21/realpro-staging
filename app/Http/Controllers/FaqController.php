@@ -42,10 +42,24 @@ class FaqController extends Controller
         return Inertia::render('Faq/Index', ['fields' => $fields]);
     }
 
-    public function field(string $fieldSlug)
+    // Why-invest card slug <-> display label, for the "back to Why Invest WeGrowTogetherr
+    // ({card})" tabs added 23 Oct 2026 (owner's items 4/5) -- shown only when a page is reached
+    // via one of Landing.vue's 4 why-invest "Learn More" deep links (?wi=<slug>), never on
+    // normal FAQ browsing.
+    public const WI_LABELS = [
+        'small-to-big' => 'Small to Big',
+        'diversification' => 'Diversification',
+        'technological-advantage' => 'Technological Advantage',
+        'better-exit-strategies' => 'Better Exit Strategies',
+    ];
+
+    public function field(\Illuminate\Http\Request $request, string $fieldSlug)
     {
         $fieldName = self::FIELDS[$fieldSlug] ?? null;
         if (!$fieldName) abort(404);
+
+        $wi = $request->query('wi');
+        $wiLabel = self::WI_LABELS[$wi] ?? null;
 
         // The tag that pulls OTHER-field questions into this field's own listing. For every
         // field except "What is Unique" this is just the field's own name. "What is Unique"
@@ -82,6 +96,8 @@ class FaqController extends Controller
             'fieldName' => $fieldName,
             'homeQuestions' => $home->map($toRow)->values(),
             'appendedQuestions' => $appended->map($toRow)->values(),
+            'wi' => $wi,
+            'wiLabel' => $wiLabel,
         ]);
     }
 
@@ -91,6 +107,8 @@ class FaqController extends Controller
         if (!$fieldName) abort(404);
 
         $page = max(1, (int) $request->query('page', 1));
+        $wi = $request->query('wi');
+        $wiLabel = self::WI_LABELS[$wi] ?? null;
 
         $question = DB::table('faq_questions')->where('id', $questionId)->where('is_active', true)->first();
         if (!$question) abort(404);
@@ -131,6 +149,8 @@ class FaqController extends Controller
             'body' => $current->body ?? '',
             'isLast' => $isLast,
             'backTarget' => $backTarget,
+            'wi' => $wi,
+            'wiLabel' => $wiLabel,
         ]);
     }
 }

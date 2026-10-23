@@ -2,97 +2,125 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
+        <!-- Item 3, 23 Oct 2026: "Get Started"/"Invest" land here from the landing page -- this
+             page returns to that same page's own "Why Invest" section, not a bare home nav. -->
+        <a class="back-home" href="/#why">← Back to Home</a>
         <div class="title">Browse <em>Properties</em></div>
         <div v-if="filterLabel" class="filter-chip">{{ filterLabel }}
           <a class="clear-filter" @click="router.visit('/properties')">✕ Clear</a>
         </div>
       </div>
 
-      <div class="layout">
-        <!-- Sidebar filters -- matches the owner's own reference screenshot for the real
-             "sorting properties table" that "View all properties" links to (22 Oct 2026). -->
-        <aside class="sidebar">
-          <div class="filter-box">
-            <div class="filter-label">Location</div>
-            <input v-model="citySearch" class="filter-search" placeholder="Search city..." />
-            <div class="check-list">
-              <label class="check-row"><input type="checkbox" v-model="allLocationChecked" @change="toggleAllCities" /> All Location</label>
-              <label v-for="c in filteredCities" :key="c" class="check-row">
-                <input type="checkbox" :value="c" v-model="selectedCities" /> {{ c }}
-              </label>
-            </div>
-            <div class="filter-actions">
-              <a @click="selectedCities = []; citySearch = ''">Clear</a>
+      <!-- Horizontal filter bar (Location / Property Type / Filter by price / More, each a
+           dropdown button) -- rebuilt 23 Oct 2026 to match the owner's own reference screenshot
+           exactly, replacing the earlier vertical sidebar. Only one dropdown open at a time. -->
+      <div class="filter-bar">
+        <div class="filter-dd" :class="{ open: openDd === 'location' }">
+          <button class="filter-btn" @click="toggleDd('location')">
+            <span class="fb-label">Location</span>
+            <span class="fb-value" v-if="selectedCities.length">{{ selectedCities.join(', ') }}</span>
+            <span class="fb-arrow">▾</span>
+          </button>
+          <div v-if="openDd === 'location'" class="dd-panel">
+            <label class="check-row"><input type="checkbox" :checked="selectedCities.length === 0" @change="selectedCities = []" /> All Location</label>
+            <label v-for="c in allCities" :key="c" class="check-row">
+              <input type="checkbox" :value="c" v-model="selectedCities" /> {{ c }}
+            </label>
+            <div class="dd-actions">
+              <a @click="selectedCities = []">Clear</a>
               <button class="btn-apply" @click="applyFilters">Apply</button>
             </div>
           </div>
+        </div>
 
-          <div class="filter-box">
-            <div class="filter-label">Property Type</div>
-            <div class="check-list">
-              <label v-for="t in propertyTypes" :key="t" class="check-row">
-                <input type="checkbox" :value="t" v-model="selectedTypes" /> {{ typeLabel(t) }}
-              </label>
-            </div>
-            <div class="filter-actions">
+        <div class="filter-dd" :class="{ open: openDd === 'type' }">
+          <button class="filter-btn" @click="toggleDd('type')">
+            <span class="fb-label">Property Type</span>
+            <span class="fb-arrow">▾</span>
+          </button>
+          <div v-if="openDd === 'type'" class="dd-panel">
+            <label class="check-row"><input type="checkbox" :checked="selectedTypes.length === 0" @change="selectedTypes = []" /> All</label>
+            <label v-for="t in propertyTypes" :key="t" class="check-row">
+              <input type="checkbox" :value="t" v-model="selectedTypes" /> {{ typeLabel(t) }}
+            </label>
+            <div class="dd-actions">
               <a @click="selectedTypes = []">Clear</a>
               <button class="btn-apply" @click="applyFilters">Apply</button>
             </div>
           </div>
+        </div>
 
-          <div class="filter-box">
-            <div class="filter-label">Filter by price</div>
-            <div class="price-range">₹{{ priceMin }}L — ₹{{ priceMax }}L</div>
+        <div class="filter-dd" :class="{ open: openDd === 'price' }">
+          <button class="filter-btn" @click="toggleDd('price')">
+            <span class="fb-label">Filter by price</span>
+            <span class="fb-arrow">▾</span>
+          </button>
+          <div v-if="openDd === 'price'" class="dd-panel price-panel">
+            <div class="price-range">₹{{ priceMin }}L — ₹{{ priceMax >= 1000 ? '1Cr+' : priceMax + 'L' }}</div>
             <input type="range" min="0" max="1000" step="5" v-model.number="priceMin" class="slider" />
             <input type="range" min="0" max="1000" step="5" v-model.number="priceMax" class="slider" />
-            <div class="filter-actions">
+            <div class="dd-actions">
               <a @click="priceMin = 0; priceMax = 1000">Clear</a>
               <button class="btn-apply" @click="applyFilters">Apply</button>
             </div>
           </div>
-        </aside>
+        </div>
 
-        <div class="main">
-          <div class="toolbar">
-            <select v-model="sort" class="sort-select" @change="applyFilters">
-              <option value="">Default</option>
-              <option value="leased">Leased Property</option>
-              <option value="lease_period">Lease Period Remaining</option>
-              <option value="price">Price</option>
-              <option value="rent">Rent</option>
-            </select>
-            <div class="view-toggle">
-              <button :class="['view-btn', { active: view === 'grid' }]" @click="view = 'grid'">▦</button>
-              <button :class="['view-btn', { active: view === 'list' }]" @click="view = 'list'">☰</button>
+        <div class="filter-dd" :class="{ open: openDd === 'more' }">
+          <button class="filter-btn" @click="toggleDd('more')">
+            <span class="fb-label">More</span>
+            <span class="fb-arrow">▾</span>
+          </button>
+          <!-- Single-select quick filters, added 23 Oct 2026 per the owner's own spec. -->
+          <div v-if="openDd === 'more'" class="dd-panel more-panel">
+            <div v-for="o in moreOptions" :key="o.value" class="more-row" :class="{ active: more === o.value }" @click="selectMore(o.value)">
+              {{ o.label }}
+            </div>
+            <div class="dd-actions">
+              <a @click="more = ''; applyFilters()">Clear</a>
             </div>
           </div>
-
-          <div v-if="properties.length" :class="['prop-grid', view]">
-            <div v-for="p in properties" :key="p.id" class="card" @click="router.visit(`/properties/${p.id}`)">
-              <div class="photo">
-                <div class="badge">{{ typeLabel(p.property_type) }}</div>
-                <!-- Visual only, no backing wishlist table/persistence -- not a real feature,
-                     just matching the reference's own card layout. -->
-                <div class="heart" @click.stop>♡</div>
-                <div class="overlay-label">{{ p.property_sub_type || typeLabel(p.property_type) }}<span v-if="p.area_sqft"> / {{ p.area_sqft }} Sqft</span></div>
-              </div>
-              <div class="body">
-                <div class="loc-price-row">
-                  <div class="loc"><strong>Location:</strong> {{ p.city || '—' }}</div>
-                  <div class="price" v-if="p.expected_price_lacs">₹{{ p.expected_price_lacs }}L</div>
-                </div>
-                <div class="status-row"><strong>Status:</strong> {{ p.status_label }}</div>
-                <div class="bottom-row">
-                  <div class="rating" v-if="p.admin_rating">★ {{ p.admin_rating }}</div>
-                  <div class="sold-out" v-if="p.total_bid_pct > 0">Fraction Sold Out {{ p.total_bid_pct }}%</div>
-                  <button class="btn-details" @click.stop="router.visit(`/properties/${p.id}`)">See Details</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-else class="empty-state">No properties listed yet.</div>
         </div>
       </div>
+
+      <div class="toolbar">
+        <select v-model="sort" class="sort-select" @change="applyFilters">
+          <option value="">Default</option>
+          <option value="leased">Leased Property</option>
+          <option value="lease_period">Lease Period Remaining</option>
+          <option value="price">Price</option>
+          <option value="rent">Rent</option>
+        </select>
+        <div class="view-toggle">
+          <button :class="['view-btn', { active: view === 'grid' }]" @click="view = 'grid'">▦</button>
+          <button :class="['view-btn', { active: view === 'list' }]" @click="view = 'list'">☰</button>
+        </div>
+      </div>
+
+      <div v-if="properties.length" :class="['prop-grid', view]">
+        <div v-for="p in properties" :key="p.id" class="card" @click="router.visit(`/properties/${p.id}`)">
+          <div class="photo">
+            <div class="badge">{{ typeLabel(p.property_type) }}</div>
+            <!-- Visual only, no backing wishlist table/persistence -- not a real feature,
+                 just matching the reference's own card layout. -->
+            <div class="heart" @click.stop>♡</div>
+            <div class="overlay-label">{{ p.property_sub_type || typeLabel(p.property_type) }}<span v-if="p.area_sqft"> / {{ p.area_sqft }} Sqft</span></div>
+          </div>
+          <div class="body">
+            <div class="loc-price-row">
+              <div class="loc"><strong>Location:</strong> {{ p.city || '—' }}</div>
+              <div class="price" v-if="p.expected_price_lacs">₹{{ p.expected_price_lacs }}L</div>
+            </div>
+            <div class="status-row"><strong>Status:</strong> {{ p.status_label }}</div>
+            <div class="bottom-row">
+              <div class="rating" v-if="p.admin_rating">★ {{ p.admin_rating }}</div>
+              <div class="sold-out" v-if="p.total_bid_pct > 0">Fraction Sold Out {{ p.total_bid_pct }}%</div>
+              <button class="btn-details" @click.stop="router.visit(`/properties/${p.id}`)">See Details</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-else class="empty-state">No properties listed yet.</div>
     </div>
   </AppLayout>
 </template>
@@ -101,7 +129,6 @@
 import { ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
-import { computed } from 'vue'
 
 const props = defineProps({
   properties: { type: Array, default: () => [] },
@@ -110,24 +137,38 @@ const props = defineProps({
   appliedFilters: { type: Object, default: () => ({}) },
 })
 
-const propertyTypes = ['residential', 'commercial', 'industrial', 'others']
+// Order per the owner's own spec: "All, Commercial, residential, Others" -- 'others' here also
+// covers the real 'industrial' column value server-side, so no listing is ever unreachable from
+// every checkbox.
+const propertyTypes = ['commercial', 'residential', 'others']
 function typeLabel(t) {
   return { residential: 'Residential', commercial: 'Commercial', industrial: 'Industrial', others: 'Others' }[t] || t
 }
 
-const citySearch = ref('')
-const selectedCities = ref([...(props.appliedFilters.cities || [])])
-const allLocationChecked = ref(selectedCities.value.length === 0)
-const filteredCities = computed(() => props.allCities.filter(c => c.toLowerCase().includes(citySearch.value.toLowerCase())))
-function toggleAllCities() {
-  if (allLocationChecked.value) selectedCities.value = []
+const moreOptions = [
+  { value: 'on_lease', label: 'On Lease' },
+  { value: 'completion_stage', label: 'Completion Stage' },
+  { value: 'completion_lt_1y', label: 'Completion in 1 Year' },
+  { value: 'completion_gt_1y', label: 'Completion > 1 Year' },
+]
+
+const openDd = ref(null)
+function toggleDd(name) {
+  openDd.value = openDd.value === name ? null : name
 }
 
+const selectedCities = ref([...(props.appliedFilters.cities || [])])
 const selectedTypes = ref([...(props.appliedFilters.types || [])])
 const priceMin = ref(props.appliedFilters.price_min ? Number(props.appliedFilters.price_min) : 0)
 const priceMax = ref(props.appliedFilters.price_max ? Number(props.appliedFilters.price_max) : 1000)
 const sort = ref(props.appliedFilters.sort || '')
+const more = ref(props.appliedFilters.more || '')
 const view = ref('grid')
+
+function selectMore(v) {
+  more.value = v
+  applyFilters()
+}
 
 function applyFilters() {
   const params = new URLSearchParams()
@@ -136,6 +177,8 @@ function applyFilters() {
   if (priceMin.value > 0) params.set('price_min', priceMin.value)
   if (priceMax.value < 1000) params.set('price_max', priceMax.value)
   if (sort.value) params.set('sort', sort.value)
+  if (more.value) params.set('more', more.value)
+  openDd.value = null
   router.visit(`/properties?${params.toString()}`)
 }
 </script>
@@ -143,27 +186,35 @@ function applyFilters() {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
+.back-home { display: inline-block; font-size: 12px; color: #666; text-decoration: none; cursor: pointer; margin-bottom: 8px; font-weight: 600; }
+.back-home:hover { color: #00f5d4; }
 .title { font-size: 20px; font-weight: 900; color: #fff; }
 .title em { font-style: normal; color: #00f5d4; }
 .filter-chip { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; background: rgba(0,245,212,.08); border: 1px solid rgba(0,245,212,.3); color: #00f5d4; font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 20px; }
 .clear-filter { color: #888; font-size: 11px; cursor: pointer; font-weight: 600; }
 .clear-filter:hover { color: #fff; }
 
-.layout { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: start; }
-.sidebar { display: flex; flex-direction: column; gap: 14px; }
-.filter-box { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; }
-.filter-label { font-size: 11px; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
-.filter-search { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; color: #fff; border-radius: 6px; padding: 7px 10px; font-size: 12px; margin-bottom: 8px; box-sizing: border-box; }
-.check-list { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; margin-bottom: 10px; }
-.check-row { font-size: 12px; color: #ccc; display: flex; align-items: center; gap: 6px; }
-.filter-actions { display: flex; justify-content: space-between; align-items: center; }
-.filter-actions a { font-size: 11px; color: #888; cursor: pointer; }
-.filter-actions a:hover { color: #fff; }
+.filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; position: relative; z-index: 20; }
+.filter-dd { position: relative; }
+.filter-btn { display: flex; align-items: center; gap: 8px; background: #111; border: 1px solid #1e1e1e; color: #ddd; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.filter-dd.open .filter-btn { border-color: #00f5d4; color: #fff; }
+.fb-label { white-space: nowrap; }
+.fb-value { color: #00f5d4; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-arrow { color: #666; font-size: 10px; }
+.dd-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 220px; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 6px; }
+.check-row { font-size: 12.5px; color: #ccc; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.dd-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e1e1e; }
+.dd-actions a { font-size: 11px; color: #888; cursor: pointer; }
+.dd-actions a:hover { color: #fff; }
 .btn-apply { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 6px; padding: 6px 14px; font-size: 11px; font-weight: 800; cursor: pointer; }
-.price-range { font-size: 12px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; }
+.price-panel { min-width: 240px; }
+.price-range { font-size: 13px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; }
 .slider { width: 100%; margin-bottom: 4px; }
+.more-panel { min-width: 200px; padding: 8px; }
+.more-row { font-size: 12.5px; color: #ccc; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.more-row:hover { background: #1a1a1a; }
+.more-row.active { background: rgba(0,245,212,.12); color: #00f5d4; font-weight: 700; }
 
-.main { min-width: 0; }
 .toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 14px; }
 .sort-select { background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
 .view-toggle { display: flex; gap: 4px; }
@@ -195,8 +246,8 @@ function applyFilters() {
 .empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
 
 @media (max-width: 860px) {
-  .layout { grid-template-columns: 1fr; }
-  .sidebar { flex-direction: row; flex-wrap: wrap; }
-  .filter-box { flex: 1; min-width: 160px; }
+  .filter-bar { gap: 8px; }
+  .filter-btn { padding: 8px 10px; font-size: 11.5px; }
+  .fb-value { display: none; }
 }
 </style>
