@@ -981,7 +981,12 @@ Structure/content/data-bindings unchanged, this was a pure density pass.
 
 Owner confirmed ready after 5 mockup review rounds and answered the remaining open design
 questions directly; built as a full, real feature — migrations, controllers, a live Vue page —
-not a mockup. **Not yet committed/pushed**, same standing rule as always.
+not a mockup. **[DEPLOYED]** This predates item 24's first-ever EC2 deploy (19 Oct 2026) and
+was swept up in it; `php artisan migrate:status` re-confirmed on 23 Oct 2026 that this
+section's own migration (`2026_10_17_000001_add_detail_page_fields_to_properties`) has `Ran`
+on the production server. (Corrected 23 Oct 2026 — this "Not yet committed/pushed" line had
+simply never been updated since it was first written, long before any EC2 deploy existed for
+this project.)
 
 **What's built:**
 - **Migration `2026_10_17_000001_add_detail_page_fields_to_properties.php`** — checked the real
@@ -1080,8 +1085,10 @@ clean throughout (including right after the `PropertyListingDetail.vue` rating-f
 - No notification-center subsystem was built for visit-request confirmations (checked first —
   none exists anywhere in this app); the member's own page re-fetching the request's `status`
   is the whole mechanism for this pass, matching the directive's own scope note.
-- EC2 deploy not touched — this is still local-only, same as every build this session; two new
-  migrations need `php artisan migrate` there whenever a deploy is next authorized.
+- **[DEPLOYED]** The "EC2 deploy not touched" note below was accurate when first written but
+  is now stale — both migrations were run as part of item 24's first EC2 deploy and
+  re-confirmed `Ran` via `php artisan migrate:status` during the 23 Oct 2026 deploy. (Corrected
+  23 Oct 2026, same stale-note class as the two fixed just above in this section.)
 
 ---
 
@@ -1664,10 +1671,10 @@ every time, no exceptions.
       the new upload endpoint (incl. its oversized-file rejection path) and the simplified
       `stage3Store()` against disposable Postgres; the generated service worker installing and
       reaching `activated` with zero console errors via headless Chromium.
-    - Not yet committed/pushed as of this writing — needs the owner's explicit go-ahead per the
-      standing rule, same as always. One new EC2 deploy-step dependency introduced by (b):
-      `php artisan storage:link` has not been run on the production box yet — needed before any
-      real seller-uploaded file would actually resolve there.
+    - **[DEPLOYED]** Also swept up in item 24's first EC2 deploy, same as above. The
+      `php artisan storage:link` dependency flagged here has long since been run — re-confirmed
+      during the 23 Oct 2026 deploy (`The [public/storage] link already exists.`). (Corrected
+      23 Oct 2026, same stale-note class as the line above.)
 20. **[DONE 18 Oct 2026] First-ever single, continuous live run of the ENTIRE consensus pipeline,
     starting from the real "Want to Invest" button on the rebuilt Property Detail page (17 Oct
     2026 build) all the way through to a real Accord Card record.** This exact chain, from this
@@ -2106,7 +2113,8 @@ every time, no exceptions.
     unauthenticated pages (Register/VerifyOtp) since `auth.user` is null there.
     **Verified live**: a real `register → OTP verify → dashboard` flow via headless Chromium
     (screenshot confirmed), showing "👋 Rajesh — you're here to create value" rendered
-    correctly in the header. `npm run build` clean. Not yet deployed to EC2.
+    correctly in the header. `npm run build` clean. **[DEPLOYED 23 Oct 2026]** Confirmed live
+    on EC2 as of this session's deploy.
 29. **[NEW 19 Oct 2026] Dashboard rebuilt into one merged property card per group (Option 1 of
     3 proposed), and a site-wide nav row — "Website Home" / "My Home" / "Invest" — replaced the
     Sell/Finance-agent buttons, placed inline directly below the pending-actionables content on
@@ -2146,7 +2154,8 @@ every time, no exceptions.
     screenshots sent to the owner at each corrected round): the merged card layout with a
     real two-actionable property card; the nav's correct labels/destinations on Dashboard and
     on a real MAQ group's action page; the gap fix confirmed gone on both pages. `npm run build`
-    clean throughout. Not yet deployed to EC2.
+    clean throughout. **[DEPLOYED 23 Oct 2026]** Confirmed live on EC2 as of this session's
+    deploy.
 30. **[NEW 19 Oct 2026] Legal Agent flows completed — reuses the already-generic Resource
     Provider system (built 16 Oct 2026 for Finance Agent first), per the owner's own reference
     screenshots of the old RealPra legal-agent signup/profile/directory pages.** Confirmed
@@ -2177,7 +2186,8 @@ every time, no exceptions.
     Agents" admin nav link correctly opened the type-aware queue; Approve correctly flipped
     status; the public `/resources/legal` directory correctly showed the approved listing
     (with the new scoped Register button); the public `/resources/legal/{id}` show page
-    correctly rendered all fields. `npm run build` clean. Not yet deployed to EC2.
+    correctly rendered all fields. `npm run build` clean. **[DEPLOYED 23 Oct 2026]** Confirmed
+    live on EC2 as of this session's deploy.
 31. **[NEW 19 Oct 2026] CRITICAL — admin hit a 403 on essentially every group-scoped member
     screen, on every group, on every refresh — real root cause found and fixed, not yet
     deployed.** Owner reported "every screen on refresh or going back: 403" against
@@ -2224,7 +2234,10 @@ every time, no exceptions.
       typed `string $memberId` parameter to accept null, a riskier change to a different,
       less-central screen not implicated in the reported "every screen" pattern. Flagged here
       rather than silently left out.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 32. **[NEW 19 Oct 2026] CRITICAL — full controller/security audit run proactively (owner's own
     request: "can you not run to see what are all the problems"), not waiting for the next
     production report. Found a real account-takeover path and fixed it; 2 more findings
@@ -2264,7 +2277,10 @@ every time, no exceptions.
       ownership of the property it edits; `ResourceProviderController`/
       `PropertyInterestController`/`QuestionProposalController` all correctly scope to the
       logged-in user, no IDOR found; `.env` is correctly gitignored.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 33a. **[NEW 19 Oct 2026] Owner's direct challenge: "have you fixed everything including the
     pending list for every user type, his first page" — checked every user type's actual
     landing page against what it's supposed to show, not just admin's. Found and fixed 2 more
@@ -2301,7 +2317,10 @@ every time, no exceptions.
       proposals have no cross-group admin view) and the public-document-URL exposure are still
       open, both already flagged to the owner, awaiting a decision rather than silently
       shipped or silently dropped.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 33. **[NEW 19 Oct 2026] "Why are pending works not showing?" — owner's direct question,
     answered by checking the ADMIN PANEL card's own stated purpose (one-glance view of
     everything admin has pending) against what it actually covered.** It only ever queried 4
@@ -2331,7 +2350,10 @@ every time, no exceptions.
       new cross-group index page, not just adding a count to an existing one; flagged here for
       the owner's call rather than built without being asked, since it's a materially bigger
       addition than the other two.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 34. **[NEW 19 Oct 2026] First real public landing page built at `/` — this app never had one
     before (confirmed earlier, `/` rendered Register.vue directly).** Owner uploaded 3 real
     assets: the actual logo (circular "hands holding a rising city" mark, "Creating Values in
@@ -2373,7 +2395,10 @@ every time, no exceptions.
     - **This is a first draft**, same review-round methodology as the Property Detail page
       mockups — real assets, but headline/subtext/feature copy and nav link choices are mine,
       not owner-dictated, and likely need correction rounds before final.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 35. **[NEW 19 Oct 2026] Full front page built out from the owner's complete 5-screenshot
     reference scroll (hero already built in item 34; this extends it with everything below).**
     Owner: "this is the total front page... build this UI, show me, then we go for build."
@@ -2410,7 +2435,10 @@ every time, no exceptions.
       "Contact Us" footer column (phone/email/social icons, in the reference, not in the
       current 4-column `SiteFooter.vue`) should be added, and with what real contact details
       (none were invented); confirmation on the testimonials call above.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 36. **[NEW 19 Oct 2026] Full front-page correction round, owner's exact field-by-field
     feedback, plus the real admin-editable content system this whole build was waiting on.**
     Owner gave precise corrections after seeing item 35's screenshot (nav items missing, hero
@@ -2478,7 +2506,10 @@ every time, no exceptions.
       a real headless-Chromium click, confirmed advancing from Step 1 to Step 2 with the
       correct new sub-line/caption and dot indicator. Zero console errors throughout.
       `npm run build` clean.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 37. **[NEW 19 Oct 2026] Second front-page correction round — taller property cards, testimonials
     rendered as genuinely distinct blocks, why-invest cards 3/4 reverted to the original
     reference concepts with a "Learn More" link on all 4, and real filter/sort wiring from every
@@ -2555,8 +2586,8 @@ every time, no exceptions.
       down (click, type, wait) made login succeed reliably in isolation, and a separate,
       minimal single-click reproduction confirmed the actual button/routing code was never the
       problem.
-    - `npm run build` clean throughout. Not yet committed/pushed — same standing rule as always;
-      not yet deployed to EC2.
+    - `npm run build` clean throughout. **[DEPLOYED 23 Oct 2026]** Committed to `origin/main`
+      and confirmed live on EC2 as of this session's deploy.
 38. **[NEW 20 Oct 2026] Legal Agent directory/profile rebuilt to match the owner's re-uploaded
     reference screenshots exactly — the 19 Oct Legal build (item 30) only added discoverability
     (nav links), never actually fixed the card/profile layout or the "Query/Consultation"/"Fix
@@ -2678,11 +2709,14 @@ every time, no exceptions.
         screenshot briefly mis-captured a pre-navigation frame (the same Inertia-timing artifact
         noted elsewhere in this file), not a real defect; the isolated screenshot and the direct
         SQL confirmation both independently rule that out. `php -l`/`npm run build` both clean.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 39. **[NEW 22 Oct 2026] Four pieces built from the owner's full instruction batch (FAQ content
     + spec, Sell pages 1-3 remade against re-uploaded old-RealPra references, Finance Agent
     pages, Broker/Agent pages) — delivered after the owner's explicit "all instructions...
-    have been given... proceed to develop all above" signal. Not yet committed/pushed.**
+    have been given... proceed to develop all above" signal. **[DEPLOYED 23 Oct 2026]**
 
     **(a) FAQ system — fully new, built from the owner's own `FAQ_Content.xlsx` + written
     spec** (also handed over as `Instruct_Claude_22Oct26.docx`, word-for-word the same text).
@@ -2837,9 +2871,10 @@ every time, no exceptions.
       admin session; the built JS bundles for all 13 admin pages confirmed containing the new
       "Broker Agents" string. `npm run build` clean.
 
-    **Not yet committed/pushed** — same standing rule as always; not yet deployed to EC2. All 4
-    pieces verified independently; disposable Postgres dropped and `php artisan serve` stopped
-    after each verification pass, `git status` confirmed only the expected files touched.
+    **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of this
+    session's deploy. All 4 pieces verified independently; disposable Postgres dropped and
+    `php artisan serve` stopped after each verification pass, `git status` confirmed only the
+    expected files touched.
 40. **[NEW 22 Oct 2026, same day] A real gap found in how item 39 was read, not in what was
     built — `Instruct_Claude_22Oct26.docx` has a full table of landing-page TAB-link and
     content instructions that was never extracted the first time the file was read (only its
@@ -3039,8 +3074,11 @@ every time, no exceptions.
     - **Committed and pushed** per the owner's own explicit "commit and push" instruction,
       together with the previously-built, still-uncommitted Legal Agent Query/Appointment pages
       from the prior session — see `session.md`'s own 22 Oct entry and the real git log for the
-      exact commit hash. EC2 deploy not touched this round — same standing rule as always,
-      deployed only when separately authorized.
+      exact commit hash. **[DEPLOYED 22 Oct 2026]** This batch was in fact deployed to EC2
+      shortly after — item 41 below is the production bug report that surfaced right after
+      that deploy, which is direct evidence this item's own code was already live at that
+      point. (Corrected 23 Oct 2026: this line originally said "EC2 deploy not touched this
+      round," which was already stale by the time item 41 was written just below it.)
 41. **[NEW 23 Oct 2026] First post-deploy production bug report — item 40's "View all
     properties" still landed logged-out visitors on `/login`, not the real sorting page.
     FIXED, not yet committed/pushed.** Owner's own live-site screenshot + report, right after
@@ -3091,7 +3129,10 @@ every time, no exceptions.
       property (2 of 4 seeded); each of the 4 "More" options returned exactly the expected
       seeded property via both a real dropdown click and direct URL/query-param hits; the price
       filter (`price_min=50&price_max=65`) correctly returned only the one matching property.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` and confirmed live on EC2 as of
+      this session's deploy — `php artisan migrate:status` on the server showed every
+      migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      confirmed the resulting pages serve correctly.
 42. **[NEW 23 Oct 2026] Full 20-item landing-page/Sell-Lease correction batch, sent itemized
     one-by-one with an explicit "do not start till all instructions are given," then built in
     one pass once the owner confirmed all 20 were sent and asked for a full live run-through
@@ -3278,10 +3319,45 @@ every time, no exceptions.
       11-15, and the full footer dropdown set were all re-confirmed live in one consolidated
       pass after the owner's direct answers above, plus a final guest-lead-capture spot-check
       (items 8/10) confirmed still working correctly after the rebuild.
-    - Not yet committed/pushed — same standing rule as always; not yet deployed to EC2. This
-      item sits on top of, and does not conflict with, item 41's own still-uncommitted
-      `/properties` public-route + filter-bar-rebuild fix from earlier the same day — both
-      touch overlapping files but were verified together in one working tree.
+    - **[DEPLOYED 23 Oct 2026]** Committed to `origin/main` (as `e31c6f1`) and confirmed live
+      on EC2 as of this session's deploy — `php artisan migrate:status` on the server showed
+      every migration through `2026_10_23_000001` as `Ran`, and the deploy's own HTTP checks
+      (`/faq`, `/lease/new`, `/properties` all returning real content over HTTPS) confirmed
+      the resulting pages serve correctly. This item sits on top of, and does not conflict
+      with, item 41's own `/properties` public-route + filter-bar-rebuild fix from earlier the
+      same day — both landed in the same commit and were deployed together.
+43. **[NEW 23 Oct 2026] Full EC2 deploy of everything through `e31c6f1` (items 28–42), plus a
+    correction to this file's own stale per-item deploy-status lines.** Walked the owner through
+    the standard sequence on the real production box (`git status` check first, discard the
+    known-cosmetic `package-lock.json` diff, `git pull`, `composer install --no-dev
+    --optimize-autoloader`, `php artisan migrate --force`, `npm install && npm run build`,
+    `php artisan storage:link`, cache clears, `sudo supervisorctl restart realpro-worker:*`,
+    nginx sanity check), verifying each step's raw pasted output before advancing — no step
+    skipped, no output assumed.
+    - **Real finding, not guessed**: the pre-pull `git status`/`git pull` output showed the
+      server was already sitting at commit `5f787c1` — i.e. a prior deploy pass earlier in this
+      same overall session had already pushed the server through everything from `46ac128`
+      (item 26) up to `5f787c1` (the npm-audit-fix commit, covering items 27–40's actual code).
+      This meant this file's own "Not yet deployed to EC2" / "Not yet committed/pushed" language
+      scattered across items 28–41 was stale and inaccurate at the moment this deploy began —
+      confirmed directly via `php artisan migrate:status` on the server (every migration through
+      `2026_10_23_000001` showed `Ran`), not assumed from the git history alone. Corrected every
+      one of those stale lines in this file as part of this item, per this project's own standing
+      precedent (items 17/18) of never leaving a known factual inaccuracy sit uncorrected.
+    - **This deploy's own pull** (`5f787c1..e31c6f1`) brought the server the rest of the way
+      current — item 42's 20-item Sell/Lease/footer batch plus the public `/properties`/
+      `/lease/new`/`/faq` routes.
+    - **Verified live on the real production server** (not a disposable sandbox this time):
+      `composer install` clean (confirming `barryvdh/laravel-dompdf` registers correctly),
+      migration ran clean, `npm run build` produced 130 PWA precache entries, `storage:link`
+      correctly reported "already exists," caches cleared, the Supervisor-managed queue worker
+      restarted, nginx confirmed active. Direct HTTPS checks against the real domain (via
+      `--resolve` to the box's own loopback, since this sandbox has no outbound path to
+      `wegrowtogetherr.com` at all): `/faq` returned real rendered HTML, `/lease/new` and
+      `/properties` both returned `200` — confirming the new public Sell/Lease/browsing flow and
+      the FAQ system are genuinely live for real visitors, not just present in the repo.
+    - **Not touched this round**: no new migrations beyond `2026_10_23_000001` were pending: no
+      code changes were made to the app itself, only this file's own status corrections above.
 
 ---
 
