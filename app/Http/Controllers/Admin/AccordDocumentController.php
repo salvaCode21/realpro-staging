@@ -83,11 +83,10 @@ class AccordDocumentController extends Controller
 
         $pdf = Pdf::loadView('pdf.consensus-record', $data);
         $path = "accord-documents/{$groupId}/consensus-record.pdf";
-        Storage::disk('public')->put($path, $pdf->output());
-        $url = Storage::disk('public')->url($path);
+        Storage::disk('local')->put($path, $pdf->output());
 
         DB::table('accord_records')->where('group_id', $groupId)->update([
-            'charter_pdf_url' => $url,
+            'charter_pdf_url' => $this->secureAccordUrl($groupId, 'consensus-record.pdf'),
             'pdf_generated_at' => now(),
             'pdf_generated_by' => $admin->id,
             'updated_at' => now(),

@@ -93,8 +93,8 @@ class GroupDocumentController extends Controller
 
         $docUrl = null;
         if ($request->hasFile('company_registration_doc')) {
-            $path = $request->file('company_registration_doc')->store("accord-documents/{$groupId}/deal", 'public');
-            $docUrl = Storage::disk('public')->url($path);
+            $path = $request->file('company_registration_doc')->store("accord-documents/{$groupId}/deal", 'local');
+            $docUrl = $this->secureAccordUrl($groupId, Str::after($path, "accord-documents/{$groupId}/"));
         }
 
         $existing = DB::table('group_deal_records')->where('group_id', $groupId)->first();
@@ -151,11 +151,10 @@ class GroupDocumentController extends Controller
 
         $pdf = Pdf::loadView('pdf.deal-record', $data);
         $path = "accord-documents/{$groupId}/deal-record.pdf";
-        Storage::disk('public')->put($path, $pdf->output());
-        $url = Storage::disk('public')->url($path);
+        Storage::disk('local')->put($path, $pdf->output());
 
         DB::table('group_deal_records')->where('group_id', $groupId)->update([
-            'pdf_url' => $url, 'pdf_generated_at' => now(), 'updated_at' => now(),
+            'pdf_url' => $this->secureAccordUrl($groupId, 'deal-record.pdf'), 'pdf_generated_at' => now(), 'updated_at' => now(),
         ]);
     }
 
@@ -199,8 +198,8 @@ class GroupDocumentController extends Controller
             'registration_number' => 'nullable|string|max:100',
         ]);
 
-        $path = $request->file('registration_proof')->store("accord-documents/{$groupId}/registration", 'public');
-        $url = Storage::disk('public')->url($path);
+        $path = $request->file('registration_proof')->store("accord-documents/{$groupId}/registration", 'local');
+        $url = $this->secureAccordUrl($groupId, Str::after($path, "accord-documents/{$groupId}/"));
 
         DB::table('group_registration_records')->insert([
             'id' => Str::uuid()->toString(),
@@ -225,10 +224,10 @@ class GroupDocumentController extends Controller
 
         $pdf = Pdf::loadView('pdf.registration-record', $data);
         $pdfPath = "accord-documents/{$groupId}/registration-record.pdf";
-        Storage::disk('public')->put($pdfPath, $pdf->output());
+        Storage::disk('local')->put($pdfPath, $pdf->output());
 
         DB::table('group_registration_records')->where('group_id', $groupId)->update([
-            'pdf_url' => Storage::disk('public')->url($pdfPath), 'pdf_generated_at' => now(), 'updated_at' => now(),
+            'pdf_url' => $this->secureAccordUrl($groupId, 'registration-record.pdf'), 'pdf_generated_at' => now(), 'updated_at' => now(),
         ]);
 
         return back()->with('status', 'Registration proof uploaded and record generated.');
@@ -298,7 +297,7 @@ class GroupDocumentController extends Controller
             $data['signatures'] = $this->signaturesFor($groupId, 'consensus_record');
             $pdf = Pdf::loadView('pdf.consensus-record', $data);
             $path = "accord-documents/{$groupId}/consensus-record.pdf";
-            Storage::disk('public')->put($path, $pdf->output());
+            Storage::disk('local')->put($path, $pdf->output());
         } elseif ($documentType === 'deal_record') {
             $deal = DB::table('group_deal_records')->where('group_id', $groupId)->first();
             if (!$deal?->pdf_generated_at) return;
@@ -312,7 +311,21 @@ class GroupDocumentController extends Controller
             $data['signatures'] = $this->signaturesFor($groupId, 'registration_record');
             $pdf = Pdf::loadView('pdf.registration-record', $data);
             $path = "accord-documents/{$groupId}/registration-record.pdf";
-            Storage::disk('public')->put($path, $pdf->output());
+            Storage::disk('local')->put($path, $pdf->output());
         }
+    }
+
+    // Still Open #32(a) fix -- the only way to reach any of these files now. Reuses the exact
+    // same actorRole() gate every other screen in this controller uses (admin/seller/active
+    // member), re-checked on every single download, not just once when the page first renders.
+    public function download(string $groupId, string $path)
+    {
+        $this->actorRole($groupId);
+
+        if (str_contains($path, '..')) abort(404);
+        $diskPath = "accord-documents/{$groupId}/{$path}";
+        if (!Storage::disk('local')->exists($diskPath)) abort(404);
+
+        return Storage::disk('local')->response($diskPath);
     }
 }

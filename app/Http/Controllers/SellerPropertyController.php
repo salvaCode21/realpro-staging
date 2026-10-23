@@ -42,8 +42,38 @@ class SellerPropertyController extends Controller
             abort(422, "Invalid file type for {$kind}: .{$ext}");
         }
 
-        $path = $file->store("seller-uploads/{$propertyId}/{$subdir}", 'public');
+        // Still Open #32(a), 23 Oct 2026 -- "documents" (ownership papers, title deeds etc.)
+        // are sensitive even after a listing is approved and goes public; "media" (photos/
+        // video) are deliberately meant to be public once approved (shown on the real
+        // browse/discover pages), so only "documents" moves to the private disk here.
+        $disk = $subdir === 'documents' ? 'local' : 'public';
+        $path = $file->store("seller-uploads/{$propertyId}/{$subdir}", $disk);
+
+        if ($disk === 'local') {
+            return route('sell.documents.file', [
+                'propertyId' => $propertyId,
+                'path' => Str::after($path, "seller-uploads/{$propertyId}/documents/"),
+            ]);
+        }
         return Storage::disk('public')->url($path);
+    }
+
+    // Still Open #32(a) fix -- the only way to reach a seller's uploaded ownership/legal
+    // documents now; re-checks admin-or-owner on every single request, not just once at
+    // upload time. Admin needs this for the listing-review screen (PropertyListingDetail.vue);
+    // the seller needs it for their own re-view -- nobody else.
+    public function downloadDocument(string $propertyId, string $path)
+    {
+        $property = DB::table('properties')->where('id', $propertyId)->first();
+        if (!$property) abort(404);
+        $user = Auth::user();
+        if (!$user->is_admin && $property->seller_user_id !== $user->id) abort(403);
+
+        if (str_contains($path, '..')) abort(404);
+        $diskPath = "seller-uploads/{$propertyId}/documents/{$path}";
+        if (!Storage::disk('local')->exists($diskPath)) abort(404);
+
+        return Storage::disk('local')->response($diskPath);
     }
 
     // The dedicated upload endpoint itself -- called immediately when a seller picks a file in

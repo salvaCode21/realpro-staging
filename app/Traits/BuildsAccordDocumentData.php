@@ -63,4 +63,15 @@ trait BuildsAccordDocumentData
             ->where('document_type', $documentType)
             ->get();
     }
+
+    // Still Open #32(a), 23 Oct 2026 -- these PDFs/uploads used to sit on the public disk at a
+    // plain, no-login-required URL; anyone with the link (pasted into WhatsApp/email, or found
+    // in a log) could read a group's legal documents. Moved to the private ('local') disk; this
+    // helper is the only URL these records ever get, and it always routes through
+    // GroupDocumentController::download(), which re-checks admin/seller/active-member on every
+    // request rather than trusting a static link.
+    protected function secureAccordUrl(string $groupId, string $relativePath): string
+    {
+        return route('groups.documents.file', ['groupId' => $groupId, 'path' => $relativePath]);
+    }
 }

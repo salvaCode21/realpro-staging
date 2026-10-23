@@ -127,6 +127,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/sell/{propertyId}/stage3', [SellerPropertyController::class, 'stage3Store'])->name('sell.stage3.store');
     Route::post('/sell/{propertyId}/upload', [SellerPropertyController::class, 'uploadFile'])->name('sell.upload');
     Route::post('/sell/queries/{queryId}/reply', [SellerPropertyController::class, 'replyQuery'])->name('sell.query.reply');
+    // Still Open #32(a), 23 Oct 2026 -- secured download for a seller's uploaded ownership/
+    // legal documents (never the public photos/media); gated to admin-or-owner inside the
+    // controller itself, re-checked on every request.
+    Route::get('/sell/{propertyId}/document-file/{path}', [SellerPropertyController::class, 'downloadDocument'])
+        ->where('path', '.*')->name('sell.documents.file');
 
     // Resource Providers -- registration/profile/settings (16 Oct 2026, Finance Agent first)
     Route::get('/resources/{type}/register', [ResourceProviderController::class, 'registerShow'])
@@ -211,6 +216,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/groups/{groupId}/registration-record', [GroupDocumentController::class, 'registrationShow'])->name('registration.record.show');
     Route::post('/groups/{groupId}/registration-record', [GroupDocumentController::class, 'registrationStore'])->name('registration.record.store');
+
+    // Still Open #32(a), 23 Oct 2026 -- secured download for all 3 stages' PDFs plus the
+    // registration-proof/company-registration-doc uploads; gated to admin/seller/active-member
+    // via actorRole() inside the controller, re-checked on every request.
+    Route::get('/groups/{groupId}/document-file/{path}', [GroupDocumentController::class, 'download'])
+        ->where('path', '.*')->name('groups.documents.file');
 });
 
 // ── ADMIN ─────────────────────────────────────────────────
