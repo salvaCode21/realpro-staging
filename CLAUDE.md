@@ -3455,6 +3455,48 @@ every time, no exceptions.
     test data for this round's live verification, confirmed unrelated to anything built this
     round, deliberately left untouched (same "ops-convenience, not load-bearing" characterization
     item 24 already gave that command).
+46. **[DONE 26 Oct 2026] CRITICAL — production's `.env` had `APP_ENV=local`/`APP_DEBUG=true`,
+    found live while verifying item 45's own deploy, FIXED directly on the server (not a code
+    change, nothing to commit/push for this one).** A routine post-deploy `curl` against
+    `/create-your-growth-story`/`/faq` showed unexpected `X-Inertia-Devtools-Id`/
+    `X-Inertia-Devtools-Parent-Out` response headers. Traced to the real root cause rather than
+    just noted and left alone: `inertiajs/inertia-laravel` (confirmed the only Inertia package
+    installed, no separate "devtools" package exists) enables its DevTools feature based on the
+    app believing it's running locally/in debug mode — which it genuinely was, in production,
+    because `.env` had `APP_ENV=local`/`APP_DEBUG=true` set.
+    - **Two real, live consequences, not cosmetic**: (1) `storage/inertia-devtools/` had been
+      writing a JSON dump of every single request/response handled since at least 25 Oct —
+      100+ files and growing, unbounded disk growth, each dump a full capture of request/
+      response data including cookies/tokens. (2) Far more serious: **`APP_DEBUG=true` in
+      production means any unhandled exception on the live site renders Laravel's full debug
+      page — stack traces, file paths, and potentially environment values (which can include
+      DB credentials) — to whoever triggered it.** This was a real, active security exposure
+      on `wegrowtogetherr.com`, not a theoretical one, and had nothing to do with anything
+      deployed this session — a pre-existing server misconfiguration that this deploy's own
+      verification pass happened to surface.
+    - **Fixed directly on the production server** (`.env` is never git-tracked, so there is
+      nothing to commit for this fix — it's a server-config correction, same category as the
+      EC2 crontab/queue-worker setup from item 24): `APP_ENV` → `production`, `APP_DEBUG` →
+      `false`, `php artisan config:clear`, then PHP-FPM and the Supervisor-managed queue worker
+      both restarted (config changes alone don't affect already-running long-lived processes
+      that read config at boot). The accumulated `storage/inertia-devtools/` dump files were
+      also cleared.
+    - **Real sub-bug hit while cleaning up, not the main fix itself**: `rm -rf storage/
+      inertia-devtools/*` (even under `sudo`) silently did nothing, because shell glob
+      expansion of the `*` happens in the invoking (non-root) shell BEFORE `sudo` elevates —
+      and the invoking user couldn't read that `www-data`-owned, `0700`-permissioned directory
+      to expand the wildcard, so `rm -rf` received the literal, unexpanded string, found no
+      such file, and exited silently (no error, due to `-f`). Worked around with
+      `sudo bash -c 'rm -rf storage/inertia-devtools/*'`, which performs the glob expansion
+      inside a shell that is itself already root.
+    - **Verified live**: `grep -E "^APP_ENV|^APP_DEBUG" .env` confirmed the corrected values;
+      a real HTTPS request against the live domain (`curl --resolve` to the box's own loopback)
+      confirmed `X-Inertia-Devtools-*` headers are now genuinely absent from live responses,
+      not just missing from one lucky request; `sudo ls -la storage/inertia-devtools/` confirmed
+      the directory is empty (just `.gitignore`) after the corrected cleanup command.
+    - **Not yet checked, worth a separate pass**: whether any other production `.env` values
+      drifted from their intended production settings the same way `APP_ENV`/`APP_DEBUG` did —
+      this pass fixed the one pair that happened to surface, not a full `.env` audit.
 
 ---
 
