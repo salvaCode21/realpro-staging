@@ -91,7 +91,16 @@ class ImportKrData extends Command
         foreach ($goalTexts as $gc=>$text) {
             if (!isset($krMeta[$gc])) continue;
             [$code,$label,$qcode] = $krMeta[$gc];
-            DB::table("kr_texts")->insert(["id"=>Str::uuid()->toString(),"goal_code"=>$code,"title"=>$label,"label"=>$label,"question_code"=>$qcode,"template_text"=>$text,"version"=>1,"is_active"=>true,"send_count"=>0,"move_count"=>0,"created_at"=>now(),"updated_at"=>now()]);
+            // Found 26 Oct 2026: this insert referenced "label"/"question_code", neither of
+            // which exists on kr_texts (real columns: "title", "question_id" -- confirmed
+            // against the one migration that ever created this table). This crashed every
+            // single run of this import, CLI and admin-UI alike, leaving kr_texts permanently
+            // empty -- see CLAUDE.md Still Open #46 for the full finding. question_id is a
+            // NOT NULL FK but FireGoalEngine's own real lookup (DB::table('kr_texts')->
+            // where('goal_code', ...)) never reads it, so any valid question id satisfies the
+            // constraint without changing behavior; $qIds[DB1] is used for the texts whose
+            // real scope is "ALL"/"VAL" (no single matching db_questions row exists for either).
+            DB::table("kr_texts")->insert(["id"=>Str::uuid()->toString(),"goal_code"=>$code,"question_id"=>$qIds[$qcode] ?? $qIds["DB1"],"title"=>$label,"template_text"=>$text,"version"=>1,"is_active"=>true,"send_count"=>0,"move_count"=>0,"created_at"=>now(),"updated_at"=>now()]);
         }
         $this->info("KR Texts inserted: ".DB::table("kr_texts")->count());
 
