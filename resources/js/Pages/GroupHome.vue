@@ -67,6 +67,14 @@
         <button class="btn-outline" @click="browseProperties">Browse properties →</button>
       </div>
 
+      <!-- Form Your own Group, 25 Oct 2026: a founding member seeded by admin's approval of a
+           self-formed-group proposal must explicitly confirm their pledged stake before the
+           group can be permitted to vote. -->
+      <div v-if="group.needs_stake_confirmation" class="confirm-stake-box">
+        <div class="confirm-stake-text">Please confirm your pledged stake to help this group start voting.</div>
+        <button class="btn-main" @click="router.post(`/groups/${group.id}/confirm-stake`)">Confirm My Pledged Stake →</button>
+      </div>
+
       <!-- Action -->
       <div class="action-area">
         <button v-if="group.next_action && group.next_action.btn"
@@ -85,6 +93,13 @@
         </button>
         <button v-if="group.has_accord_record" class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/accord`)">
           Accord &amp; Documents →
+        </button>
+        <!-- Exit Your Investment, 26 Oct 2026 -- un-inerts GrowthStory.vue's Exit card. Shown
+             on any group a member actually belongs to, since exiting requires knowing which
+             group; GroupExitController itself works out whether DB2/DB3 are resolved enough
+             to run the real matrix, or whether this has to route to Restructure instead. -->
+        <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/exit`)">
+          Request to Exit →
         </button>
       </div>
 
@@ -255,6 +270,12 @@ function formatINR(amount) {
   color: #00f5d4; border-radius: 8px; padding: 8px 16px;
   font-size: 12px; font-weight: 700; cursor: pointer;
 }
+
+.confirm-stake-box {
+  background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.3);
+  border-radius: 12px; padding: 14px; margin-bottom: 20px;
+}
+.confirm-stake-text { font-size: 12px; color: #f59e0b; margin-bottom: 10px; }
 
 .action-area { margin-top: 8px; }
 .btn-main {

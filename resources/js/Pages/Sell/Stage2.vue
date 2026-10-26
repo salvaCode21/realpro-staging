@@ -3,7 +3,7 @@
     <div class="screen">
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
-        <div class="title">{{ property.listing_intent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 2 of 3</div>
+        <div class="title">{{ stageTitle }} — Step 2 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:66%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -198,6 +198,12 @@ function parseJson(v, fallback) {
 }
 
 const selectedCategories = computed(() => parseJson(props.property.property_categories, []))
+
+const stageTitle = computed(() => {
+  if (props.property.listing_intent === 'lease') return 'Offer Your Property for Lease'
+  if (props.property.listing_intent === 'part_sale') return 'Part Sell Your Property'
+  return 'Sell Your Property'
+})
 
 // Item 9(b), 23 Oct 2026: distinct option set for the Lease variant.
 const priceBasisOptions = computed(() => props.property.listing_intent === 'lease'

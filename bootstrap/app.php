@@ -31,5 +31,15 @@ return Application::configure(basePath: dirname(__DIR__))
     // added (a server config step, not something a code deploy can do on its own).
     ->withSchedule(function (Schedule $schedule) {
         $schedule->job(new \App\Jobs\Check48hrWindow)->everyMinute();
+        // Form Your own Group's per-action 7-day/3-day timing, 26 Oct 2026 -- same
+        // registration pattern as Check48hrWindow above, deliberately not the dead
+        // app/Console/Kernel.php pattern (see CLAUDE.md Still Open #24 for why that one never
+        // actually ran in production).
+        $schedule->job(new \App\Jobs\CheckSelfFormedGroupActionWindow)->everyMinute();
+        // Exit Your Investment's automatic 7-day claim window, 26 Oct 2026 -- same
+        // registration pattern, compares a stored deadline timestamp directly rather than any
+        // diffIn*() call (see CheckExitClaimWindow's own doc-comment for why, given the sign
+        // bug already found twice in this exact scheduling pattern this session).
+        $schedule->job(new \App\Jobs\CheckExitClaimWindow)->everyMinute();
     })
     ->create();

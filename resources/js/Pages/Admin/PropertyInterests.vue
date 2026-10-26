@@ -22,6 +22,7 @@
         <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
         <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
+        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
         <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
       </div>
 
@@ -29,20 +30,28 @@
 
       <div class="section-label">PENDING APPROVAL</div>
       <div class="list">
-        <div v-for="i in interests" :key="i.id" class="row">
-          <div class="row-top">
-            <div class="user">{{ i.user_name }} <span class="phone">{{ i.user_phone }}</span></div>
-            <div class="pct">{{ i.requested_stake_pct }}%</div>
+        <div v-for="grp in grouped" :key="grp.property_id" class="prop-group">
+          <div v-if="grp.oversubscribed" class="oversub-banner">
+            <span>⚠ These {{ grp.items.length }} requests total {{ grp.totalRequested.toFixed(2) }}% against only {{ grp.room.toFixed(2) }}% of room on this property.</span>
+            <button class="btn-pro" @click="approveProportionately(grp.property_id)" :disabled="busy === grp.property_id">
+              Approve All Proportionately →
+            </button>
           </div>
-          <div class="property">{{ i.property_type }} · {{ i.property_city }}</div>
-          <div class="address" v-if="i.property_address">{{ i.property_address }}</div>
-          <div class="group-note">
-            <span v-if="i.group_exists">Existing group — {{ i.group_member_count }} active members</span>
-            <span v-else class="new-group">Will create a new group (first interested member)</span>
-          </div>
-          <div class="actions">
-            <button class="btn-approve" @click="approve(i.id)" :disabled="busy === i.id">Approve</button>
-            <button class="btn-reject" @click="reject(i.id)" :disabled="busy === i.id">Reject</button>
+          <div v-for="i in grp.items" :key="i.id" class="row">
+            <div class="row-top">
+              <div class="user">{{ i.user_name }} <span class="phone">{{ i.user_phone }}</span></div>
+              <div class="pct">{{ i.requested_stake_pct }}%</div>
+            </div>
+            <div class="property">{{ i.property_type }} · {{ i.property_city }}</div>
+            <div class="address" v-if="i.property_address">{{ i.property_address }}</div>
+            <div class="group-note">
+              <span v-if="i.group_exists">Existing group — {{ i.group_member_count }} active members · {{ i.room_pct }}% room left</span>
+              <span v-else class="new-group">Will create a new group (first interested member)</span>
+            </div>
+            <div class="actions">
+              <button class="btn-approve" @click="approve(i.id)" :disabled="busy === i.id">Approve</button>
+              <button class="btn-reject" @click="reject(i.id)" :disabled="busy === i.id">Reject</button>
+            </div>
           </div>
         </div>
         <div v-if="!interests.length" class="empty-state">No pending interest requests.</div>
@@ -52,12 +61,27 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-defineProps({ interests: Array })
+const props = defineProps({ interests: Array })
 const busy = ref(null)
+
+// 26 Oct 2026 -- groups the flat interest list by property so an admin can see, per
+// property, whether its pending requests collectively oversubscribe the remaining room
+// (and if so, approve them all at once, scaled proportionately, instead of one at a time).
+const grouped = computed(() => {
+  const byProperty = {}
+  for (const i of props.interests) {
+    if (!byProperty[i.property_id]) byProperty[i.property_id] = { property_id: i.property_id, room: i.room_pct, items: [] }
+    byProperty[i.property_id].items.push(i)
+  }
+  return Object.values(byProperty).map(g => {
+    const totalRequested = g.items.reduce((sum, i) => sum + Number(i.requested_stake_pct), 0)
+    return { ...g, totalRequested, oversubscribed: g.items.length > 1 && totalRequested > g.room }
+  })
+})
 
 function approve(id) {
   busy.value = id
@@ -66,6 +90,10 @@ function approve(id) {
 function reject(id) {
   busy.value = id
   router.post(`/admin/property-interests/${id}/reject`, {}, { preserveScroll: true, onFinish: () => { busy.value = null } })
+}
+function approveProportionately(propertyId) {
+  busy.value = propertyId
+  router.post(`/admin/property-interests/property/${propertyId}/approve-proportionately`, {}, { preserveScroll: true, onFinish: () => { busy.value = null } })
 }
 </script>
 
@@ -97,4 +125,8 @@ function reject(id) {
 .btn-reject { flex: 1; background: transparent; border: 1px solid #ef4444; color: #ef4444; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .btn-approve:disabled, .btn-reject:disabled { opacity: .4; cursor: not-allowed; }
 .empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.prop-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.oversub-banner { background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.35); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #f59e0b; }
+.btn-pro { background: #f59e0b; color: #0a0a0a; border: none; border-radius: 8px; padding: 8px 12px; font-size: 11px; font-weight: 900; cursor: pointer; align-self: flex-start; }
+.btn-pro:disabled { opacity: .4; cursor: not-allowed; }
 </style>

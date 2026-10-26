@@ -8,14 +8,13 @@
           <span class="brand-name">We<em>Grow</em>Togetherr</span>
         </div>
         <div class="nav-links">
-          <!-- "Invest" TAB -> corrected 23 Oct 2026 (owner's item 2): the real Sorting
-               Properties page, not an in-page scroll. -->
-          <a class="nav-link" @click="router.visit('/properties')">Invest</a>
-          <!-- "Sell" TAB -> Step 1 of the real Sell flow directly, not the My-Sell listing. -->
-          <a class="nav-link" @click="router.visit('/sell/new')">Sell</a>
-          <!-- "Lease" TAB -- new 23 Oct 2026 (owner's item 10), same Step-1 page as Sell, Lease
-               variant. -->
-          <a class="nav-link" @click="router.visit('/lease/new')">Lease</a>
+          <!-- 25 Oct 2026: Invest/Sell/Lease retired as separate top-row tabs -- replaced by
+               one consolidated entry point, the "Create Your Growth Story" product chooser,
+               which lists all the ways to use the platform (including these three) as cards.
+               Styled as a filled pill (not a plain nav-link) since it's replacing what were
+               effectively the site's primary CTAs -- reuses the existing .btn-nav-cta class,
+               same prominent treatment "Get Started"/"My Dashboard" already use. -->
+          <a class="btn-nav-cta" @click="router.visit('/create-your-growth-story')">Create Your Growth Story</a>
           <div class="nav-dropdown">
             <a class="nav-link">Services ▾</a>
             <div class="nav-dropdown-menu">

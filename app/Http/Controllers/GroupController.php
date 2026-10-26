@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Traits\ComputesNextAction;
+use App\Traits\RecordsVoteHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Inertia\Inertia;
 
 class GroupController extends Controller
 {
-    use ComputesNextAction;
+    use ComputesNextAction, RecordsVoteHistory;
 
     public function show($id)
     {
@@ -93,7 +94,29 @@ class GroupController extends Controller
                 // to 'communications'/'llp_formation'/'agreement', next_action no longer points
                 // here at all, but the documents themselves are still reachable).
                 'has_accord_record' => DB::table('accord_records')->where('group_id', $id)->exists(),
+                // Form Your own Group, 25 Oct 2026 -- a founding member who was auto-seeded by
+                // admin's approval of a self-formed-group proposal must explicitly confirm their
+                // pledged stake before the group can be permitted to vote (AdminController::
+                // permitGroup()'s own gate checks the same stake_confirmed_at column). $member is
+                // null for admin/seller viewers, handled null-safely here same as elsewhere.
+                'needs_stake_confirmation' => $member && !$member->stake_confirmed_at
+                    && DB::table('self_formed_group_proposal_members')->where('user_id', $user->id)
+                        ->whereIn('proposal_id', function ($q) use ($id) {
+                            $q->select('id')->from('self_formed_group_proposals')->where('group_id', $id);
+                        })->exists(),
             ],
         ]);
+    }
+
+    public function confirmStake($id)
+    {
+        $user = Auth::user();
+        $member = DB::table('group_members')->where('group_id', $id)->where('user_id', $user->id)->first();
+        if (!$member) abort(403);
+
+        DB::table('group_members')->where('id', $member->id)->update(['stake_confirmed_at' => now(), 'updated_at' => now()]);
+        $this->recordVoteHistory($id, $member->id, null, null, null, 'stake_confirmed', (string) $member->stake_pct);
+
+        return back()->with('status', 'Your pledged stake is confirmed.');
     }
 }

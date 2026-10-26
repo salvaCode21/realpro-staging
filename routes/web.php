@@ -101,7 +101,16 @@ Route::get('/sell/new', [SellerPropertyController::class, 'stage1Show'])->name('
 Route::post('/sell/new', [SellerPropertyController::class, 'stage1Store'])->name('sell.stage1.store');
 Route::get('/lease/new', fn () => app(SellerPropertyController::class)->stage1Show('lease'))->name('lease.stage1.show');
 Route::post('/lease/new', [SellerPropertyController::class, 'stage1Store'])->name('lease.stage1.store');
+// Restructure Your Asset -- 25 Oct 2026: a part-sale listing, same Stage 1 pages as Sell/Lease,
+// 'part_sale' intent variant (keeps 100-X%, finds co-owners for the remaining X%).
+Route::get('/restructure/new', fn () => app(SellerPropertyController::class)->stage1Show('part_sale'))->name('restructure.stage1.show');
+Route::post('/restructure/new', [SellerPropertyController::class, 'stage1Store'])->name('restructure.stage1.store');
 Route::get('/listing/{propertyId}/continue', [SellerPropertyController::class, 'guestContinueShow'])->name('sell.guest.continue');
+
+// "Create Your Growth Story" product chooser -- 25 Oct 2026, replaces the old separate
+// Invest/Sell/Lease top-row tabs with one consolidated entry point listing every way to use
+// the platform. Public, same placement as /faq, /about-us.
+Route::get('/create-your-growth-story', [\App\Http\Controllers\LandingController::class, 'growthStory'])->name('growth-story');
 
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
@@ -114,6 +123,22 @@ Route::middleware('auth')->group(function () {
     // the public section above 23 Oct 2026 -- only the actions here still require login.
     Route::post('/properties/{id}/interest', [PropertyInterestController::class, 'store'])->name('properties.interest');
     Route::post('/properties/{id}/visit-request', [PropertyController::class, 'requestVisit'])->name('properties.visit.request');
+
+    // Form Your own Group -- 25 Oct 2026: scoped to "forming a group for investing" (the
+    // "already have a property spotted" variant stays out of scope). Auth-gated from the
+    // start -- a guest clicking in is redirected to log in first (standard Laravel auth
+    // redirect), then lands on the real property-picker + roster form; simpler than the
+    // Sell/Lease guest-draft-capture pattern and a deliberate scope call for this first pass.
+    Route::get('/form-group/new', [\App\Http\Controllers\SelfFormedGroupController::class, 'create'])->name('self-group.create');
+    Route::post('/form-group/new', [\App\Http\Controllers\SelfFormedGroupController::class, 'store'])->name('self-group.store');
+
+    // Form Your own Group — incremental roster + multi-action, 26 Oct 2026
+    Route::get('/form-group/{proposalId}', [\App\Http\Controllers\SelfFormedGroupController::class, 'showMine'])->name('self-group.show');
+    Route::post('/form-group/{proposalId}/members', [\App\Http\Controllers\SelfFormedGroupController::class, 'addMember'])->name('self-group.members.add');
+    Route::post('/form-group/{proposalId}/members/{memberId}', [\App\Http\Controllers\SelfFormedGroupController::class, 'updateMember'])->name('self-group.members.update');
+    Route::post('/form-group/{proposalId}/actions', [\App\Http\Controllers\SelfFormedGroupController::class, 'initiateAction'])->name('self-group.actions.store');
+    Route::post('/form-group/actions/{actionId}/members/{memberId}/complete', [\App\Http\Controllers\SelfFormedGroupController::class, 'markInnerLayerComplete'])->name('self-group.actions.complete');
+    Route::post('/groups/{id}/confirm-stake', [GroupController::class, 'confirmStake'])->name('groups.confirm-stake');
 
     // Seller Listing Pipeline v2 — 15 Oct 2026 (full 3-stage seller form). Stage 1 (show+store)
     // moved to the public section above 23 Oct 2026 -- everything from here on still requires
@@ -148,10 +173,21 @@ Route::middleware('auth')->group(function () {
         ->name('resource.provider.settings.delete')->where('type', 'legal|broker|finance|developer|channel-partner|financial-fund|financial-institution');
 
     // Group
+    // Exit Your Investment — 26 Oct 2026 (above groups.show: a 2-segment literal path, never
+    // matched by it, but kept above for clarity since it's a group-PICKER, not a group page).
+    Route::get('/groups/exit/new', [\App\Http\Controllers\GroupExitController::class, 'picker'])->name('exit.picker');
+
     Route::get('/groups/{id}', [GroupController::class, 'show'])->name('groups.show');
 
     // Stake Fill — 14 Oct 2026 (used for formation shortfall + post-MAQ reconciliation)
     Route::post('/groups/{id}/stake-fill', [\App\Http\Controllers\StakeFillController::class, 'store'])->name('stake.fill');
+
+    // Exit Your Investment — 26 Oct 2026
+    Route::get('/groups/{id}/exit', [\App\Http\Controllers\GroupExitController::class, 'show'])->name('exit.show');
+    Route::post('/groups/{id}/exit', [\App\Http\Controllers\GroupExitController::class, 'store'])->name('exit.store');
+    Route::post('/groups/{id}/exit/{exitId}/claim', [\App\Http\Controllers\GroupExitController::class, 'claim'])->name('exit.claim');
+    Route::post('/groups/{id}/exit/{exitId}/distribute', [\App\Http\Controllers\GroupExitController::class, 'distributeProportionately'])->name('exit.distribute');
+    Route::post('/groups/{id}/exit/{exitId}/sign', [\App\Http\Controllers\GroupExitController::class, 'signExitRecord'])->name('exit.sign');
 
     // Group Chat — 14 Oct 2026
     Route::get('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'index'])->name('group.chat');
@@ -273,6 +309,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/groups/{id}/proposals', [AdminController::class, 'questionProposals'])->name('admin.proposals');
     Route::post('/proposals/{proposalId}/populate', [AdminController::class, 'populateProposal'])->name('admin.proposals.populate');
 
+    // Self-Formed Groups ("Form Your own Group") — 25 Oct 2026
+    Route::get('/self-formed-groups', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminIndex'])->name('admin.self-groups');
+    Route::post('/self-formed-groups/{id}/approve', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminApprove'])->name('admin.self-groups.approve');
+    Route::post('/self-formed-groups/{id}/reject', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminReject'])->name('admin.self-groups.reject');
+    Route::post('/self-formed-groups/{id}/admit-additional', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminAdmitAdditionalMembers'])->name('admin.self-groups.admit-additional');
+
     // Stage 7→8 — LLP
     Route::post('/groups/{id}/trigger-llp', [AdminController::class, 'triggerLlp'])->name('admin.trigger.llp');
 
@@ -288,6 +330,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/property-interests', [AdminController::class, 'propertyInterests'])->name('admin.property.interests');
     Route::post('/property-interests/{id}/approve', [AdminController::class, 'approveInterest'])->name('admin.property.interest.approve');
     Route::post('/property-interests/{id}/reject', [AdminController::class, 'rejectInterest'])->name('admin.property.interest.reject');
+    Route::post('/property-interests/property/{propertyId}/approve-proportionately', [AdminController::class, 'approveInterestsProportionately'])->name('admin.property.interests.approve.proportionately');
 
     // Seller Listing Pipeline v2 — 15 Oct 2026 admin review queue
     Route::get('/property-listings', [AdminController::class, 'propertyListings'])->name('admin.property.listings');

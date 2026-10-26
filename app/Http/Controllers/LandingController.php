@@ -148,6 +148,19 @@ class LandingController extends Controller
         return Inertia::render('AboutUs', ['content' => $content]);
     }
 
+    // "Create Your Growth Story" product chooser -- 25 Oct 2026, replaces the old separate
+    // Invest/Sell/Lease top-row tabs. Same admin-editable landing_content_blocks convention as
+    // every other section on this page; see the migration for the full seeded copy.
+    public function growthStory()
+    {
+        $content = [];
+        foreach (DB::table('landing_content_blocks')->where('section', 'growth_story')->where('is_active', true)->orderBy('sequence')->get() as $row) {
+            $content[$row->block_key] = $row->value;
+        }
+
+        return Inertia::render('GrowthStory', ['content' => $content]);
+    }
+
     // Same formatting PropertyController::formatStatusLabel() uses -- duplicated here (not
     // shared) since this controller intentionally stays decoupled from the auth-gated
     // PropertyController, and the format is a 2-line match, not worth a shared trait for.

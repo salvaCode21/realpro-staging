@@ -1,0 +1,97 @@
+<template>
+  <AppLayout>
+    <div class="screen">
+      <div class="hdr">
+        <div class="back" @click="router.visit('/dashboard')">← Dashboard</div>
+        <div class="title">Form Your own Group</div>
+      </div>
+      <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
+
+      <form @submit.prevent="submit">
+        <div class="section-label">WHICH PROPERTY DO YOU HAVE IN MIND?</div>
+        <select v-model="form.property_id" class="input" required>
+          <option value="">Select a property *</option>
+          <option v-for="p in properties" :key="p.id" :value="p.id">
+            {{ p.reference_code }} — {{ p.property_sub_type || p.property_type }} · {{ p.city }}
+            <template v-if="p.expected_price_lacs"> · ₹{{ p.expected_price_lacs }}L</template>
+          </option>
+        </select>
+
+        <div class="section-label">YOUR OWN DECLARED SHARE</div>
+        <p class="hint">Your own name/mobile come from your account — already verified. This is
+          the combined share you're declaring for this group right now; you don't need the full
+          co-owner roster filled in yet to submit.</p>
+        <input v-model.number="form.declared_total_stake_pct" class="input pct" type="number" min="1" max="100" placeholder="Your declared combined share % *" />
+
+        <div class="section-label">WHO ARE YOUR CO-OWNERS? (OPTIONAL FOR NOW)</div>
+        <p class="hint">Add whatever you already know — even just a name, or nothing at all.
+          You can add co-owners or fill in missing details any time, before or after admin
+          first admits this group. Each needs a real registered account with a matching mobile
+          number before they can actually be added as a member.</p>
+
+        <div v-for="(m, i) in form.members" :key="i" class="member-row">
+          <input v-model="m.name" class="input" placeholder="Name" />
+          <input v-model="m.mobile" class="input" placeholder="Mobile" />
+          <input v-model="m.email" class="input" type="email" placeholder="Email" />
+          <input v-model.number="m.pledged_stake_pct" class="input pct" type="number" min="0" max="100" placeholder="%" />
+          <button type="button" class="btn-del" @click="form.members.splice(i, 1)">✕</button>
+        </div>
+        <button type="button" class="btn-add" @click="form.members.push({ name: '', mobile: '', email: '', pledged_stake_pct: null })">+ Add co-owner slot</button>
+
+        <div class="total-row" :class="{ over: totalPct > 100 }">
+          Total declared: {{ totalPct }}%
+          <span v-if="totalPct > 100"> — exceeds 100%</span>
+        </div>
+
+        <button class="btn-main" type="submit" :disabled="totalPct > 100 || !form.property_id || !form.declared_total_stake_pct">Submit for Admin Review →</button>
+      </form>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { router } from '@inertiajs/vue3'
+import AppLayout from '@/Layouts/AppLayout.vue'
+
+const props = defineProps({ properties: Array })
+
+const form = ref({
+  property_id: '',
+  declared_total_stake_pct: null,
+  members: [],
+})
+
+// 26 Oct 2026 -- incremental roster: the lead's own declared_total_stake_pct counts once,
+// plus whatever co-owner pledges are already filled in (blank slots contribute 0).
+const totalPct = computed(() =>
+  (Number(form.value.declared_total_stake_pct) || 0) +
+  form.value.members.reduce((sum, m) => sum + (Number(m.pledged_stake_pct) || 0), 0)
+)
+
+function submit() {
+  router.post('/form-group/new', form.value)
+}
+</script>
+
+<style scoped>
+.screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
+.hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.back { font-size: 12px; color: #444; cursor: pointer; }
+.back:hover { color: #00f5d4; }
+.title { font-size: 16px; font-weight: 900; color: #fff; flex: 1; }
+.flash { background: rgba(0,245,212,.1); color: #00f5d4; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+.section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 8px; }
+.hint { font-size: 12px; color: #666; margin: 0 0 12px; line-height: 1.5; }
+.input { width: 100%; background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 13px; outline: none; box-sizing: border-box; font-family: inherit; }
+.input:focus { border-color: #00f5d4; }
+.member-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.member-row .input.pct { max-width: 70px; flex-shrink: 0; }
+.btn-del { background: rgba(239,68,68,.1); border: 1px solid #ef4444; color: #ef4444; border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.btn-del:disabled { opacity: .3; cursor: not-allowed; }
+.btn-add { background: transparent; border: 1px dashed #1e1e1e; color: #00f5d4; border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; width: 100%; margin-bottom: 12px; }
+.total-row { font-size: 12px; color: #aaa; margin: 10px 0; }
+.total-row.over { color: #ef4444; font-weight: 700; }
+.btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 900; cursor: pointer; margin-top: 10px; }
+.btn-main:disabled { opacity: .4; cursor: not-allowed; }
+</style>

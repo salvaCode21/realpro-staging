@@ -3,7 +3,7 @@
     <div class="screen">
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
-        <div class="title">{{ property.listing_intent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 3 of 3</div>
+        <div class="title">{{ stageTitle }} — Step 3 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:100%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -96,12 +96,18 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
   property: Object, neighbourhood: Array, ownershipChain: Array, documents: Array, media: Array, paymentPlan: Array,
+})
+
+const stageTitle = computed(() => {
+  if (props.property.listing_intent === 'lease') return 'Offer Your Property for Lease'
+  if (props.property.listing_intent === 'part_sale') return 'Part Sell Your Property'
+  return 'Sell Your Property'
 })
 
 const NBHD_CATS = ['metro','school_primary','school_secondary','college','hospital','amenity_x','amenity_y']

@@ -3420,6 +3420,41 @@ every time, no exceptions.
       owner's explicit instruction. Not yet deployed to EC2 — no migration involved, so the next
       deploy just needs the usual `git pull` + cache clears, no `php artisan migrate` step for
       this particular change.
+45. **[DONE 26 Oct 2026] "Create Your Growth Story" — the Invest/Sell/Lease top-row tabs
+    replaced with one consolidated product chooser; 2 genuinely new backend flows built
+    (Restructure Your Asset, Form Your own Group); the oversubscription-rejection gap fixed;
+    Exit Your Investment given a real DB2×DB3-driven backend, including penalty distribution
+    to remaining shareholders and a sign-off gate before any stake transfers.** Full detail in
+    the new "'Create Your Growth Story'" section below. Built across 3 sequential background
+    builds, each independently re-verified against live, disposable Postgres rather than
+    trusted from its own report alone — this verification discipline is what caught one of the
+    bugs listed below. One correction made mid-build, owner-caught: the Exit penalty direction
+    had briefly been built backward (added to the buyer's cost) before being corrected to the
+    owner's own original framing (deducted from the exiting member's net proceeds; the buyer
+    always pays the full agreed value, unchanged).
+
+    **Real bugs found and fixed this batch, independent of what was explicitly asked for:**
+    - `app/Jobs/Check48hrWindow.php` (already live in production) had the exact same Carbon
+      `diffInHours()` signed-difference bug as the two new scheduled jobs built this round —
+      the 48hr self-correction window has, as far as can be determined, never once actually
+      closed via elapsed time in production, only ever via the "all members voted" early-close
+      path. Found independently (not something any build task was asked to check) by verifying
+      a fork's own flagged-but-unconfirmed suspicion myself, then fixed directly.
+    - `resources/js/Pages/GrowthStory.vue` had the literal placeholder text `[Website Name]`
+      hardcoded unconditionally (not a content-missing fallback) in its header and footer —
+      every visitor would have seen that bracketed text instead of "WeGrowTogetherr." Found by
+      static review during the proof-check pass, fixed directly.
+    - `app/Services/ExitTermsResolver.php`/`GroupExitController.php` originally computed
+      `agreed_value_inr`/`buyer_pays_inr`/`seller_net_inr` but never computed or persisted the
+      penalty AMOUNT itself at all — found the moment the penalty-distribution build's own
+      first test run came back with an empty `penalty_breakdown`.
+
+    **Separate, pre-existing, NOT fixed (flagged, out of scope)**: the recovered
+    `php artisan import:kr-data` CLI command (this list's own item 24) crashes partway through
+    on a `kr_texts.label` column that doesn't exist in the real schema — found while seeding
+    test data for this round's live verification, confirmed unrelated to anything built this
+    round, deliberately left untouched (same "ops-convenience, not load-bearing" characterization
+    item 24 already gave that command).
 
 ---
 
@@ -3602,3 +3637,285 @@ group-scoped ad-hoc question (to exercise `all_resolved_terms`), then dispatched
 - **EC2 deploy** — not touched, same as every build this session; the 5 new migrations need
   `php artisan migrate` there whenever a deploy is next authorized, and the new
   `barryvdh/laravel-dompdf` composer dependency needs `composer install` to run there too.
+
+---
+
+## "Create Your Growth Story" — Product Chooser, Restructure, Form Your Own Group, Exit (built 25-26 Oct 2026)
+
+Replaces the home page's top-row `Invest`/`Sell`/`Lease` tabs with a single consolidated entry
+point, `Create Your Growth Story`, which opens a page listing every way to use the platform —
+including those three — as 8 product cards across 2 screens. Built from the owner's own design
+mockup + a detailed handoff spec (corrected from its original Next.js framing to this app's real
+Laravel+Vue+Inertia stack and existing design-token conventions), then all 8 products submitted
+one at a time with a name/tagline, a visible description, a second paragraph revealed by a
+chevron toggle, and a "Proceed to Create" destination. Closes Still Open #45.
+
+### The chooser page (`resources/js/Pages/GrowthStory.vue`, route `/create-your-growth-story`)
+
+8 cards (Invest, Create Value, Restructure Your Asset, Free Up Investment, Form Your own Group,
+Divest, Exit Your Investment, Reinvest), 6 on screen 1 and 2 on screen 2, each with its own
+emoji, visible body text, an expandable second paragraph, and a real destination link (never a
+fake one — a card with no real backend yet would show as inert, same convention as everywhere
+else in this app; as of this build all 8 are real). Copy is fully admin-editable via the existing
+`landing_content_blocks` table (a new `growth_story` section, migration
+`2026_10_25_000001_create_growth_story_content.php`, picked up automatically by the existing
+`Admin/LandingContentController`/`LandingContent.vue` — both already iterate sections
+generically, confirmed before building, no admin-side code changes needed) — destinations stay
+hardcoded in the Vue script, same split this app's own `Landing.vue` already uses. Uses its own
+distinct-but-family-adjacent dark palette (`#08161A` bg / `#1DEFD3` accent / Exo 2 + Manrope
+fonts) rather than literally reusing the main site's tokens.
+
+`Landing.vue`'s top nav: `Invest`/`Sell`/`Lease` retired as separate tabs, replaced by one
+prominent "Create Your Growth Story" pill; `Services ▾`/`More ▾`/`About Us`/`What Is Unique`/
+`FAQ` shifted right, unchanged otherwise.
+
+### Restructure Your Asset (`/restructure/new` → `SellerPropertyController::stage1Show('part_sale')`)
+
+A genuinely new `listing_intent` value (`part_sale`, alongside the existing `sale`/`lease`) on
+the same Seller Listing Pipeline Stage 1/2/3 forms, not a parallel flow — Stage 1 asks "HOW MUCH
+WOULD YOU LIKE TO SELL?" (`properties.restructure_sell_pct`, migration
+`2026_10_25_000002_add_restructure_sell_pct_to_properties.php`), heading reads "Part Sell Your
+Property." At group-formation time (`AdminController::getOrCreateGroupForProperty()`), a
+`part_sale` property with a real `seller_user_id` seeds the seller as the group's own first
+member (`M1`), holding `100 - restructure_sell_pct`% — e.g. a 40%-for-sale listing seeds the
+seller at 60%, leaving exactly 40% of room for the investor-approval pipeline (below) to fill.
+This retained stake is structurally excluded from ever being touched by the oversubscription
+fix's proportionate scale-down (it isn't a `property_interests` row at all).
+
+### Oversubscription fix (`AdminController::approveInterest()`/`approveInterestsProportionately()`)
+
+**The real gap, in the owner's own words**: the previous behavior flat-rejected (422) any
+interest request that would push a group past 100% stake — "In due course we shall list all
+where users are rejected... a positive act is prevented by coding... FOR NOW WE SHALL ALLOW
+ONLY % SHARE TO MAKE IT 100%." Corrected to a 2-tier policy, never a flat reject:
+1. **A single over-limit request is capped, not rejected** — `approveInterest()` now approves at
+   whatever room actually remains (same `min()`-against-the-gap pattern `StakeFillController`
+   already used), visibly: the flash message states "Requested 20%, approved at 15%," and a new
+   `vote_history` tag (`stake_capped`, value `"{requested} -> {approved}"`) records it.
+2. **Multiple competing pending requests on the same property get scaled proportionately to fit
+   exactly 100% together**, in one admin action (`approveInterestsProportionately()`, new route
+   `POST /admin/property-interests/property/{propertyId}/approve-proportionately`, a new
+   "Approve All Proportionately →" button + an oversubscription banner on
+   `Admin/PropertyInterests.vue`) — never favoring whichever request happens to get approved
+   first. The last request in the batch absorbs rounding drift so the sum lands exactly on the
+   remaining room. Requests that already fit are rejected from this specific bulk action with a
+   message pointing to individual approval instead. The property's own seller/initiator retained
+   stake (Restructure Your Asset's seed above) is never part of this pool at all, by
+   construction. New column `property_interests.approved_stake_pct` (migration
+   `2026_10_26_000001_...`) records what was actually approved when capped.
+`AdminController::storeGroup()`'s own pre-existing `>100%` rejection was deliberately left as a
+real rejection, not auto-capped — that's a one-shot batch of exact numbers admin is typing in by
+hand, not an organic request being compared against room others hold; auto-capping would
+silently rewrite numbers admin explicitly chose.
+
+**Verified live** (disposable Postgres): a single 20%-into-15%-room request caps to exactly
+15%, audit-trailed; two competing 30%/40% requests against a 50%-room group scale to
+21.43%/28.57%, summing to exactly 100%; requests that already fit are correctly rejected from
+the bulk action; a `part_sale` seller's retained 60% is never touched by either path.
+
+### Form Your own Group (`SelfFormedGroupController`, routes under `/form-group/...`)
+
+A lead member assembles a roster of co-investors and uses it, as one unified participant, across
+any of the platform's other 7 chooser actions (everything except Form Your own Group itself) —
+built from a long round of owner clarifications, each one checked against the real code before
+being folded in, not guessed at.
+
+**The two-layer model, the owner's own final framing**: the OUTER layer is the group acting as
+ONE participant — one declared combined share, one name — in whichever action it's using;
+the INNER layer is every individual member still personally completing that SAME action's own
+full, unmodified normal requirement, exactly as any solo user would. The outer participation
+only goes live once every member's inner layer is complete.
+
+- **Incremental roster** (`self_formed_group_proposals`/`self_formed_group_proposal_members`,
+  migration `2026_10_25_000003_...`, corrected in `2026_10_26_000003_extend_self_formed_group_
+  tables.php`): the lead's own identity (name/mobile) is taken from their real, already-
+  authenticated account, never re-typed/re-trusted from the client; every other roster entry's
+  name/mobile/email/pledged % is optional at submission and completable later
+  (`addMember()`/`updateMember()`). A roster entry only becomes a real `group_members` row once
+  it has BOTH a matched real platform user (by phone) AND a declared pledge > 0 —
+  `adminApprove()` admits whichever entries qualify at that moment;
+  `adminAdmitAdditionalMembers()` (new route) lets admin re-run the same admission later for
+  entries the lead completed afterward, without re-running the whole proposal.
+- **Per-action participation** (`self_formed_group_actions`/`self_formed_group_action_members`):
+  the lead initiates the group's unified participation in ONE of the 7 other actions
+  (`initiateAction()`), declaring the group's combined stake for it. Every matched roster member
+  then personally completes their own inner-layer requirement (`markInnerLayerComplete()`) — for
+  `action_type='invest'` specifically this is verified against a real `property_interests` row
+  (the normal, unmodified Invest flow), the one real cross-check wired into this round; the other
+  6 action types are an honest self-report (the member or admin marks completion directly) rather
+  than a full cross-check into each of their own separate controllers, stated plainly as a
+  smaller scope than "correcting" this mechanism entirely. Once every matched member's inner
+  layer is complete, the action's own `status` flips to `completed` — the group's unified
+  participation in that specific action is now live.
+- **Per-action 7-day/3-day timing** (`app/Jobs/CheckSelfFormedGroupActionWindow.php`, registered
+  in `bootstrap/app.php`'s `->withSchedule()` — same pattern as `Check48hrWindow`, deliberately
+  not the dead `app/Console/Kernel.php` pattern this project already found and fixed once, Still
+  Open #24): the clock starts fresh at THAT SPECIFIC action's own `initiateAction()` call, not at
+  the group's general admission — admission is just disclosure that the policy exists. 7 days
+  with any member still incomplete → `status='warned'`, a 3-day `grace_deadline_at` is set; if
+  that also lapses → `status='eliminated'` (`status_note` explains why) — scoped to that one
+  action only, the group and its other actions are completely unaffected. A real `diffInDays()`
+  signed-difference bug (Carbon returns a negative diff for a past timestamp unless
+  `absolute: true` is passed) was caught and fixed during this job's own build — see the
+  `Check48hrWindow.php` finding below, which this exact fix led to.
+- **Stake-confirmation gate** (`GroupController::confirmStake()`, new route
+  `POST /groups/{id}/confirm-stake`): a self-formed group's real matched founding members must
+  each explicitly confirm their own pledged stake (a new `confirm-stake-box` prompt on
+  `GroupHome.vue`) before `AdminController::permitGroup()` will let that group start voting —
+  checked against `group_members.stake_confirmed_at`, a column that existed in the schema
+  unused until this build.
+
+**Verified live** (disposable Postgres): incremental roster — lead submits with one incomplete
+co-owner, completes their mobile/pledge later, both correctly admitted (50%+30%=80% total);
+initiating an `invest` action correctly rejects a member's completion with no real
+`property_interests` row yet, correctly accepts once one exists, correctly flips the action to
+`completed` once both members have; a separate action backdated 8 days correctly moves to
+`warned` with a 3-day grace deadline, then to `eliminated` once that lapses too, with the group
+and the other, already-completed action on it left completely untouched; `permitGroup()`
+correctly blocks until all founding members confirm their stake, then succeeds.
+
+### Exit Your Investment (`GroupExitController`, `ExitTermsResolver`, routes under `/groups/exit/...`)
+
+A real, DB2×DB3-driven backend for a member exiting their own stake — the chooser card was
+un-inerted once this was built (it only makes sense from inside a real group, so it points at a
+group-picker page, `GroupExit::picker()`, rather than a context-free public destination).
+
+**The real DB2 (Early Exit Mechanism) / DB3 (Distress Exit Mechanism) matrix**, extracted
+directly from the real seed source `storage/data-files/Full_KR2_GOAL_Engine_Complete.xlsx` (not
+guessed at): DB2's 5 options govern the sale CHANNEL (ROFR-to-group-then-Platform; open market;
+or 3 options that explicitly carry "no penalty provision" regardless of DB3); DB3's 5 options
+govern the PRICE MODIFIER, consulted only when DB2 is (a) or (b) — no penalty, no penalty
+(anchor), 10% penalty, 5% penalty, or free-market (no fixed formula). `ExitTermsResolver::
+resolve()` is a pure function of the two codes, covering the full 5×5 matrix.
+
+**Penalty direction, the owner's own words, final after two earlier wrong readings in this exact
+build**: "if there is a penalty because of triggering sale... that amount is set off against his
+[the exiting member's] value... When any group owner proposes to buy... it shall be the value on
+which disposal is planned and no penalties." **A DB3 penalty is always deducted from the EXITING
+member's own net proceeds — never added to what the buyer pays.** The buyer (whoever ends up
+with the vacated stake) always pays the full, normal, agreed/planned disposal value, unchanged.
+Worked example: agreed value ₹50,00,000, 10% penalty → buyer pays ₹50,00,000 in full, exiting
+member nets ₹45,00,000.
+
+**Where the ₹5,00,000 penalty difference actually goes — the real architecture, also the
+owner's own words, built as a direct follow-up the same day**: it is not lost. It is owed BY the
+exiting member TO the remaining existing shareholders (every active member other than the
+exiting one, as they stood immediately before the exit), split proportionately to THEIR OWN
+pre-exit stake percentages — e.g. remaining members at 30%/20% split a ₹5,00,000 penalty as
+₹3,00,000/₹2,00,000. This holds **regardless of who ends up buying** the vacated stake (a single
+claimer, a proportionate auto-distribution among all remaining members, or in principle an
+outside/Platform buyer under DB2(b)'s open-market channel — only the first two mechanisms
+actually exist in this codebase). **A remaining shareholder who is also the buyer still collects
+their own proportionate penalty cut** on top of whatever they pay to buy — the penalty split
+depends only on who held stake before the exit, never on who's buying.
+
+**The buyer-determination mechanisms** (both pre-existing, now feeding the penalty split too):
+- `claim($groupId, $exitId)` — any other active member can claim the FULL vacated stake first,
+  paying the full agreed value for it.
+- `runDistribution()` (shared by the admin's early-trigger `distributeProportionately()` and the
+  automatic `autoDistribute()`) — splits the vacated stake proportionately among ALL remaining
+  members by their existing relative stake, each owing a proportionate slice of the agreed value
+  for their own absorbed portion. The automatic path fires from a new 7-day claim window
+  (`app/Jobs/CheckExitClaimWindow.php`, registered in `bootstrap/app.php`'s own schedule) —
+  deliberately compares the stored `claim_deadline_at` directly against `now()` rather than any
+  `diffIn*()` call, to avoid reintroducing the exact sign bug this session already caught twice
+  elsewhere.
+- Neither mechanism touches `group_members` immediately anymore — see the sign-off gate below.
+
+**"Minutes of sale" — a genuine 4th stage in the existing 3-stage legal document system** (see
+that section above): the owner's own instruction, once the gap was raised — "an answer, not a
+guess" wasn't possible here since the owner was asked directly and gave 4 explicit decisions
+(penalty always distributed regardless of buyer; a buying remaining-shareholder still gets their
+cut; the record becomes a 4th document stage; a real signature gate before the transfer
+executes). `claim()`/`runDistribution()` now only DETERMINE the terms (who owes what, who
+receives what) and generate an unsigned PDF (`resources/views/pdf/exit-sale-record.blade.php`,
+reusing `BuildsAccordDocumentData::commonAgreementDetails()` for the shared property/member/DB-
+term boilerplate, same as the other 3 stages) — the actual stake transfer is deferred to:
+- **`signExitRecord()`** (new route `POST /groups/{id}/exit/{exitId}/sign`) — every required
+  signer (the exiting member + everyone appearing in the buyer breakdown + everyone appearing in
+  the penalty breakdown, deduplicated — a member who is both signs once, covering everything that
+  applies to them) must tick "I agree" + type their legal name (same mechanism as the other 3
+  stages, new table `group_exit_signatures`, one row per `(exit_id, member_id)`). The PDF
+  re-renders after every signature (`regeneratePdfAfterSign()`'s own precedent, re-applied here
+  deliberately — this exact gap was a real bug caught once already in the original 3-stage
+  build and must not be reintroduced). The moment the LAST required signer signs, one atomic
+  transaction executes: the exiting member's row flips to `status='exited'`; each buyer's
+  `stake_pct` increases by their own absorbed portion; `stake_transferred_at` is set; the PDF
+  renders one final time reflecting the completed state; a group chat message confirms the real
+  numbers.
+- `Groups/Exit.vue` shows the full buyer and penalty breakdowns as real tables (not just the two
+  summary figures), the current viewer's own combined obligation, the live signed-so-far list,
+  and — once `stake_transferred_at` is set — the final confirmed state.
+
+**Verified live, the owner's exact worked example, reproduced independently twice (once by the
+build itself, once by a separate verification pass)**: property ₹1 crore, exiting member at
+50% (agreed value ₹50,00,000), DB2(a)+DB3(c) → 10% penalty. M2 (a 30% remaining member) claims
+the vacated 50%: `penalty_amount_inr`=₹5,00,000 exactly; `penalty_breakdown` gives M2 ₹3,00,000
+and M3 (20%) ₹2,00,000 exactly; M2 (the claimer) correctly owes ₹50,00,000 as buyer AND
+separately collects their own ₹3,00,000 penalty cut; before any signatures, `group_members` is
+completely untouched (M1 still `active`, M2 still 30%); after 2 of 3 required signers, still
+untouched; only once the 3rd (the exiting member themselves) signs does the transfer execute
+atomically — M1→`exited`, M2→80%, M3 stays 20% (cash only, no stake change), total exactly 100%.
+The `autoDistribute()` path (both remaining members absorbing a proportionate slice as buyers
+AND both receiving their penalty cut) and the no-penalty case (DB2 options (c)/(d)/(e), where
+`penalty_breakdown` is correctly empty and the required-signer set shrinks accordingly) were also
+verified. Guard rails confirmed: a non-member of the group is rejected outright; signing an
+already-`completed` exit is rejected.
+
+**A group with no resolved DB2/DB3 at all** (`store()`): rather than inventing a fallback
+mechanism, the member's stake is routed straight into Restructure Your Asset instead — "list it
+... to find new co-owners" — reusing an existing real flow rather than building a second one for
+an edge case.
+
+### Real bugs found and fixed this batch, beyond what was explicitly asked for
+
+- **`app/Jobs/Check48hrWindow.php` (already live in production)** had the exact same Carbon
+  `diffInHours()` signed-difference bug independently found in the two new scheduled jobs this
+  round — confirmed with a live `php -r` sign test against this project's actual Carbon version,
+  then fixed directly (added the missing `absolute: true` argument). Net effect before the fix:
+  the 48hr self-correction window has, as far as can be determined, never once actually closed
+  via elapsed time in production — only ever via the separate "all members voted" early-close
+  path. Found independently of any build task, by verifying a fork's own flagged-but-unconfirmed
+  suspicion rather than taking it on faith.
+- **`resources/js/Pages/GrowthStory.vue`** had the literal placeholder text `[Website Name]`
+  hardcoded unconditionally (not a content-missing fallback — a real template literal) in its
+  header and footer. Found by static review during the session's own proof-check pass, fixed to
+  "WeGrowTogetherr."
+- **`ExitTermsResolver.php`/`GroupExitController.php`** originally computed the buyer/seller
+  figures but never computed or persisted the penalty AMOUNT itself — surfaced the moment the
+  penalty-distribution build's own first live test came back with an empty `penalty_breakdown`.
+
+### Separate, pre-existing, NOT fixed — flagged, explicitly out of scope
+
+The recovered `php artisan import:kr-data` CLI command (Still Open #24) crashes partway through
+seeding `kr_texts` on a `label` column that doesn't exist in the real schema (the real column is
+`title`) — found while seeding DB2/DB3 test data for this round's verification, confirmed
+unrelated to anything built this round. Not touched, consistent with item 24's own
+characterization of these recovered commands as "ops-convenience... not load-bearing" (the real
+admin web UI's `DataImportController` is the actual, correct writer and is unaffected).
+
+### Verification discipline this round
+
+Every one of the 3 sequential builds above was dispatched as a background fork, then
+independently re-verified — not trusted from its own report — against a fresh, disposable
+Postgres 16 database (migrations run clean, `php -l` on every touched file, `npm run build`
+clean, live reproductions of the owner's own exact worked numbers via direct controller calls).
+This discipline is what caught the `Check48hrWindow.php` production bug (a fork flagged it as a
+suspicion but didn't confirm or fix it; independent verification confirmed and fixed it) and the
+`GrowthStory.vue` placeholder bug (neither fork's own report mentioned it; found by reading the
+rendered template directly). All disposable databases dropped and scratch test files removed
+after each pass; nothing committed until the owner's own explicit review and go-ahead.
+
+### Deliberately deferred / explicitly out of scope this round
+
+- No real payment/escrow rails exist anywhere in this app (Still Open #7, unchanged) — every
+  rupee figure in the Exit flow (buyer pays, seller nets, penalty shares) is informational/
+  display-only, matching this app's existing honesty convention elsewhere, not a claim that real
+  money moves automatically.
+- Form Your own Group's inner-layer verification is a real cross-check only for `action_type=
+  'invest'`; the other 6 action types are an honest self-report, stated plainly as a smaller
+  scope than fully wiring all 7.
+- An outside/Platform buyer for Exit Your Investment (distinct from an existing group member
+  claiming or absorbing proportionately) is not a real, separate mechanism in this codebase —
+  DB2(b)'s "open market + Platform" language describes the channel/price-setting rule, not an
+  actual third buyer-selection path that was built.

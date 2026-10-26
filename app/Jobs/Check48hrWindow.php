@@ -17,7 +17,12 @@ class Check48hrWindow implements ShouldQueue
         $groups = DB::table("groups")->where("status","window_open")->get();
         foreach ($groups as $group) {
             $windowOpenedAt = \Carbon\Carbon::parse($group->updated_at);
-            $hoursElapsed = now()->diffInHours($windowOpenedAt);
+            // Found 26 Oct 2026 while fixing the same bug in CheckSelfFormedGroupActionWindow:
+            // this Carbon version's diffInHours() defaults to a SIGNED difference (negative when
+            // the argument is in the past), so ">= 48" could never fire -- confirmed live, the
+            // window has only ever been able to close via the all-members-voted path below, never
+            // by time actually elapsing.
+            $hoursElapsed = now()->diffInHours($windowOpenedAt, true);
             if ($hoursElapsed >= 48) {
                 DB::table("groups")->where("id",$group->id)->update(["status"=>"window_closed","updated_at"=>now()]);
                 RecalculateConsensus::dispatch($group->id, 1);

@@ -128,7 +128,10 @@ class SellerPropertyController extends Controller
     public function stage1Store(Request $request)
     {
         $request->validate([
-            'listing_intent'      => 'nullable|in:sale,lease',
+            'listing_intent'      => 'nullable|in:sale,lease,part_sale',
+            // Restructure Your Asset -- 25 Oct 2026: "how much of the property ownership do
+            // you wish to sell?" required only for the part-sale intent.
+            'restructure_sell_pct' => 'required_if:listing_intent,part_sale|nullable|numeric|min:1|max:99',
             'seller_name'        => 'required|string|max:150',
             'seller_email'       => 'required|email',
             'seller_email_2'     => 'nullable|email',
@@ -168,6 +171,7 @@ class SellerPropertyController extends Controller
             'id'           => $id,
             'reference_code' => $referenceCode,
             'listing_intent' => $request->listing_intent ?? 'sale',
+            'restructure_sell_pct' => $request->restructure_sell_pct,
             'seller_user_id' => $isGuest ? null : Auth::id(),
             'is_guest_lead' => $isGuest,
             'seller_name'  => $request->seller_name,

@@ -5,13 +5,18 @@
         <!-- Stage 1 is reachable by guests now (23 Oct 2026, owner's items 8/10) -- "My
              Sell"/"My Lease" is an authed-only page, so this always goes home instead. -->
         <div class="back" @click="router.visit('/')">← Home</div>
-        <div class="title">{{ listingIntent === 'lease' ? 'Offer Your Property for Lease' : 'Sell Your Property' }} — Step 1 of 3</div>
+        <div class="title">{{ stageTitle }} — Step 1 of 3</div>
       </div>
       <div class="progress"><div class="bar" style="width:33%"></div></div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
       <form @submit.prevent="submit">
+        <template v-if="listingIntent === 'part_sale'">
+          <div class="section-label">HOW MUCH WOULD YOU LIKE TO SELL?</div>
+          <input v-model.number="form.restructure_sell_pct" class="input" type="number" min="1" max="99" placeholder="% of ownership you wish to sell *" />
+        </template>
+
         <div class="section-label">TELL US ABOUT YOURSELF</div>
         <div class="row3">
           <input v-model="form.seller_name" class="input" placeholder="Full name *" />
@@ -113,8 +118,15 @@ const props = defineProps({ listingIntent: { type: String, default: 'sale' } })
 
 const agreed = ref(false)
 
+const stageTitle = computed(() => {
+  if (props.listingIntent === 'lease') return 'Offer Your Property for Lease'
+  if (props.listingIntent === 'part_sale') return 'Part Sell Your Property'
+  return 'Sell Your Property'
+})
+
 const form = ref({
   listing_intent: props.listingIntent,
+  restructure_sell_pct: null,
   seller_name: '', seller_email: '', seller_email_2: '', seller_phone: '', seller_mobile_2: '',
   seller_type: '', seller_role_other: '',
   project_name: '', builder_name: '', locality: '',
@@ -134,7 +146,10 @@ const CATEGORY_MAP = {
 const categoryOptions = computed(() => CATEGORY_MAP[form.value.property_type] || [])
 
 function submit() {
-  router.post(props.listingIntent === 'lease' ? '/lease/new' : '/sell/new', form.value)
+  const url = props.listingIntent === 'lease' ? '/lease/new'
+    : props.listingIntent === 'part_sale' ? '/restructure/new'
+    : '/sell/new'
+  router.post(url, form.value)
 }
 </script>
 

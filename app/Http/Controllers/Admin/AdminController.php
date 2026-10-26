@@ -95,7 +95,12 @@ class AdminController extends Controller
         $this->requireAdmin();
         $request->validate(['name'=>'required|string','property_city'=>'required','property_type'=>'required','property_cost'=>'required|numeric','members'=>'required|array|min:2','members.*.user_id'=>'required','members.*.stake_pct'=>'required|numeric']);
         $totalStake = collect($request->members)->sum('stake_pct');
-        if ($totalStake > 100) return back()->withErrors(['members'=>'Total stake cannot exceed 100%']);
+        // 26 Oct 2026 -- this is a single, one-shot batch of N members admin is entering at
+        // once, not a request being compared against room already held by others (that's
+        // approveInterest()'s own, separate scenario, which auto-caps instead -- see there).
+        // Auto-capping a batch admin typed in by hand would silently rewrite numbers admin
+        // explicitly chose; a clearer rejection message is the right fix here, not capping.
+        if ($totalStake > 100) return back()->withErrors(['members'=>"Total stake is {$totalStake}% -- cannot exceed 100%."]);
         $groupId = Str::uuid()->toString();
         DB::transaction(function() use ($request,$groupId) {
             DB::table('groups')->insert(['id'=>$groupId,'name'=>$request->name,'property_city'=>$request->property_city,'property_type'=>$request->property_type,'property_cost'=>$request->property_cost,'status'=>'forming','creation_permitted'=>false,'created_at'=>now(),'updated_at'=>now()]);
@@ -144,6 +149,28 @@ class AdminController extends Controller
     public function permitGroup($id)
     {
         $this->requireAdmin();
+
+        // Form Your own Group, 25 Oct 2026 -- a group formed from an approved self-formed-group
+        // proposal cannot start voting until every one of its real, matched founding members has
+        // explicitly confirmed their pledged stake (GroupController::confirmStake()).
+        $matchedUserIds = DB::table('self_formed_group_proposal_members')
+            ->whereIn('proposal_id', function ($q) use ($id) {
+                $q->select('id')->from('self_formed_group_proposals')->where('group_id', $id)->where('status', 'approved');
+            })
+            ->whereNotNull('user_id')
+            ->pluck('user_id');
+
+        if ($matchedUserIds->isNotEmpty()) {
+            $unconfirmed = DB::table('group_members')
+                ->where('group_id', $id)
+                ->whereIn('user_id', $matchedUserIds)
+                ->whereNull('stake_confirmed_at')
+                ->count();
+            if ($unconfirmed > 0) {
+                abort(422, "{$unconfirmed} founding member(s) still need to confirm their pledged stake before this group can be permitted.");
+            }
+        }
+
         DB::table('groups')->where('id',$id)->update(['status'=>'active','creation_permitted'=>true,'permitted_at'=>now(),'updated_at'=>now()]);
         return back()->with('status','Group permitted — voting now active');
     }
@@ -443,8 +470,12 @@ class AdminController extends Controller
                 $property = DB::table('properties')->where('id', $i->property_id)->first();
                 $user = DB::table('users')->where('id', $i->user_id)->first();
                 $existingGroup = DB::table('groups')->where('property_id', $i->property_id)->first();
+                $currentStake = $existingGroup
+                    ? (float) DB::table('group_members')->where('group_id', $existingGroup->id)->where('status', 'active')->sum('stake_pct')
+                    : 0.0;
                 return [
                     'id' => $i->id,
+                    'property_id' => $i->property_id,
                     'requested_stake_pct' => $i->requested_stake_pct,
                     'created_at' => $i->created_at,
                     'user_name' => $user?->name,
@@ -456,9 +487,80 @@ class AdminController extends Controller
                     'group_member_count' => $existingGroup
                         ? DB::table('group_members')->where('group_id', $existingGroup->id)->where('status', 'active')->count()
                         : 0,
+                    // 26 Oct 2026 -- room remaining on this property's own group (or the
+                    // full 100% if no group exists yet) -- lets the UI show, per property,
+                    // whether its pending requests collectively oversubscribe it and offer
+                    // the proportionate bulk-approve action when they do.
+                    'room_pct' => round(100 - $currentStake, 2),
                 ];
             });
         return Inertia::render('Admin/PropertyInterests', ['interests' => $interests]);
+    }
+
+    // 26 Oct 2026 -- extracted out of approveInterest() so the same get-or-create-group logic
+    // (including the part_sale seller-seeding) can be reused by approveInterestsProportionately()
+    // below without copy-pasting it a second time. Must be called from inside a DB::transaction().
+    private function getOrCreateGroupForProperty(string $propertyId, $admin): object
+    {
+        // Look up by property, not by property_interests.group_id -- that column is only ever
+        // populated AFTER an approval runs, so it's always null going in and can never find a
+        // group a prior approval already created for this same property.
+        $group = DB::table('groups')->where('property_id', $propertyId)->orderByDesc('created_at')->first();
+        if ($group) return $group;
+
+        $property = DB::table('properties')->where('id', $propertyId)->first();
+        $groupId = Str::uuid()->toString();
+        $propertyCost = $property->expected_price_lacs ? $property->expected_price_lacs * 100000 : null;
+
+        DB::table('groups')->insert([
+            'id' => $groupId,
+            'name' => trim(($property->property_type ?? 'Property') . ' Group — ' . ($property->city ?? '')),
+            'property_id' => $propertyId,
+            'property_city' => $property->city ?? null,
+            'property_type' => $property->property_type ?? null,
+            'property_cost' => $propertyCost,
+            'status' => 'forming',
+            'business_head_user_id' => $admin->id,
+            'creation_permitted' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('group_messages')->insert([
+            'id' => Str::uuid()->toString(),
+            'group_id' => $groupId,
+            'sender_user_id' => $admin->id,
+            'body' => 'Group chat created for this property. Welcome aboard.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->pinThresholds($groupId);
+
+        // Restructure Your Asset (part_sale): the seller retains (100 -
+        // restructure_sell_pct)% and is seeded into the group as its first member, before
+        // any real investor's own approval runs. The stake-room check every caller below
+        // performs then naturally caps investor approvals at whatever % the seller actually
+        // offered for sale.
+        if (($property->listing_intent ?? null) === 'part_sale' && $property->seller_user_id && $property->restructure_sell_pct) {
+            $sellerMemberId = Str::uuid()->toString();
+            $sellerStakePct = 100 - $property->restructure_sell_pct;
+            DB::table('group_members')->insert([
+                'id' => $sellerMemberId,
+                'group_id' => $groupId,
+                'user_id' => $property->seller_user_id,
+                'stake_pct' => $sellerStakePct,
+                'stake_inr' => $propertyCost ? ($sellerStakePct / 100) * $propertyCost : null,
+                'anonymous_label' => 'M1',
+                'status' => 'active',
+                'joined_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->recordVoteHistory($groupId, $sellerMemberId, null, null, null, 'stake_initial', (string) $sellerStakePct);
+        }
+
+        return DB::table('groups')->where('id', $groupId)->first();
     }
 
     public function approveInterest($id)
@@ -468,62 +570,32 @@ class AdminController extends Controller
         if (!$interest || $interest->status !== 'pending') abort(404);
 
         $maxMembers = config('consensus.max_group_members', 20);
+        $capInfo = null;
 
-        DB::transaction(function () use ($interest, $admin, $id, $maxMembers) {
-            // Look up by property, not by $interest->group_id -- that column
-            // is only ever populated AFTER this approval runs, so it's
-            // always null going in and can never find a group a prior
-            // approval already created for this same property.
-            $group = DB::table('groups')
-                ->where('property_id', $interest->property_id)
-                ->orderByDesc('created_at')
-                ->first();
-            $groupId = $group->id ?? null;
-
-            if (!$group) {
-                $property = DB::table('properties')->where('id', $interest->property_id)->first();
-                $groupId = Str::uuid()->toString();
-                $propertyCost = $property->expected_price_lacs ? $property->expected_price_lacs * 100000 : null;
-
-                DB::table('groups')->insert([
-                    'id' => $groupId,
-                    'name' => trim(($property->property_type ?? 'Property') . ' Group — ' . ($property->city ?? '')),
-                    'property_id' => $interest->property_id,
-                    'property_city' => $property->city ?? null,
-                    'property_type' => $property->property_type ?? null,
-                    'property_cost' => $propertyCost,
-                    'status' => 'forming',
-                    'business_head_user_id' => $admin->id,
-                    'creation_permitted' => false,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                DB::table('group_messages')->insert([
-                    'id' => Str::uuid()->toString(),
-                    'group_id' => $groupId,
-                    'sender_user_id' => $admin->id,
-                    'body' => 'Group chat created for this property. Welcome aboard.',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                $this->pinThresholds($groupId);
-
-                $group = DB::table('groups')->where('id', $groupId)->first();
-            }
+        DB::transaction(function () use ($interest, $admin, $id, $maxMembers, &$capInfo) {
+            $group = $this->getOrCreateGroupForProperty($interest->property_id, $admin);
+            $groupId = $group->id;
 
             $activeCount = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
             if ($activeCount >= $maxMembers) {
                 abort(422, "This group is already at its {$maxMembers}-member limit.");
             }
 
-            // Fixed 14 Oct 2026 -- this had no overflow check at all, unlike
-            // storeGroup()'s equivalent >100 rejection; an approval could
-            // silently push the group's total stake past 100%.
-            $currentStake = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
-            if ($currentStake + $interest->requested_stake_pct > 100) {
-                abort(422, 'Approving this would push the group past 100% stake.');
+            // 26 Oct 2026 -- was a flat reject (422) the moment a request would push the
+            // group past 100%. Corrected per owner decision: cap the request to whatever
+            // room actually remains instead (same min()-against-the-gap pattern
+            // StakeFillController already uses), visibly -- recorded in vote_history below
+            // AND surfaced in the flash message, never a silent substitution.
+            $currentStake = (float) DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
+            $room = round(100 - $currentStake, 2);
+            if ($room <= 0) {
+                abort(422, 'This group is already at 100% stake -- no room remains for a new member.');
+            }
+
+            $requestedPct = (float) $interest->requested_stake_pct;
+            $approvedPct = min($requestedPct, $room);
+            if ($approvedPct < $requestedPct) {
+                $capInfo = ['requested' => $requestedPct, 'approved' => $approvedPct];
             }
 
             $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label');
@@ -532,14 +604,14 @@ class AdminController extends Controller
                 if (!$existingLabels->contains("M{$i}")) { $nextLabel = "M{$i}"; break; }
             }
 
-            $stakeInr = $group->property_cost ? ($interest->requested_stake_pct / 100) * $group->property_cost : null;
+            $stakeInr = $group->property_cost ? ($approvedPct / 100) * $group->property_cost : null;
             $newMemberId = Str::uuid()->toString();
 
             DB::table('group_members')->insert([
                 'id' => $newMemberId,
                 'group_id' => $groupId,
                 'user_id' => $interest->user_id,
-                'stake_pct' => $interest->requested_stake_pct,
+                'stake_pct' => $approvedPct,
                 'stake_inr' => $stakeInr,
                 'anonymous_label' => $nextLabel,
                 'status' => 'active',
@@ -548,11 +620,18 @@ class AdminController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Fixed 14 Oct 2026 -- initial share assignment had no audit trail.
-            $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_initial', (string) $interest->requested_stake_pct);
+            // Fixed 14 Oct 2026 -- initial share assignment had no audit trail. 26 Oct 2026 --
+            // when capped, the value itself records "requested -> approved" (same arrow
+            // convention StakeFillController already uses for stake_change) rather than just
+            // the final number, so the cap is visible in the audit trail too, not just the
+            // flash message.
+            $this->recordVoteHistory($groupId, $newMemberId, null, null, null,
+                $capInfo ? 'stake_capped' : 'stake_initial',
+                $capInfo ? sprintf('%s -> %s', $requestedPct, $approvedPct) : (string) $approvedPct);
 
             DB::table('property_interests')->where('id', $id)->update([
                 'status' => 'approved',
+                'approved_stake_pct' => $approvedPct,
                 'group_id' => $groupId,
                 'decided_by' => $admin->id,
                 'decided_at' => now(),
@@ -560,7 +639,102 @@ class AdminController extends Controller
             ]);
         });
 
+        if ($capInfo) {
+            return back()->with('status', "Requested {$capInfo['requested']}%, approved at {$capInfo['approved']}% -- {$capInfo['approved']}% was the remaining room.");
+        }
         return back()->with('status', 'Interest approved — member added to property group.');
+    }
+
+    // 26 Oct 2026 -- when several pending interests on the same property collectively
+    // oversubscribe it (e.g. two 10% requests against only 15% of room), capping each one
+    // independently against a shrinking "room" would unfairly favor whichever gets approved
+    // first. This scales every pending request on the property pro-rata so they fit exactly
+    // into the remaining room together, in one action. The property's own seller/initiator
+    // retained stake (part_sale's restructure_sell_pct seed) is never touched -- it isn't a
+    // pending interest row at all, so it's structurally excluded already.
+    public function approveInterestsProportionately(Request $request, string $propertyId)
+    {
+        $admin = $this->requireAdmin();
+        $maxMembers = config('consensus.max_group_members', 20);
+
+        DB::transaction(function () use ($propertyId, $admin, $maxMembers) {
+            $pending = DB::table('property_interests')
+                ->where('property_id', $propertyId)
+                ->where('status', 'pending')
+                ->orderBy('created_at')
+                ->get();
+            if ($pending->isEmpty()) abort(404, 'No pending interests for this property.');
+
+            $group = $this->getOrCreateGroupForProperty($propertyId, $admin);
+            $groupId = $group->id;
+
+            $currentStake = (float) DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
+            $room = round(100 - $currentStake, 2);
+            if ($room <= 0) {
+                abort(422, 'This group is already at 100% stake -- no room remains.');
+            }
+
+            $totalRequested = (float) $pending->sum('requested_stake_pct');
+            if ($totalRequested <= $room) {
+                abort(422, 'These requests already fit within the remaining room -- approve them individually instead.');
+            }
+
+            $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label')->toArray();
+            $allocated = 0.0;
+            $count = $pending->count();
+
+            foreach ($pending as $i => $interest) {
+                $activeCount = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+                if ($activeCount >= $maxMembers) {
+                    abort(422, "This group is already at its {$maxMembers}-member limit.");
+                }
+
+                $requestedPct = (float) $interest->requested_stake_pct;
+                $rawShare = $room * ($requestedPct / $totalRequested);
+                // Last item absorbs rounding drift so the approved sum lands exactly on
+                // $room, rather than 0.01-0.02% short/over from per-item rounding.
+                $approvedPct = ($i === $count - 1)
+                    ? round($room - $allocated, 2)
+                    : round($rawShare, 2);
+                $allocated = round($allocated + $approvedPct, 2);
+
+                $nextLabel = null;
+                for ($n = 1; $n <= $maxMembers; $n++) {
+                    if (!in_array("M{$n}", $existingLabels, true)) { $nextLabel = "M{$n}"; break; }
+                }
+                $existingLabels[] = $nextLabel;
+
+                $stakeInr = $group->property_cost ? ($approvedPct / 100) * $group->property_cost : null;
+                $newMemberId = Str::uuid()->toString();
+
+                DB::table('group_members')->insert([
+                    'id' => $newMemberId,
+                    'group_id' => $groupId,
+                    'user_id' => $interest->user_id,
+                    'stake_pct' => $approvedPct,
+                    'stake_inr' => $stakeInr,
+                    'anonymous_label' => $nextLabel,
+                    'status' => 'active',
+                    'joined_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_cap_pro',
+                    sprintf('%s -> %s', $requestedPct, $approvedPct));
+
+                DB::table('property_interests')->where('id', $interest->id)->update([
+                    'status' => 'approved',
+                    'approved_stake_pct' => $approvedPct,
+                    'group_id' => $groupId,
+                    'decided_by' => $admin->id,
+                    'decided_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        return back()->with('status', 'All pending requests on this property approved, scaled proportionately to fit the remaining room.');
     }
 
     public function rejectInterest($id)
