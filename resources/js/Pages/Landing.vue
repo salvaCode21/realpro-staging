@@ -499,7 +499,23 @@ const whyCardLinks = computed(() => [
   .hero-right-ctas { justify-content: center; }
 }
 @media (max-width: 720px) {
-  .nav-links, .nav-links.right { display: none; }
+  /* Found 27 Oct 2026, owner's own report: the nav's tabs (Create Your Growth
+     Story/Services/More/About Us/What Is Unique/FAQ) were hidden entirely at phone
+     widths (display:none) -- only the logo and Login/Get Started remained, so most
+     of the nav was simply unreachable on mobile. Fixed: instead of hiding, each
+     nav-links group becomes its own horizontally swipeable strip (same hidden-
+     scrollbar pattern already used for the admin nav bars elsewhere in this app). */
+  .nav-inner { flex-wrap: wrap; row-gap: 10px; }
+  .nav-links, .nav-links.right {
+    display: flex;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nav-links::-webkit-scrollbar, .nav-links.right::-webkit-scrollbar { display: none; }
+  .nav-links .btn-nav-cta, .nav-links .nav-link, .nav-links .nav-dropdown { flex-shrink: 0; }
   .hero-headline { font-size: 28px; }
   .hero { min-height: 360px; }
   .step-left, .step-right { width: 140px; font-size: 12px; }
