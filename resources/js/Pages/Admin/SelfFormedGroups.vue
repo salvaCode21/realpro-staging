@@ -22,6 +22,7 @@
         <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
         <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
         <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
+        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
         <button class="nav-btn active">Self-Formed Groups</button>
         <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
       </div>

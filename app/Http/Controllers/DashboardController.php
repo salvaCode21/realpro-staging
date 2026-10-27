@@ -183,6 +183,10 @@ class DashboardController extends Controller
                 'pending_visit_requests' => DB::table('property_visit_requests')->where('status', 'pending')->count(),
                 'pending_providers'      => DB::table('resource_providers')->where('status', 'pending')->count(),
                 'pending_accord_docs'    => DB::table('accord_records')->whereNull('pdf_generated_at')->count(),
+                // 27 Oct 2026 -- the cross-group Question Proposals queue (AdminController::
+                // questionProposalsQueue()) is the real actionable list; this count just gives
+                // the same one-glance visibility every other queue already has here.
+                'pending_proposals'      => DB::table('question_proposals')->whereIn('status', ['voting', 'approved'])->count(),
             ];
         }
 

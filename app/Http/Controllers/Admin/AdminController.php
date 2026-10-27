@@ -417,11 +417,109 @@ class AdminController extends Controller
             ]);
 
             DB::table('question_proposals')->where('id', $proposal->id)->update([
-                'status' => 'populated', 'populated_question_id' => $questionId, 'updated_at' => now(),
+                'status' => 'populated', 'populated_question_id' => $questionId,
+                'decided_by' => Auth::id(), 'decided_at' => now(), 'updated_at' => now(),
             ]);
         });
 
         return back()->with('status', 'Question populated into the live consensus engine.');
+    }
+
+    // 27 Oct 2026 -- cross-group review queue, owner's own words: "No need to go from group to
+    // group for admin. Let the form show up when he clicks a row showing a proposal with group
+    // name, contents of proposal and voting." Previously the only entry point was per-group
+    // (questionProposals($groupId) above), reachable only from inside that one group's own
+    // admin detail page -- no way to discover, from one screen, that any group across the whole
+    // platform has a proposal waiting. Shows every proposal not yet decided (voting/approved),
+    // pending-first, same ordering convention as resourceProviderQueries() below.
+    public function questionProposalsQueue()
+    {
+        $this->requireAdmin();
+
+        $proposals = DB::table('question_proposals as qp')
+            ->join('groups', 'groups.id', '=', 'qp.group_id')
+            ->join('users', 'users.id', '=', 'qp.proposed_by')
+            ->orderByRaw("qp.status in ('voting','approved') desc")
+            ->orderByDesc('qp.created_at')
+            ->select('qp.*', 'groups.name as group_name', 'users.name as proposed_by_name')
+            ->get()
+            ->map(function ($p) {
+                $activeMembers = DB::table('group_members')->where('group_id', $p->group_id)->where('status', 'active')->get();
+                $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+                $votes = DB::table('question_proposal_votes')->where('proposal_id', $p->id)->get()->keyBy('member_id');
+                $yesStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'yes')->sum('stake_pct');
+
+                return [
+                    'id' => $p->id, 'group_id' => $p->group_id, 'group_name' => $p->group_name,
+                    'title' => $p->title, 'question_text' => $p->question_text,
+                    'proposed_by_name' => $p->proposed_by_name, 'status' => $p->status,
+                    'yes_pct' => round(($yesStake / $totalStake) * 100, 2),
+                    'admin_remarks' => $p->admin_remarks,
+                ];
+            });
+
+        return Inertia::render('Admin/QuestionProposalsQueue', ['proposals' => $proposals]);
+    }
+
+    // The detail/decision page the row click above lands on -- full proposal content, the
+    // group's own pinned threshold, and a per-member vote breakdown, so admin can decide
+    // without having to open the group separately.
+    public function questionProposalDetail($proposalId)
+    {
+        $this->requireAdmin();
+        $proposal = DB::table('question_proposals')
+            ->join('users', 'users.id', '=', 'question_proposals.proposed_by')
+            ->where('question_proposals.id', $proposalId)
+            ->select('question_proposals.*', 'users.name as proposed_by_name')
+            ->first();
+        if (!$proposal) abort(404);
+
+        $group = DB::table('groups')->where('id', $proposal->group_id)->first();
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
+
+        $activeMembers = DB::table('group_members')->where('group_id', $proposal->group_id)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+        $votes = DB::table('question_proposal_votes')->where('proposal_id', $proposalId)->get()->keyBy('member_id');
+        $yesStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'yes')->sum('stake_pct');
+
+        $memberVotes = $activeMembers->map(fn($m) => [
+            'label' => $m->anonymous_label, 'stake_pct' => $m->stake_pct,
+            'vote' => $votes[$m->id]->vote ?? null,
+        ])->values();
+
+        $decidedBy = $proposal->decided_by ? DB::table('users')->where('id', $proposal->decided_by)->value('name') : null;
+
+        return Inertia::render('Admin/QuestionProposalDetail', [
+            'proposal' => [
+                'id' => $proposal->id, 'title' => $proposal->title, 'question_text' => $proposal->question_text,
+                'status' => $proposal->status, 'proposed_by_name' => $proposal->proposed_by_name,
+                'admin_remarks' => $proposal->admin_remarks, 'decided_by_name' => $decidedBy,
+                'decided_at' => $proposal->decided_at,
+            ],
+            'groupId' => $group->id, 'groupName' => $group->name,
+            'threshold' => $threshold, 'yesPct' => round(($yesStake / $totalStake) * 100, 2),
+            'memberVotes' => $memberVotes,
+        ]);
+    }
+
+    // The new capability the owner asked for directly -- admin can tell a proposal "no" with a
+    // required reason, same as "ok" (populateProposal above) is a real decision. A rejected
+    // proposal never auto-reopens; the group would need to float a new one.
+    public function rejectProposal(Request $request, $proposalId)
+    {
+        $this->requireAdmin();
+        $proposal = DB::table('question_proposals')->where('id', $proposalId)->first();
+        if (!$proposal) abort(404);
+        if ($proposal->status === 'populated') abort(422, 'This proposal has already been populated into the consensus engine.');
+
+        $request->validate(['admin_remarks' => 'required|string|max:1000']);
+
+        DB::table('question_proposals')->where('id', $proposalId)->update([
+            'status' => 'rejected', 'admin_remarks' => $request->admin_remarks,
+            'decided_by' => Auth::id(), 'decided_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Proposal rejected.');
     }
 
     public function recordGo($id)

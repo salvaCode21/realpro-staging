@@ -3582,6 +3582,72 @@ every time, no exceptions.
       all 6 real rows correctly. **Committed and pushed** (`e7eae1c`) per the owner's explicit
       instruction, then deployed live to EC2 the same session (plain `git pull` + cache clear +
       PHP-FPM restart — no migration, no new dependency).
+48. **[DONE 27 Oct 2026] Still Open #3 fully closed — cross-group admin "Question Proposals"
+    review screen, plus a genuinely new capability: admin rejecting a proposal with required
+    remarks. Not yet committed/pushed.** Owner's own words, answering the two open design
+    questions directly: *"No need to go from group to group for admin. Let the form show up
+    when he clicks a row showing a proposal with group name, contents of proposal and voting.
+    He can decide ok or tell no with remarks."* Checked first (not guessed): `question_proposals.
+    status` already had a `rejected` enum value, but nothing anywhere had ever written it, and
+    no column existed to hold a reason — the only existing admin screen
+    (`AdminController::questionProposals($groupId)`) was per-group only, reachable only from
+    inside that one group's own admin detail page, exactly the gap item 33 had flagged and left
+    open.
+    - **Migration `2026_10_27_000001_add_admin_decision_fields_to_question_proposals.php`** —
+      `admin_remarks` (text, nullable), `decided_by` (nullable FK → users, set null on delete),
+      `decided_at` (nullable timestamp).
+    - **`AdminController::questionProposalsQueue()`** (new) — the cross-group list, no `groupId`
+      param, modeled directly on the existing `resourceProviderQueries()` pattern: every
+      proposal across every group, not-yet-decided (`voting`/`approved`) ones first, each row
+      carrying the group's own name, the proposal's title/text, who floated it, and the live
+      stake-weighted yes_pct — exactly "group name, contents of proposal and voting" per the
+      owner's own wording.
+    - **`AdminController::questionProposalDetail($proposalId)`** (new) — the page a row click
+      lands on ("let the form show up"): full proposal text, the group's own pinned threshold,
+      a per-member vote breakdown (label/stake/vote), and, when a decision was already made,
+      who decided it and when. Offers "OK" (only once the proposal has actually crossed
+      threshold — reuses the existing, unchanged `populateProposal()` anchor/options flow
+      unmodified, so the real validation that already existed there was not loosened) or "No —
+      reject with remarks" (a required textarea, any status except `populated`).
+    - **`AdminController::rejectProposal()`** (new) — the genuinely new capability. Requires
+      `admin_remarks` (validated, max 1000 chars); refuses with 422 if the proposal has already
+      been populated into the live consensus engine; otherwise sets `status='rejected'`,
+      stores the remarks, and stamps `decided_by`/`decided_at`. `populateProposal()` itself was
+      also extended (2 lines) to stamp the same `decided_by`/`decided_at` fields on an approval,
+      so every decision — ok or no — now carries a real audit trail, not just the reject path.
+    - **3 new routes**: `GET /admin/question-proposals` (queue), `GET /admin/question-
+      proposals/{proposalId}` (detail), `POST /admin/question-proposals/{proposalId}/reject`.
+    - **2 new Vue pages**: `Admin/QuestionProposalsQueue.vue` (the list, clicking a row
+      navigates to the detail page) and `Admin/QuestionProposalDetail.vue` (the decision
+      screen — vote breakdown table, the existing populate modal reused verbatim for "OK", a
+      remarks textarea for "No"). A "Question Proposals" nav link was added to all 14 admin
+      pages that already carry the shared admin nav strip, right after "Accord Docs" —
+      deliberately not repeating this project's own repeatedly-flagged "built but unreachable"
+      mistake.
+    - **Dashboard ADMIN PANEL card extended** (`DashboardController::index()`'s `$adminPanel`
+      array + `Dashboard.vue`) with one more row, `pending_proposals` (count of
+      `voting`/`approved` proposals across every group), linking straight to the new queue —
+      same one-glance-visibility convention items 26/33 already established for every other
+      admin queue in the app.
+    - **Verified live** (disposable Postgres 16, created and torn down within this build, via
+      direct controller calls — the access-control/decision logic itself was under test, same
+      precedent as items 23/44's reflection-based testing, not the surrounding HTTP plumbing):
+      seeded 2 real groups (Alpha: 3 members 40/30/30%, one proposal at 40% yes, still
+      `voting`; Beta: 2 members 50/50%, one proposal both voted yes, 100%, `approved`). Queue
+      listing returned both correctly with the right group names/status/yes_pct. Detail view on
+      the voting proposal showed the correct 3-member vote breakdown (one yes, two "no vote
+      yet"). Rejecting without remarks correctly failed validation (`admin_remarks` required).
+      Rejecting with remarks correctly flipped status to `rejected`, stored the exact remarks
+      text, and stamped `decided_by`/`decided_at` to the real admin. Re-rejecting an
+      already-rejected proposal correctly succeeded (no `populated` guard blocks it).
+      Populating the approved proposal via the existing, unmodified `populateProposal()` flow
+      correctly succeeded and — the new part — correctly stamped `decided_by`/`decided_at` too.
+      Attempting to reject that now-`populated` proposal correctly failed with 422. A final
+      queue re-listing correctly reflected both final states (`rejected` with its remarks,
+      `populated` with none). `npm run build` clean (146 PWA precache entries, up from 142).
+      Disposable Postgres dropped, test scripts removed, `git status` confirmed only the
+      expected files touched.
+    - **Not committed/pushed** — same standing rule as every build this session.
 
 ---
 

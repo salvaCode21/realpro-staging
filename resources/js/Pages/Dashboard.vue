@@ -68,6 +68,10 @@
             <span>Accord docs awaiting generation</span>
             <span :class="['admin-count', { active: adminPanel.pending_accord_docs > 0 }]">{{ adminPanel.pending_accord_docs }}</span>
           </div>
+          <div class="admin-row" @click="router.visit('/admin/question-proposals')">
+            <span>Question proposals awaiting decision</span>
+            <span :class="['admin-count', { active: adminPanel.pending_proposals > 0 }]">{{ adminPanel.pending_proposals }}</span>
+          </div>
           <button class="btn-admin-open" @click="router.visit('/admin')">Open Admin Panel →</button>
         </div>
 

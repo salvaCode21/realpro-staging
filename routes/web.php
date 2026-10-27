@@ -309,6 +309,12 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/groups/{id}/proposals', [AdminController::class, 'questionProposals'])->name('admin.proposals');
     Route::post('/proposals/{proposalId}/populate', [AdminController::class, 'populateProposal'])->name('admin.proposals.populate');
 
+    // Cross-group Question Proposals review queue — 27 Oct 2026, closes the "no way to
+    // discover from one screen" gap flagged in CLAUDE.md item 33; adds admin reject-with-remarks.
+    Route::get('/question-proposals', [AdminController::class, 'questionProposalsQueue'])->name('admin.question.proposals.queue');
+    Route::get('/question-proposals/{proposalId}', [AdminController::class, 'questionProposalDetail'])->name('admin.question.proposal.detail');
+    Route::post('/question-proposals/{proposalId}/reject', [AdminController::class, 'rejectProposal'])->name('admin.question.proposal.reject');
+
     // Self-Formed Groups ("Form Your own Group") — 25 Oct 2026
     Route::get('/self-formed-groups', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminIndex'])->name('admin.self-groups');
     Route::post('/self-formed-groups/{id}/approve', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminApprove'])->name('admin.self-groups.approve');
