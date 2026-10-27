@@ -3497,6 +3497,91 @@ every time, no exceptions.
     - **Not yet checked, worth a separate pass**: whether any other production `.env` values
       drifted from their intended production settings the same way `APP_ENV`/`APP_DEBUG` did —
       this pass fixed the one pair that happened to surface, not a full `.env` audit.
+47. **[DONE 27 Oct 2026] The deferred `.env` audit from item 46, done — plus a real DNS gap
+    found and fixed, plus a real `kr_texts` import crash fixed in BOTH the admin-UI and CLI
+    importers (worse than item 24 originally characterized it). All server-side fixes here
+    are config/DNS, not code — nothing to commit for those; the import fix is a real commit
+    (`e7eae1c`).**
+    - **`.env` audit (`php artisan about` + targeted checks, values never pasted/exposed)**:
+      `APP_KEY`/`DB_PASSWORD` both confirmed set, real-length, non-placeholder. `Broadcasting:
+      reverb` has no systemd service running at all (`Unit reverb.service could not be
+      found`) — checked the actual codebase (`grep -rl "ShouldBroadcast\|Broadcast::\|Echo\."`)
+      and confirmed **nothing in this app uses broadcasting anywhere** — so this is a harmless,
+      unused default, not a gap. `Mail: log` — real emails aren't actually sent, just logged;
+      confirmed nothing currently built depends on real email delivery (the query/ticket
+      system's "email admin on a stale query" feature is still not-yet-built per the Front-end
+      flow clarifications section), so this is fine for now, flagged for whenever that
+      changes. Config/Events/Routes not cached — optional performance headroom
+      (`config:cache`/`route:cache`), never attempted since this app's own deploy routine
+      already runs a plain `config:clear` each time, not `:cache` — left as-is, not a bug.
+    - **Real finding, fixed — `QUEUE_CONNECTION` was `sync`.** Confirmed deliberately set that
+      way (owner confirmed: "it was set up to perform these tasks"), most likely to sidestep
+      the exact failure mode Still Open #6 originally worried about (a queued job silently
+      sitting unprocessed forever if nobody's running a worker) — but `sync` means every
+      queued job (`GenerateAccordCard`/`FireGoalEngine`/`FireBatna`/`FireMaq`/`SendKrTexts`)
+      runs **inline, inside the member's own HTTP request**, blocking their page load on
+      whatever that job does (e.g. PDF generation), and the Supervisor-managed `realpro-worker`
+      process (set up in item 24) had been running this whole time against a queue connection
+      that never actually enqueues anything — genuinely idle. Switched `QUEUE_CONNECTION` to
+      `database` instead, which is safe specifically because Supervisor already supervises the
+      worker (`autorestart=true` — confirmed by reading the real `/etc/supervisor/conf.d/
+      *.conf` directly: `command=php artisan queue:work --sleep=3 --tries=3 --max-time=3600`,
+      no queue connection hardcoded, so it just reads `.env` at boot) — if the worker ever
+      dies, Supervisor restarts it, closing off the original worry. `failed_jobs` (a real
+      safety net for a job that errors out after its `--tries=3` retries) was confirmed already
+      present in the base `0001_01_01_000002_create_jobs_table.php` migration — no new
+      migration needed.
+      **Verified live on the real production server**: dispatched a genuinely harmless test
+      job (a closure that only writes one log line, via a real on-disk PHP script rather than
+      `tinker --execute` — closures dispatched through `--execute`'s own `eval()` can't be
+      queued at all, a real `RuntimeException` hit and corrected mid-test, not a sign the queue
+      switch itself was broken) — confirmed the `jobs` table held exactly 1 row immediately
+      after dispatch, then 0 a few seconds later, with the real log line
+      (`QUEUE TEST OK - processed at ...`) appearing at the moment the background worker
+      actually ran it — proving jobs now genuinely run asynchronously through the worker
+      instead of inline.
+    - **Real DNS gap found and fixed — `www.wegrowtogetherr.com` had no DNS record at all.**
+      The bare domain (`wegrowtogetherr.com`) correctly resolved to the Elastic IP
+      (`100.28.8.57`, confirmed matching the box's own real public IP via `curl ifconfig.me`)
+      — but `www.wegrowtogetherr.com` returned nothing, so any visitor who typed the `www.`
+      prefix (a very common habit) would hit a DNS error, never even reaching the server.
+      Fixed by the owner directly in AWS Route 53 (the domain's real host, confirmed once the
+      owner opened it) — added a second `A` record, name `www.wegrowtogetherr.com`, value
+      `100.28.8.57`, same as the existing root record. Re-verified live after the TTL (300s)
+      elapsed: `dig +short www.wegrowtogetherr.com` → `100.28.8.57`.
+    - **The `kr_texts` import crash — found while seeding test data for the DNS/queue work
+      above, turned out to affect BOTH import paths, not just the recovered CLI fallback item
+      24 characterized as "not load-bearing."** `DataImportController::importKrData()` — the
+      real, used admin-UI path — and the recovered `import:kr-data` CLI command both inserted
+      into `kr_texts` using two columns, `label` and `question_code`, that have never existed
+      on that table (confirmed: only one migration has ever touched `kr_texts`; the real
+      columns are `title` and `question_id`) — reproduced live, both paths crash identically
+      (`SQLSTATE[42703]: Undefined column: "label"`). Since the crash happens mid-loop, before
+      the `option_values`/`option_value_map` inserts further down in the same method, **neither
+      of those had ever been populated via either import path either** — a real, previously
+      undocumented, broader consequence than item 24's "ops-convenience, not load-bearing"
+      characterization assumed, since this is the actual admin-UI writer, not just its CLI
+      fallback. Fixed: write the real columns instead; `question_id` is a NOT NULL FK but the
+      only real reader (`FireGoalEngine.php`: `where('goal_code', ...)`) never reads it, so any
+      valid question id satisfies the constraint without changing behavior.
+      **A second, separate issue surfaced while verifying the fix, deliberately NOT "fixed"
+      further**: even with the crash gone, only 6 of the expected 8 goal texts import
+      (GOAL-C/GOAL-F missing). Checked exhaustively (every cell, every column, every sheet) —
+      **this is the real source xlsx's own content gap, not a parser bug**: GOAL-F's template
+      text doesn't exist anywhere in the file at all; GOAL-C's only occurrence is an
+      engine-trigger log line (`"⚙️ GOAL ENGINE: GOAL-C — Convergence — Scattered Votes |
+      Triggered for V5 on DB-1 | Cosine: LOW..."`), not a real persuasive message (contrast
+      with GOAL-G's genuine row: `"👋 GOAL-G | NEAR-ANCHOR — ONE STEP INVITATION\nYour current
+      choice..."`). Loosening the parser to also match that row would have inserted log
+      metadata as if it were a real voter-facing message — considered and explicitly rejected
+      rather than done, once this was discovered; 6 of 8 is this source file's real ceiling.
+      **Verified live** (disposable Postgres, both paths): both the admin-UI method (via
+      reflection) and the real CLI command now complete without crashing —
+      `db_questions=3 options=18 kr_texts=6 option_values=10 option_value_map=24` — and the
+      real downstream reader (`FireGoalEngine`'s own `goal_code`-only lookup) confirmed finding
+      all 6 real rows correctly. **Committed and pushed** (`e7eae1c`) per the owner's explicit
+      instruction, then deployed live to EC2 the same session (plain `git pull` + cache clear +
+      PHP-FPM restart — no migration, no new dependency).
 
 ---
 
