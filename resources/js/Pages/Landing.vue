@@ -60,17 +60,22 @@
       <div class="hero-inner">
         <div class="hero-text">
           <div class="hero-headline">{{ content.hero?.headline_main }} <em>{{ content.hero?.headline_accent }}</em></div>
-          <a class="btn-learn-more" href="#why">{{ content.hero?.learn_more_label }}</a>
         </div>
         <div class="hero-right">
           <div class="hero-tagline">{{ content.hero?.right_tagline }}</div>
           <div class="hero-right-ctas">
-            <button class="btn-hero-primary" @click="router.visit(isAuthed ? '/dashboard' : '/register')">{{ isAuthed ? 'Go to My Dashboard' : content.hero?.get_started_label }}</button>
+            <button class="btn-hero-primary" @click="router.visit(isAuthed ? '/dashboard' : '/create-your-growth-story')">{{ isAuthed ? 'Go to My Dashboard' : content.hero?.get_started_label }}</button>
             <button class="btn-hero-invest" @click="router.visit('/properties')">{{ content.hero?.invest_label }}</button>
           </div>
         </div>
       </div>
     </section>
+
+    <!-- Right Partners Hero -- inserted 27 Oct 2026, just below the banner photo and before
+         "Why invest through WeGrowTogetherr", per the owner's own content/layout review. The
+         hero's own left-side "Learn More About Co-Investing" button (above) was removed --
+         it now lives inside this block instead. -->
+    <RightPartnersHero :content="content" />
 
     <!-- Why section -->
     <section id="why" class="why">
@@ -275,6 +280,7 @@
 import { computed, reactive, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
+import RightPartnersHero from '@/Components/RightPartnersHero.vue'
 
 // FIX 19 Oct 2026: this page had zero auth-awareness -- a logged-in visitor (reachable once
 // AppLayout.vue's "Website Home" nav button was fixed to actually point here) would have seen
@@ -382,9 +388,7 @@ const whyCardLinks = computed(() => [
 .hero-headline { font-size: 30px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
 .hero-text { max-width: 620px; }
 .hero-headline em { font-style: normal; color: #00f5d4; }
-.btn-learn-more { display: inline-block; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; padding: 10px 18px; }
-.btn-learn-more:hover { border-color: #00f5d4; color: #00f5d4; }
-.hero-right { text-align: right; max-width: 380px; }
+.hero-right { text-align: right; max-width: 480px; }
 .hero-tagline { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .03em; }
 .hero-right-ctas { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .btn-hero-primary { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 20px; padding: 12px 24px; font-size: 13px; font-weight: 900; cursor: pointer; }
