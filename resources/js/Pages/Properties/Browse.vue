@@ -194,13 +194,16 @@ function applyFilters() {
 .clear-filter { color: #888; font-size: 11px; cursor: pointer; font-weight: 600; }
 .clear-filter:hover { color: #fff; }
 
-.filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; position: relative; z-index: 20; }
+/* 28 Oct 2026, owner's own spec: box 1.5x, font 1.5x, horizontal spacing between the 4 tabs
+   3x -- applies here and anywhere this filter bar is reached (Create Your Growth Story's
+   Invest/Reinvest cards land here too, same component). */
+.filter-bar { display: flex; gap: 30px; flex-wrap: wrap; margin-bottom: 16px; position: relative; z-index: 20; }
 .filter-dd { position: relative; }
-.filter-btn { display: flex; align-items: center; gap: 8px; background: #111; border: 1px solid #1e1e1e; color: #ddd; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.filter-btn { display: flex; align-items: center; gap: 12px; background: #111; border: 1px solid #1e1e1e; color: #ddd; border-radius: 15px; padding: 15px 21px; font-size: 18.75px; font-weight: 700; cursor: pointer; }
 .filter-dd.open .filter-btn { border-color: #00f5d4; color: #fff; }
 .fb-label { white-space: nowrap; }
 .fb-value { color: #00f5d4; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fb-arrow { color: #666; font-size: 10px; }
+.fb-arrow { color: #666; font-size: 15px; }
 .dd-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 220px; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 6px; }
 .check-row { font-size: 12.5px; color: #ccc; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .dd-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e1e1e; }

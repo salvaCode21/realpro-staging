@@ -38,7 +38,15 @@ class SelfFormedGroupController extends Controller
             ->orderByDesc('created_at')
             ->get(['id', 'reference_code', 'city', 'property_type', 'property_sub_type', 'expected_price_lacs']);
 
-        return Inertia::render('FormGroup/New', ['properties' => $properties]);
+        // 28 Oct 2026 -- the lead's own name/mobile/email, so the page can show them
+        // self-populated rather than asking an already-logged-in member to re-type identity
+        // details (the real gap the owner's report pointed at).
+        $user = Auth::user();
+
+        return Inertia::render('FormGroup/New', [
+            'properties' => $properties,
+            'leadUser' => ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email],
+        ]);
     }
 
     // Corrected 26 Oct 2026 -- the roster no longer has to be complete at submission. The
@@ -53,12 +61,24 @@ class SelfFormedGroupController extends Controller
         $data = $request->validate([
             'property_id' => 'required|uuid|exists:properties,id',
             'declared_total_stake_pct' => 'required|numeric|min:1|max:100',
+            // 28 Oct 2026 -- the lead's own email/willingness-to-invest, both optional.
+            // Name/mobile are never accepted from the client here -- still taken from the
+            // verified account only, same discipline as before.
+            'lead_email' => 'nullable|email|max:150',
+            'lead_willingness_to_invest' => 'nullable|string|max:255',
             'members' => 'nullable|array',
             'members.*.name' => 'nullable|string|max:150',
             'members.*.mobile' => 'nullable|string|max:20',
             'members.*.email' => 'nullable|email|max:150',
             'members.*.pledged_stake_pct' => 'nullable|numeric|min:0|max:100',
         ]);
+
+        // A lead filling in a previously-blank email writes it back to their own account, not
+        // just this one proposal -- so it's self-populated everywhere next time, not just here.
+        if (!empty($data['lead_email']) && empty($user->email)) {
+            DB::table('users')->where('id', $user->id)->update(['email' => $data['lead_email'], 'updated_at' => now()]);
+            $user->email = $data['lead_email'];
+        }
 
         $otherMembers = $data['members'] ?? [];
         $pledgedSum = (float) $data['declared_total_stake_pct']; // the lead's own declared share
@@ -75,6 +95,7 @@ class SelfFormedGroupController extends Controller
             'group_id' => null,
             'status' => 'pending',
             'declared_total_stake_pct' => $data['declared_total_stake_pct'],
+            'lead_willingness_to_invest' => $data['lead_willingness_to_invest'] ?? null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);

@@ -4,6 +4,11 @@
       <div class="glow1"></div>
 
       <div class="inner">
+        <!-- 28 Oct 2026: a "Submitted Successfully" flash now lands here after any Step 3
+             submission (Sell/Lease/Restructure) -- this banner is the generic flash display
+             this page never had, same pattern Stage1/2/3's own flash banner already uses. -->
+        <div v-if="$page.props.flash?.status" class="flash-banner">{{ $page.props.flash.status }}</div>
+
         <div class="welcome">
           <div class="title">Welcome back<br><em>{{ $page.props.auth?.user?.name?.split(' ')[0] }}</em></div>
           <div class="sub">Your investment journey continues</div>
@@ -184,6 +189,7 @@ const userLevel = computed(() => {
   margin: 0 auto;
   position: relative;
 }
+.flash-banner { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); color: #00f5d4; font-size: 13px; font-weight: 700; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
 .welcome { margin-bottom: 24px; }
 .title {
   font-size: 28px;

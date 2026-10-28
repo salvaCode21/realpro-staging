@@ -120,18 +120,80 @@ class SellerPropertyController extends Controller
     // Made public 23 Oct 2026 (owner's items 8/10) -- $intent selects the Sell vs Lease
     // heading/copy; the real behavioral differences (Step 2's price-basis options, Step 3's
     // Payment Plan section) live on the property row itself (`listing_intent`) once it exists.
+    // Divest -- 28 Oct 2026. Same field list as stage2Store()'s own $request->only([...]) plus
+    // Stage 3's 2 description fields, reused here rather than re-enumerated, so the "what
+    // Stage 2/3 actually collects" list only has to be kept in one place. amenity booleans are
+    // copied via get_object_vars since they're already flat columns on both rows.
+    private function copyStage23FieldsForDivest(string $newPropertyId, object $source): void
+    {
+        $fields = [
+            'city', 'landmark', 'property_address', 'on_road', 'distance_from_main_road_km',
+            'distance_from_highway_km', 'google_maps_url',
+            'is_first_owner', 'chain_of_ownership_docs', 'ownership_changes_count',
+            'current_owner_purchase_date', 'last_registered_sale_value_lacs', 'last_registered_sale_date',
+            'registry_possible', 'registry_blocker_reason',
+            'signing_of_sale_agreement', 'signing_of_registry_office',
+            'has_dispute_or_court_case', 'dispute_case_details',
+            'property_on_loan', 'loan_amount_lacs', 'loan_from', 'qualifies_for_loan', 'loan_ineligible_reason',
+            'rera_certified', 'rera_number', 'rera_not_certified_reason',
+            'year_built', 'property_condition', 'expected_price_lacs', 'minimum_price_lacs',
+            'area_circle_rate_lacs', 'price_basis', 'price_negotiable',
+            'plot_size_sqyard', 'carpet_area_sqft', 'built_up_area_sqft', 'saleable_area_sqft',
+            'total_floors_in_building', 'floor_no', 'bedrooms', 'open_sides', 'facing_direction',
+            'has_stilt', 'has_basement', 'vastu_amenable', 'furnish_status',
+            'floor_allowed_construction', 'road_width', 'visitor_parking', 'other_possible_usage',
+            'category_specific_data', 'description_superiority', 'property_description',
+            'cctv', 'water_supply_24hr', 'atm_nearby', 'wheelchair_friendly', 'gymnasium', 'piped_gas',
+            'kids_play_area', 'swimming_pool', 'conference_hall', 'park_garden', 'waste_disposal',
+            'lift', 'service_lift', 'security', 'entertainment_room', 'cafeteria', 'food_court',
+            'health_club', 'central_cooling', 'fitness_centre', 'lounge', 'zen_park', 'wifi',
+            'elec_backup', 'amc_available', 'food_service', 'ac_available', 'cleaning_service', 'wet_pantry',
+        ];
+
+        $sourceArr = (array) $source;
+        $update = [];
+        foreach ($fields as $f) {
+            if (array_key_exists($f, $sourceArr)) $update[$f] = $sourceArr[$f];
+        }
+        $update['updated_at'] = now();
+
+        DB::table('properties')->where('id', $newPropertyId)->update($update);
+    }
+
     public function stage1Show(string $intent = 'sale')
     {
-        return Inertia::render('Sell/Stage1', ['listingIntent' => $intent]);
+        $props = ['listingIntent' => $intent];
+
+        // 28 Oct 2026 -- Divest's own "Is the Property acquired on WeGrowTogetherr?" lookup:
+        // the real, server-controlled list of properties the current user can divest (an
+        // active member of the group that owns it) -- a dropdown of real data, not a free-text
+        // guess, same "scroll form to select" convention asked for elsewhere. Empty for a
+        // guest or a member of no groups; Stage1.vue falls back to manual entry either way.
+        if ($intent === 'divest' && Auth::check()) {
+            $props['eligibleProperties'] = DB::table('group_members')
+                ->join('groups', 'groups.id', '=', 'group_members.group_id')
+                ->join('properties', 'properties.id', '=', 'groups.property_id')
+                ->where('group_members.user_id', Auth::id())
+                ->where('group_members.status', 'active')
+                ->whereNotNull('groups.property_id')
+                ->select('properties.*')
+                ->get();
+        }
+
+        return Inertia::render('Sell/Stage1', $props);
     }
 
     public function stage1Store(Request $request)
     {
         $request->validate([
-            'listing_intent'      => 'nullable|in:sale,lease,part_sale',
+            'listing_intent'      => 'nullable|in:sale,lease,part_sale,divest,exit_share',
             // Restructure Your Asset -- 25 Oct 2026: "how much of the property ownership do
             // you wish to sell?" required only for the part-sale intent.
             'restructure_sell_pct' => 'required_if:listing_intent,part_sale|nullable|numeric|min:1|max:99',
+            // Divest -- 28 Oct 2026: which real, already-owned property this listing was
+            // auto-filled from, re-verified against the user's own eligible list below rather
+            // than trusted from the client.
+            'source_property_id'  => 'nullable|uuid',
             'seller_name'        => 'required|string|max:150',
             'seller_email'       => 'required|email',
             'seller_email_2'     => 'nullable|email',
@@ -159,6 +221,22 @@ class SellerPropertyController extends Controller
         $id = Str::uuid()->toString();
         $isGuest = !Auth::check();
 
+        // Divest -- 28 Oct 2026: re-verify the claimed source property is actually one this
+        // user can divest (an active member of the group that owns it), never trusted blindly
+        // from the client -- the same discipline as every other server-side re-check in this
+        // app (e.g. admitSeller()'s own gate).
+        $sourceProperty = null;
+        if ($request->listing_intent === 'divest' && $request->source_property_id && !$isGuest) {
+            $sourceProperty = DB::table('group_members')
+                ->join('groups', 'groups.id', '=', 'group_members.group_id')
+                ->join('properties', 'properties.id', '=', 'groups.property_id')
+                ->where('group_members.user_id', Auth::id())
+                ->where('group_members.status', 'active')
+                ->where('properties.id', $request->source_property_id)
+                ->select('properties.*')
+                ->first();
+        }
+
         // 3-stage legal document system, 18 Oct 2026 -- owner confirmed (directly, "yes") a new
         // human-readable property reference code is wanted, since "property number reference on
         // our website" is one of the common agreement details the legal documents must show.
@@ -171,6 +249,7 @@ class SellerPropertyController extends Controller
             'id'           => $id,
             'reference_code' => $referenceCode,
             'listing_intent' => $request->listing_intent ?? 'sale',
+            'source_property_id' => $sourceProperty->id ?? null,
             'restructure_sell_pct' => $request->restructure_sell_pct,
             'seller_user_id' => $isGuest ? null : Auth::id(),
             'is_guest_lead' => $isGuest,
@@ -203,6 +282,15 @@ class SellerPropertyController extends Controller
             'created_at'   => now(),
             'updated_at'   => now(),
         ]);
+
+        // Divest -- 28 Oct 2026, owner's own spec: "the boxes shall auto fill for all Steps 1
+        // to 3 when user reaches the Step pages" -- copies the real Stage 2/3 field set
+        // straight from the matched source property into this new divest listing, so Stage
+        // 2/3's own pre-fill-from-$property pattern (already how those pages work for every
+        // other intent) shows the real data without the lead re-typing any of it.
+        if ($sourceProperty) {
+            $this->copyStage23FieldsForDivest($id, $sourceProperty);
+        }
 
         // Owner's items 8/10: a guest who fills Stage 1 but doesn't log in must still have their
         // real contact details captured (the row above already has seller_name/email/phone) --
@@ -407,6 +495,12 @@ class SellerPropertyController extends Controller
 
         DB::table('properties')->where('id', $propertyId)->update($update);
 
+        // 28 Oct 2026, owner's spec: a "Save" button that persists silently and stays on the
+        // same page, distinct from "Continue" which advances to the next stage.
+        if ($request->boolean('save_only')) {
+            return redirect()->route('sell.stage2', $propertyId)->with('status', 'Saved.');
+        }
+
         return redirect()->route('sell.stage3', $propertyId)->with('status', 'Property details saved.');
     }
 
@@ -440,15 +534,25 @@ class SellerPropertyController extends Controller
             'payment_plan' => 'nullable|array',
         ]);
 
-        DB::transaction(function () use ($request, $propertyId) {
-            DB::table('properties')->where('id', $propertyId)->update([
+        // 28 Oct 2026, owner's spec: a "Save" button that persists silently and stays on this
+        // same page, distinct from the real final "Submit" -- so a save-only request must NOT
+        // mark the listing as finally submitted (admin's own approval gate checks
+        // submission_stage === 3, and the owner's own escalation-query sweep below is meant to
+        // run once, at genuine completion, not on every partial save).
+        $saveOnly = $request->boolean('save_only');
+
+        DB::transaction(function () use ($request, $propertyId, $saveOnly) {
+            $propUpdate = [
                 'description_superiority' => $request->description_superiority,
                 'property_description' => $request->property_description,
                 'alternate_options_interest' => $request->alternate_options_interest,
-                'submission_stage' => 3,
-                'stage3_submitted_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ];
+            if (!$saveOnly) {
+                $propUpdate['submission_stage'] = 3;
+                $propUpdate['stage3_submitted_at'] = now();
+            }
+            DB::table('properties')->where('id', $propertyId)->update($propUpdate);
 
             DB::table('property_neighbourhood_entries')->where('property_id', $propertyId)->delete();
             foreach ($request->input('neighbourhood', []) as $n) {
@@ -509,10 +613,19 @@ class SellerPropertyController extends Controller
                 ]);
             }
 
-            $this->autoRaiseEscalationQueries($propertyId);
+            if (!$saveOnly) {
+                $this->autoRaiseEscalationQueries($propertyId);
+            }
         });
 
-        return redirect()->route('sell.my')->with('status', 'Property submitted for RealPra review.');
+        if ($saveOnly) {
+            return redirect()->route('sell.stage3', $propertyId)->with('status', 'Saved.');
+        }
+
+        // 28 Oct 2026, owner's spec: a real "Submitted Successfully" confirmation, landing on
+        // My Home (Dashboard) -- which already carries the Website Home/My Home/Invest nav
+        // row (item 29) -- rather than the My Sell listing page.
+        return redirect()->route('dashboard')->with('status', 'Submitted Successfully');
     }
 
     // Follow-up (c), 16 Oct 2026 -- the spec's own stated escalation: a field that's optional

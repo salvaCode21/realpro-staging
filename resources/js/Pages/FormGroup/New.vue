@@ -8,6 +8,18 @@
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
       <form @submit.prevent="submit">
+        <!-- 28 Oct 2026, owner's own report: these 4 fields were missing entirely -- the page
+             read as asking an already-logged-in member to re-identify themselves. Name/mobile
+             are shown read-only (verified account, never re-typed); email is pre-filled if
+             already on file, editable if not; willingness to invest is optional. -->
+        <div class="section-label">YOUR OWN DETAILS</div>
+        <div class="row2">
+          <div class="readonly-field">{{ leadUser.name }}</div>
+          <div class="readonly-field">+91 {{ leadUser.phone.replace(/^91/, '') }}</div>
+        </div>
+        <input v-model="form.lead_email" class="input" type="email" placeholder="Your email" />
+        <input v-model="form.lead_willingness_to_invest" class="input" placeholder="Your willingness to invest (optional)" />
+
         <div class="section-label">WHICH PROPERTY DO YOU HAVE IN MIND?</div>
         <select v-model="form.property_id" class="input" required>
           <option value="">Select a property *</option>
@@ -18,9 +30,8 @@
         </select>
 
         <div class="section-label">YOUR OWN DECLARED SHARE</div>
-        <p class="hint">Your own name/mobile come from your account — already verified. This is
-          the combined share you're declaring for this group right now; you don't need the full
-          co-owner roster filled in yet to submit.</p>
+        <p class="hint">This is the combined share you're declaring for this group right now;
+          you don't need the full co-owner roster filled in yet to submit.</p>
         <input v-model.number="form.declared_total_stake_pct" class="input pct" type="number" min="1" max="100" placeholder="Your declared combined share % *" />
 
         <div class="section-label">WHO ARE YOUR CO-OWNERS? (OPTIONAL FOR NOW)</div>
@@ -54,11 +65,13 @@ import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-const props = defineProps({ properties: Array })
+const props = defineProps({ properties: Array, leadUser: Object })
 
 const form = ref({
   property_id: '',
   declared_total_stake_pct: null,
+  lead_email: props.leadUser?.email || '',
+  lead_willingness_to_invest: '',
   members: [],
 })
 
@@ -83,8 +96,10 @@ function submit() {
 .flash { background: rgba(0,245,212,.1); color: #00f5d4; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
 .section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 8px; }
 .hint { font-size: 12px; color: #666; margin: 0 0 12px; line-height: 1.5; }
-.input { width: 100%; background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 13px; outline: none; box-sizing: border-box; font-family: inherit; }
+.input { width: 100%; background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 13px; outline: none; box-sizing: border-box; font-family: inherit; margin-bottom: 8px; }
 .input:focus { border-color: #00f5d4; }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.readonly-field { background: #0d0d0d; border: 1px solid #1e1e1e; color: #00f5d4; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 700; box-sizing: border-box; }
 .member-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
 .member-row .input.pct { max-width: 70px; flex-shrink: 0; }
 .btn-del { background: rgba(239,68,68,.1); border: 1px solid #ef4444; color: #ef4444; border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer; flex-shrink: 0; }

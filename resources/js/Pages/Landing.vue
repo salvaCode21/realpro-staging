@@ -369,16 +369,15 @@ const whyCardLinks = computed(() => [
 /* Hero */
 .hero { position: relative; background-size: cover; background-position: center; min-height: 420px; display: flex; align-items: center; }
 .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,.92) 10%, rgba(10,10,10,.45) 50%, rgba(10,10,10,.8) 100%); }
-.hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
-.hero-text { max-width: 480px; }
+.hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
 /* Item 1, 23 Oct 2026: reduced so "Grow Togetherr in Real Estate" fits one line at desktop
    widths instead of wrapping to two -- a wider text column (not forced nowrap, so it still
    wraps gracefully rather than overflowing at narrow/mobile widths) plus a smaller size. */
-.hero-headline { font-size: 30px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
+.hero-headline { font-size: 27px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
 .hero-text { max-width: 620px; }
 .hero-headline em { font-style: normal; color: #00f5d4; }
 .hero-right { text-align: right; max-width: 480px; }
-.hero-tagline { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .03em; }
+.hero-tagline { font-size: 13.3px; font-weight: 700; color: #fff; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .03em; }
 .hero-right-ctas { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .btn-hero-primary { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 20px; padding: 12px 24px; font-size: 13px; font-weight: 900; cursor: pointer; }
 
@@ -495,7 +494,7 @@ const whyCardLinks = computed(() => [
   }
   .nav-links::-webkit-scrollbar, .nav-links.right::-webkit-scrollbar { display: none; }
   .nav-links .btn-nav-cta, .nav-links .nav-link, .nav-links .nav-dropdown { flex-shrink: 0; }
-  .hero-headline { font-size: 28px; }
+  .hero-headline { font-size: 25px; }
   .hero { min-height: 360px; }
 }
 @media (max-width: 480px) {

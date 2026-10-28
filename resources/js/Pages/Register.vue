@@ -63,8 +63,8 @@
         <div class="note">OTP sent via <em>WhatsApp</em></div>
 
         <div class="login-link">
-          Already have an account?
-          <a href="/login">Log in →</a>
+          Already have an account?<br />
+          <a href="/login" class="login-link-btn">Log in →</a>
         </div>
       </div>
     </div>
@@ -122,14 +122,22 @@ const submit = () => {
   max-width: 380px;
   position: relative;
 }
+/* 28 Oct 2026: a visitor landing here from the Exit Your Investment card (not logged in yet)
+   found this -- and the "Log in" link below -- too small/light to notice. Both are now real,
+   visible pill buttons instead of faint text links. */
 .back-home {
-  font-size: 12px;
-  color: #666;
+  display: inline-block;
+  font-size: 14px;
+  color: #ccc;
+  background: #111;
+  border: 1px solid #1e1e1e;
+  border-radius: 999px;
+  padding: 10px 18px;
   cursor: pointer;
-  margin-bottom: 18px;
-  font-weight: 600;
+  margin-bottom: 22px;
+  font-weight: 700;
 }
-.back-home:hover { color: #00f5d4; }
+.back-home:hover { color: #00f5d4; border-color: #00f5d4; }
 .title {
   font-size: 32px;
   font-weight: 900;
@@ -223,13 +231,21 @@ const submit = () => {
   padding-left: 4px;
 }
 .login-link {
-  font-size: 12px;
-  color: #444;
+  font-size: 13px;
+  color: #888;
   text-align: center;
   margin-top: 20px;
 }
-.login-link a {
-  color: #00f5d4;
+.login-link-btn {
+  display: inline-block;
+  color: #04110f;
+  background: #00f5d4;
   text-decoration: none;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  margin-top: 8px;
 }
+.login-link-btn:hover { opacity: .9; }
 </style>

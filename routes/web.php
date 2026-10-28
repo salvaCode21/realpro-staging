@@ -105,6 +105,19 @@ Route::post('/lease/new', [SellerPropertyController::class, 'stage1Store'])->nam
 // 'part_sale' intent variant (keeps 100-X%, finds co-owners for the remaining X%).
 Route::get('/restructure/new', fn () => app(SellerPropertyController::class)->stage1Show('part_sale'))->name('restructure.stage1.show');
 Route::post('/restructure/new', [SellerPropertyController::class, 'stage1Store'])->name('restructure.stage1.store');
+// Divest ("Divest Your Group Property") -- 28 Oct 2026: whole-group-owned sale, same Stage 1/2/3
+// pages, 'divest' intent variant with a WeGrowTogetherr-property lookup/auto-fill for a real
+// group member.
+Route::get('/divest/new', fn () => app(SellerPropertyController::class)->stage1Show('divest'))->name('divest.stage1.show');
+Route::post('/divest/new', [SellerPropertyController::class, 'stage1Store'])->name('divest.stage1.store');
+// Exit Your Investment ("Sell Your Share") -- 28 Oct 2026, owner's own literal spec: a logged-in
+// member exiting wants to "Sell" their share, so this reuses the same Stage 1/2/3 pages, heading
+// only -- no WeGrowTogetherr-property lookup/auto-fill and no separate Your Share % field (owner:
+// "(b) and (c) were not to be built"). The real in-group exit mechanism (GroupExitController,
+// claim/distribute/penalty/sign) is untouched and reachable exactly as it already is -- "activation
+// in his property group is his [own] activity independent for site as of now."
+Route::get('/exit-share/new', fn () => app(SellerPropertyController::class)->stage1Show('exit_share'))->name('exit-share.stage1.show');
+Route::post('/exit-share/new', [SellerPropertyController::class, 'stage1Store'])->name('exit-share.stage1.store');
 Route::get('/listing/{propertyId}/continue', [SellerPropertyController::class, 'guestContinueShow'])->name('sell.guest.continue');
 
 // "Create Your Growth Story" product chooser -- 25 Oct 2026, replaces the old separate

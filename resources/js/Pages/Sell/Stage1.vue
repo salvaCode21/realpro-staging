@@ -2,10 +2,11 @@
   <AppLayout>
     <div class="screen">
       <div class="hdr">
-        <!-- Stage 1 is reachable by guests now (23 Oct 2026, owner's items 8/10) -- "My
-             Sell"/"My Lease" is an authed-only page, so this always goes home instead. -->
-        <div class="back" @click="router.visit('/')">← Home</div>
         <div class="title">{{ stageTitle }} — Step 1 of 3</div>
+        <!-- 28 Oct 2026, owner's spec: a prominent Home button top-right on every Step 1/2/3
+             page -- the old "← Home" text link was "currently very light." Stage 1 is
+             reachable by guests (23 Oct 2026, owner's items 8/10), so this always goes home. -->
+        <a class="home-btn" @click="router.visit('/')">🏠 Home</a>
       </div>
       <div class="progress"><div class="bar" style="width:33%"></div></div>
 
@@ -27,6 +28,24 @@
           <input v-model="form.seller_phone" class="input" placeholder="Mobile *" />
           <input v-model="form.seller_mobile_2" class="input" placeholder="Alternate mobile" />
         </div>
+
+        <template v-if="listingIntent === 'divest'">
+          <div class="section-label">IS THE PROPERTY ACQUIRED ON WEGROWTOGETHERR?</div>
+          <div class="pills">
+            <button type="button" v-for="v in ['yes','no']" :key="v"
+              :class="['pill', { active: acquiredOnWgt === v }]" @click="acquiredOnWgt = v">{{ v }}</button>
+          </div>
+          <template v-if="acquiredOnWgt === 'yes'">
+            <select v-if="eligibleProperties.length" v-model="form.source_property_id" class="input" @change="applySourceProperty">
+              <option value="">Select the property *</option>
+              <option v-for="p in eligibleProperties" :key="p.id" :value="p.id">
+                {{ p.reference_code }} — {{ p.city }} · {{ p.property_type }}
+              </option>
+            </select>
+            <p v-else class="hint-text">No WeGrowTogetherr property found under your own active
+              group memberships — continue filling the form manually below.</p>
+          </template>
+        </template>
 
         <div class="section-label">I AM *</div>
         <div class="pills">
@@ -81,7 +100,13 @@
         </select>
 
         <div class="section-label">MULTI-LISTING / EXCLUSIVITY</div>
-        <label class="check"><input type="checkbox" v-model="form.listed_elsewhere" /> Have you listed on other sites/agents?</label>
+        <!-- 28 Oct 2026, owner's spec (item d): an explicit "No" box, not just an implicit
+             unchecked state. -->
+        <p class="hint-text">Have you listed on other sites/agents?</p>
+        <div class="pills">
+          <button type="button" v-for="v in [true, false]" :key="String(v)"
+            :class="['pill', { active: form.listed_elsewhere === v }]" @click="form.listed_elsewhere = v">{{ v ? 'Yes' : 'No' }}</button>
+        </div>
         <div v-if="form.listed_elsewhere" class="check-grid">
           <label v-for="s in ['Housing.com','99acres','Developer Listing','Underwriter Developer Listing','Offered Agent']" :key="s" class="check">
             <input type="checkbox" :value="s" v-model="form.multi_listing_sites" /> {{ s }}
@@ -114,18 +139,26 @@ import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-const props = defineProps({ listingIntent: { type: String, default: 'sale' } })
+const props = defineProps({
+  listingIntent: { type: String, default: 'sale' },
+  eligibleProperties: { type: Array, default: () => [] },
+})
 
 const agreed = ref(false)
+// 28 Oct 2026 -- Divest's own "Is the Property acquired on WeGrowTogetherr?" state.
+const acquiredOnWgt = ref('')
 
 const stageTitle = computed(() => {
   if (props.listingIntent === 'lease') return 'Offer Your Property for Lease'
   if (props.listingIntent === 'part_sale') return 'Part Sell Your Property'
+  if (props.listingIntent === 'divest') return 'Divest Your Group Property'
+  if (props.listingIntent === 'exit_share') return 'Sell Your Share'
   return 'Sell Your Property'
 })
 
 const form = ref({
   listing_intent: props.listingIntent,
+  source_property_id: '',
   restructure_sell_pct: null,
   seller_name: '', seller_email: '', seller_email_2: '', seller_phone: '', seller_mobile_2: '',
   seller_type: '', seller_role_other: '',
@@ -133,7 +166,7 @@ const form = ref({
   property_type: '', property_categories: [],
   ownership_papers_available: '', title_document_type: '', papers_unavailable_explanation: '',
   property_status: '', possession_timeline: '',
-  listed_elsewhere: false, multi_listing_sites: [], listing_open_days: '', exclusivity_commitment: false,
+  listed_elsewhere: null, multi_listing_sites: [], listing_open_days: '', exclusivity_commitment: false,
   sell_channel_preference: '',
 })
 
@@ -145,9 +178,29 @@ const CATEGORY_MAP = {
 }
 const categoryOptions = computed(() => CATEGORY_MAP[form.value.property_type] || [])
 
+// 28 Oct 2026, owner's spec: "the boxes shall auto fill ... when user reaches the Step pages"
+// -- fills in the Stage 1 fields this page itself owns, the moment a real property is picked.
+// The wider Stage 2/3 field set is copied server-side in stage1Store() once this same
+// source_property_id rides along with the real submission.
+function applySourceProperty() {
+  const p = props.eligibleProperties.find(e => e.id === form.value.source_property_id)
+  if (!p) return
+  form.value.project_name = p.project_name || ''
+  form.value.builder_name = p.builder_name || ''
+  form.value.locality = p.locality || ''
+  form.value.property_type = p.property_type || ''
+  try { form.value.property_categories = JSON.parse(p.property_categories || '[]') } catch { form.value.property_categories = [] }
+  form.value.ownership_papers_available = p.ownership_papers_available || ''
+  form.value.title_document_type = p.title_document_type || ''
+  form.value.property_status = p.property_status || ''
+  form.value.possession_timeline = p.possession_timeline || ''
+}
+
 function submit() {
   const url = props.listingIntent === 'lease' ? '/lease/new'
     : props.listingIntent === 'part_sale' ? '/restructure/new'
+    : props.listingIntent === 'divest' ? '/divest/new'
+    : props.listingIntent === 'exit_share' ? '/exit-share/new'
     : '/sell/new'
   router.post(url, form.value)
 }
@@ -155,10 +208,10 @@ function submit() {
 
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
-.hdr { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
-.back { font-size:12px; color:#444; cursor:pointer; }
-.back:hover { color:#00f5d4; }
+.hdr { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
 .title { font-size:16px; font-weight:900; color:#fff; flex:1; }
+.home-btn { font-size:13px; font-weight:800; color:#0a0a0a; background:#00f5d4; border-radius:999px; padding:9px 18px; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+.home-btn:hover { opacity:.9; }
 .progress { height:4px; background:#1e1e1e; border-radius:4px; margin-bottom:20px; overflow:hidden; }
 .bar { height:100%; background:#00f5d4; }
 .flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
@@ -170,6 +223,7 @@ function submit() {
 .pill { background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:20px; padding:7px 16px; font-size:12px; cursor:pointer; text-transform:capitalize; }
 .pill.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
 .check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:6px; margin-bottom:10px; }
+.hint-text { font-size:12px; color:#666; margin:0 0 12px; line-height:1.5; }
 .check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; }
 .btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
 .btn-main:disabled { opacity:.4; cursor:not-allowed; }

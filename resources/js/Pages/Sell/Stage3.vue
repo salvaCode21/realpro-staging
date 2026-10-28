@@ -4,6 +4,9 @@
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
         <div class="title">{{ stageTitle }} — Step 3 of 3</div>
+        <!-- 28 Oct 2026, owner's spec: a prominent Home button top-right on every Step 1/2/3
+             page -- the old light text links were too easy to miss. -->
+        <a class="home-btn" @click="router.visit('/')">🏠 Home</a>
       </div>
       <div class="progress"><div class="bar" style="width:100%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -89,7 +92,10 @@
           <button type="button" class="btn-add" @click="form.payment_plan.push({stage_name:'', due_days_after_booking:null, percent_of_price:null})">+ Add payment stage</button>
         </template>
 
-        <button class="btn-main" type="submit">Submit for RealPra Review →</button>
+        <div class="btn-row">
+          <button class="btn-save" type="button" @click="save">Save</button>
+          <button class="btn-main" type="submit">Submit for WeGrowTogetherr Review →</button>
+        </div>
       </form>
     </div>
   </AppLayout>
@@ -107,6 +113,8 @@ const props = defineProps({
 const stageTitle = computed(() => {
   if (props.property.listing_intent === 'lease') return 'Offer Your Property for Lease'
   if (props.property.listing_intent === 'part_sale') return 'Part Sell Your Property'
+  if (props.property.listing_intent === 'divest') return 'Divest Your Group Property'
+  if (props.property.listing_intent === 'exit_share') return 'Sell Your Share'
   return 'Sell Your Property'
 })
 
@@ -176,6 +184,12 @@ async function uploadMedia(i, file) {
 function submit() {
   router.post(`/sell/${props.property.id}/stage3`, form.value)
 }
+
+// 28 Oct 2026, owner's spec: a "Save" that persists silently and stays on this same page,
+// distinct from the real final Submit (which marks the listing finally submitted).
+function save() {
+  router.post(`/sell/${props.property.id}/stage3`, { ...form.value, save_only: true })
+}
 </script>
 
 <style scoped>
@@ -184,6 +198,8 @@ function submit() {
 .back { font-size:12px; color:#444; cursor:pointer; }
 .back:hover { color:#00f5d4; }
 .title { font-size:16px; font-weight:900; color:#fff; flex:1; }
+.home-btn { font-size:13px; font-weight:800; color:#0a0a0a; background:#00f5d4; border-radius:999px; padding:9px 18px; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+.home-btn:hover { opacity:.9; }
 .progress { height:4px; background:#1e1e1e; border-radius:4px; margin-bottom:20px; overflow:hidden; }
 .bar { height:100%; background:#00f5d4; }
 .flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
@@ -198,5 +214,8 @@ function submit() {
 .upload-error { font-size:10px; color:#ef4444; white-space:nowrap; flex-shrink:0; }
 .btn-del { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer; flex-shrink:0; }
 .btn-add { background:transparent; border:1px dashed #1e1e1e; color:#00f5d4; border-radius:8px; padding:8px; font-size:12px; cursor:pointer; width:100%; margin-bottom:12px; }
-.btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
+.btn-row { display:flex; gap:10px; margin-top:20px; }
+.btn-main { flex:1; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; }
+.btn-save { flex:none; width:110px; background:#111; border:1px solid #1e1e1e; color:#ccc; border-radius:10px; padding:14px; font-size:14px; font-weight:800; cursor:pointer; }
+.btn-save:hover { border-color:#00f5d4; color:#00f5d4; }
 </style>

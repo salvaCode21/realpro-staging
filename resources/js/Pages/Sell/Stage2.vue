@@ -4,6 +4,9 @@
       <div class="hdr">
         <div class="back" @click="router.visit('/sell')">← My Sell</div>
         <div class="title">{{ stageTitle }} — Step 2 of 3</div>
+        <!-- 28 Oct 2026, owner's spec: a prominent Home button top-right on every Step 1/2/3
+             page -- the old light text links were too easy to miss. -->
+        <a class="home-btn" @click="router.visit('/')">🏠 Home</a>
       </div>
       <div class="progress"><div class="bar" style="width:66%"></div></div>
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
@@ -155,7 +158,8 @@
         <div class="row3">
           <input v-model.number="form.bedrooms" class="input" type="number" placeholder="Bedrooms" />
           <select v-model="form.open_sides" class="input"><option value="">Open sides</option><option v-for="n in [0,1,2,3,4]" :key="n" :value="n">{{ n }}</option></select>
-          <select v-model="form.facing_direction" class="input"><option value="">Facing direction</option><option v-for="d in ['N','S','E','W']" :key="d" :value="d">{{ d }}</option></select>
+          <!-- 28 Oct 2026, owner's spec: the full 8-point compass, not just the 4 cardinals. -->
+          <select v-model="form.facing_direction" class="input"><option value="">Facing direction</option><option v-for="d in ['N','NE','E','SE','S','SW','W','NW']" :key="d" :value="d">{{ d }}</option></select>
         </div>
         <label class="check"><input type="checkbox" v-model="form.has_stilt" /> Stilt</label>
         <label class="check"><input type="checkbox" v-model="form.has_basement" /> Basement</label>
@@ -177,7 +181,10 @@
 
         <DynamicCategoryFields :categories="selectedCategories" v-model="form.category_specific_data" />
 
-        <button class="btn-main" type="submit">Continue →</button>
+        <div class="btn-row">
+          <button class="btn-save" type="button" @click="save">Save</button>
+          <button class="btn-main" type="submit">Continue →</button>
+        </div>
       </form>
     </div>
   </AppLayout>
@@ -202,6 +209,8 @@ const selectedCategories = computed(() => parseJson(props.property.property_cate
 const stageTitle = computed(() => {
   if (props.property.listing_intent === 'lease') return 'Offer Your Property for Lease'
   if (props.property.listing_intent === 'part_sale') return 'Part Sell Your Property'
+  if (props.property.listing_intent === 'divest') return 'Divest Your Group Property'
+  if (props.property.listing_intent === 'exit_share') return 'Sell Your Share'
   return 'Sell Your Property'
 })
 
@@ -280,6 +289,12 @@ const selectedAmenities = ref(AMENITIES.filter(a => props.property[a.key]).map(a
 function submit() {
   router.post(`/sell/${props.property.id}/stage2`, { ...form.value, amenities: selectedAmenities.value })
 }
+
+// 28 Oct 2026, owner's spec: a "Save" that persists silently and stays on this same page,
+// distinct from "Continue" which advances to Stage 3.
+function save() {
+  router.post(`/sell/${props.property.id}/stage2`, { ...form.value, amenities: selectedAmenities.value, save_only: true })
+}
 </script>
 
 <style scoped>
@@ -288,6 +303,8 @@ function submit() {
 .back { font-size:12px; color:#444; cursor:pointer; }
 .back:hover { color:#00f5d4; }
 .title { font-size:16px; font-weight:900; color:#fff; flex:1; }
+.home-btn { font-size:13px; font-weight:800; color:#0a0a0a; background:#00f5d4; border-radius:999px; padding:9px 18px; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+.home-btn:hover { opacity:.9; }
 .progress { height:4px; background:#1e1e1e; border-radius:4px; margin-bottom:20px; overflow:hidden; }
 .bar { height:100%; background:#00f5d4; }
 .flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
@@ -299,5 +316,8 @@ function submit() {
 .check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:6px; margin-bottom:10px; }
 .check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; margin-bottom:4px; }
 .esc-hint { font-size:10px; color:#f59e0b; font-weight:400; }
-.btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
+.btn-row { display:flex; gap:10px; margin-top:20px; }
+.btn-main { flex:1; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; }
+.btn-save { flex:none; width:110px; background:#111; border:1px solid #1e1e1e; color:#ccc; border-radius:10px; padding:14px; font-size:14px; font-weight:800; cursor:pointer; }
+.btn-save:hover { border-color:#00f5d4; color:#00f5d4; }
 </style>
