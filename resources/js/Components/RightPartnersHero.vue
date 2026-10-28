@@ -67,13 +67,13 @@ function scrollToWhy() {
 <style scoped>
 .rph { max-width: 1100px; margin: 0 auto; padding: 56px 20px; }
 
-.narrative { font-size: clamp(20px, 2.3vw, 25px); line-height: 1.75; color: #dcdcdc; max-width: 760px; margin: 0 auto; }
+.narrative { font-size: clamp(20px, 2.3vw, 25px); line-height: 1.75; color: #dcdcdc; max-width: 1040px; margin: 0 auto; }
 
 .group-gap { width: 100%; max-width: 300px; margin: 34px auto; border-top: 1px solid #1e1e1e; }
 
 .headline {
   font-size: clamp(22px, 3.7vw, 37px); font-weight: 800; line-height: 1.2; letter-spacing: -.01em;
-  max-width: 760px; margin: 0 auto 28px; text-align: right;
+  max-width: 1040px; margin: 0 auto 28px; text-align: right;
 }
 .headline .line { display: block; color: #fff; }
 .headline .line.accent { color: #00f5d4; }
@@ -91,17 +91,20 @@ function scrollToWhy() {
 .btn-ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.3); }
 .btn-ghost:hover { border-color: #00f5d4; color: #00f5d4; }
 
-.market { margin-top: 64px; }
+.market {
+  margin-top: 64px; padding: 36px 28px; border-radius: 20px;
+  background: rgba(255,255,255,.015); border: 1px solid rgba(255,255,255,.06);
+}
 .market-title { font-size: clamp(22px, 3vw, 30px); font-weight: 800; text-align: center; margin: 0 0 10px; }
-.market-sub { text-align: center; color: #9a9a9a; font-size: 13px; margin: 0 0 30px; }
+.market-sub { text-align: center; color: #9a9a9a; font-size: 15px; margin: 0 0 30px; }
 
 .compare-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .cell { border: 1px solid #1e1e1e; border-radius: 14px; padding: 18px 20px; }
 .cell.market-cell { background: #111; }
 .cell.ours-cell { background: rgba(0,245,212,.06); border-color: rgba(0,245,212,.3); }
-.cell .tag { display: block; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; margin-bottom: 8px; }
+.cell .tag { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9a9a9a; margin-bottom: 8px; }
 .cell .tag.ours { color: #00f5d4; }
-.cell p { margin: 0; font-size: 13px; line-height: 1.65; color: #c9c9c9; }
+.cell p { margin: 0; font-size: 16px; line-height: 1.65; color: #c9c9c9; }
 .cell.ours-cell p { color: #e8fffb; }
 
 .market-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 22px; }

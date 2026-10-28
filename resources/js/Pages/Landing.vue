@@ -13,8 +13,20 @@
                which lists all the ways to use the platform (including these three) as cards.
                Styled as a filled pill (not a plain nav-link) since it's replacing what were
                effectively the site's primary CTAs -- reuses the existing .btn-nav-cta class,
-               same prominent treatment "Get Started"/"My Dashboard" already use. -->
+               same prominent treatment "Get Started"/"My Dashboard" already use. Kept here,
+               unchanged by the 28 Oct 2026 nav restructure below -- the owner's own item 4
+               named only Services/More/What Is Unique/FAQ/Login as the "remaining tabs" to
+               move right; this pill isn't one of those five, and since removing the site's
+               primary CTA was never stated, it stays in place rather than being guessed away. -->
           <a class="btn-nav-cta" @click="router.visit('/create-your-growth-story')">Create Your Growth Story</a>
+        </div>
+        <!-- 28 Oct 2026, owner's items 3/4: "About Us" and "Get Started" removed from this bar
+             (both already exist elsewhere -- About Us in the footer/dropdowns, Get Started as
+             the hero's own CTA). The remaining 5 tabs are now one right-aligned cluster, ordered
+             inside-to-outside exactly as given: What Is Unique, FAQ, Services▾, More▾, Login. -->
+        <div class="nav-links right">
+          <a class="nav-link" @click="router.visit('/faq/what-is-unique')">What Is Unique</a>
+          <a class="nav-link" @click="router.visit('/faq')">FAQ</a>
           <div class="nav-dropdown">
             <a class="nav-link">Services ▾</a>
             <div class="nav-dropdown-menu">
@@ -23,7 +35,6 @@
               <a @click="router.visit('/resources/finance')">Finance Agent</a>
             </div>
           </div>
-          <!-- "More ▾" -- 4 new provider types, built the same format as Services above. -->
           <div class="nav-dropdown">
             <a class="nav-link">More ▾</a>
             <div class="nav-dropdown-menu">
@@ -33,22 +44,11 @@
               <a @click="router.visit('/resources/financial-institution')">Financial Institutions</a>
             </div>
           </div>
-        </div>
-        <div class="nav-links right">
-          <a class="nav-link" @click="router.visit('/about-us')">About Us</a>
-          <a class="nav-link" @click="router.visit('/faq/what-is-unique')">What Is Unique</a>
-          <a class="nav-link" @click="router.visit('/faq')">FAQ</a>
+          <a class="nav-link" @click="router.visit('/login')">Login</a>
         </div>
         <div class="nav-actions">
           <template v-if="isAuthed">
             <button class="btn-nav-cta" @click="router.visit('/dashboard')">My Dashboard →</button>
-          </template>
-          <template v-else>
-            <a class="nav-link" @click="router.visit('/login')">Login</a>
-            <!-- "Get Started" TAB -- corrected 23 Oct 2026 (owner's item 3): the real Sorting
-                 Properties page, not an in-page scroll. That page itself links back to this
-                 page's own "Why Invest" section (Browse.vue's own back-link). -->
-            <a class="btn-nav-cta" @click="router.visit('/properties')">Get Started</a>
           </template>
         </div>
       </div>
@@ -65,7 +65,6 @@
           <div class="hero-tagline">{{ content.hero?.right_tagline }}</div>
           <div class="hero-right-ctas">
             <button class="btn-hero-primary" @click="router.visit(isAuthed ? '/dashboard' : '/create-your-growth-story')">{{ isAuthed ? 'Go to My Dashboard' : content.hero?.get_started_label }}</button>
-            <button class="btn-hero-invest" @click="router.visit('/properties')">{{ content.hero?.invest_label }}</button>
           </div>
         </div>
       </div>
@@ -108,26 +107,13 @@
       </div>
     </section>
 
-    <!-- Seven steps carousel -->
-    <section id="seven-steps" class="steps-section">
-      <div class="props-inner">
-        <div class="section-title">{{ content.seven_steps?.heading }}</div>
-        <div class="steps-carousel">
-          <button class="step-arrow" @click="prevStep">‹</button>
-          <div class="step-left">
-            <div class="step-num">Step {{ stepIndex }}</div>
-            <div class="step-sub">{{ content.seven_steps?.[`step_${stepIndex}_sub`] }}</div>
-          </div>
-          <div class="step-photo">🧗</div>
-          <div class="step-right">{{ content.seven_steps?.[`step_${stepIndex}_caption`] }}</div>
-          <button class="step-arrow" @click="nextStep">›</button>
-        </div>
-        <div class="step-dots">
-          <span v-for="n in 7" :key="n" :class="['dot', { active: n === stepIndex }]" @click="stepIndex = n"></span>
-        </div>
-        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
-      </div>
-    </section>
+    <!-- Seven steps -- built for real 28 Oct 2026, replacing the old text carousel with the
+         swipe-deck ported from the Artifact mockup the owner corrected over 5 rounds (rupee
+         rain in front, hashtag sticker, steps 5/6 swapped, real logo, header title removed). -->
+    <StepsToGrowDeck :content="content" />
+    <div class="steps-join-row">
+      <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
+    </div>
 
     <!-- Featured Properties -- restructured 22 Oct 2026 per the owner's own link table: one
          row heading, 4 verticals (Commercial/Residential/New/Hot Properties), one real
@@ -277,10 +263,11 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
 import RightPartnersHero from '@/Components/RightPartnersHero.vue'
+import StepsToGrowDeck from '@/Components/StepsToGrowDeck.vue'
 
 // FIX 19 Oct 2026: this page had zero auth-awareness -- a logged-in visitor (reachable once
 // AppLayout.vue's "Website Home" nav button was fixed to actually point here) would have seen
@@ -308,10 +295,6 @@ const verticalsList = computed(() => [
   { key: 'new', label: 'New', property: props.featuredVerticals.new },
   { key: 'hot', label: 'Active Co-Ownership Properties', property: props.featuredVerticals.hot },
 ])
-
-const stepIndex = ref(1)
-function nextStep() { stepIndex.value = stepIndex.value >= 7 ? 1 : stepIndex.value + 1 }
-function prevStep() { stepIndex.value = stepIndex.value <= 1 ? 7 : stepIndex.value - 1 }
 
 const expanded = reactive({})
 
@@ -380,7 +363,7 @@ const whyCardLinks = computed(() => [
 /* Hero */
 .hero { position: relative; background-size: cover; background-position: center; min-height: 420px; display: flex; align-items: center; }
 .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,.92) 10%, rgba(10,10,10,.45) 50%, rgba(10,10,10,.8) 100%); }
-.hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
 .hero-text { max-width: 480px; }
 /* Item 1, 23 Oct 2026: reduced so "Grow Togetherr in Real Estate" fits one line at desktop
    widths instead of wrapping to two -- a wider text column (not forced nowrap, so it still
@@ -392,7 +375,6 @@ const whyCardLinks = computed(() => [
 .hero-tagline { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .03em; }
 .hero-right-ctas { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
 .btn-hero-primary { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 20px; padding: 12px 24px; font-size: 13px; font-weight: 900; cursor: pointer; }
-.btn-hero-invest { background: #fff; color: #0a0a0a; border: none; border-radius: 20px; padding: 12px 24px; font-size: 13px; font-weight: 900; cursor: pointer; }
 
 /* Shared section title */
 .section-title { font-size: 26px; font-weight: 900; margin-bottom: 36px; text-align: center; }
@@ -424,20 +406,10 @@ const whyCardLinks = computed(() => [
 .btn-explore { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 10px 20px; font-size: 12px; font-weight: 800; cursor: pointer; }
 .btn-explore.inert { background: #1a1a1a; color: #555; cursor: default; }
 
-/* Seven steps */
-.steps-section { padding: 60px 20px; }
+/* Seven steps -- now StepsToGrowDeck.vue (own scoped styles); this page only needs the
+   Join Us row that sits below the deck. */
 .props-inner { max-width: 1200px; margin: 0 auto; text-align: center; }
-.steps-carousel { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
-.step-arrow { background: #111; border: 1px solid #1e1e1e; color: #00f5d4; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; flex-shrink: 0; }
-.step-arrow:hover { border-color: #00f5d4; }
-.step-left, .step-right { width: 220px; text-align: left; }
-.step-right { text-align: left; font-size: 13px; color: #ccc; font-weight: 600; }
-.step-num { font-size: 11px; color: #00f5d4; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
-.step-sub { font-size: 14px; color: #fff; font-weight: 700; line-height: 1.4; }
-.step-photo { width: 120px; height: 120px; border-radius: 16px; background: #111; border: 1px solid #1e1e1e; display: flex; align-items: center; justify-content: center; font-size: 48px; flex-shrink: 0; }
-.step-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #333; cursor: pointer; }
-.dot.active { background: #00f5d4; }
+.steps-join-row { text-align: center; padding: 0 20px 60px; }
 
 /* Property cards */
 .props-section { padding: 60px 20px; }
@@ -518,12 +490,10 @@ const whyCardLinks = computed(() => [
   .nav-links .btn-nav-cta, .nav-links .nav-link, .nav-links .nav-dropdown { flex-shrink: 0; }
   .hero-headline { font-size: 28px; }
   .hero { min-height: 360px; }
-  .step-left, .step-right { width: 140px; font-size: 12px; }
 }
 @media (max-width: 480px) {
   .why-grid, .different-grid, .props-row, .igs-grid, .verticals-row { grid-template-columns: 1fr; }
   .testimonial-card { width: 100%; flex-basis: 100%; }
   .brand-name { font-size: 13px; }
-  .steps-carousel { flex-direction: column; }
 }
 </style>
