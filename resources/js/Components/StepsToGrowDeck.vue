@@ -1,5 +1,5 @@
 <template>
-  <section id="seven-steps" class="steps-deck-section">
+  <section class="steps-deck-section">
     <div class="deck" ref="deckEl">
       <div class="deck-header">
         <div class="brand-row">

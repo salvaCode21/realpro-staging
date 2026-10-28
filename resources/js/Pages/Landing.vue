@@ -109,8 +109,14 @@
 
     <!-- Seven steps -- built for real 28 Oct 2026, replacing the old text carousel with the
          swipe-deck ported from the Artifact mockup the owner corrected over 5 rounds (rupee
-         rain in front, hashtag sticker, steps 5/6 swapped, real logo, header title removed). -->
-    <StepsToGrowDeck :content="content" />
+         rain in front, hashtag sticker, steps 5/6 swapped, real logo, header title removed).
+         Section heading bar restored 28 Oct 2026 -- carries the real #seven-steps anchor id
+         (moved here from inside StepsToGrowDeck.vue) so the heading + deck block can be linked
+         to from anywhere on the site (nav, other sections' CTAs). -->
+    <section id="seven-steps" class="steps-heading-section">
+      <div class="section-title">{{ content.seven_steps?.heading }}</div>
+      <StepsToGrowDeck :content="content" />
+    </section>
     <div class="steps-join-row">
       <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
     </div>
@@ -406,9 +412,10 @@ const whyCardLinks = computed(() => [
 .btn-explore { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 10px 20px; font-size: 12px; font-weight: 800; cursor: pointer; }
 .btn-explore.inert { background: #1a1a1a; color: #555; cursor: default; }
 
-/* Seven steps -- now StepsToGrowDeck.vue (own scoped styles); this page only needs the
-   Join Us row that sits below the deck. */
+/* Seven steps -- deck itself is StepsToGrowDeck.vue (own scoped styles); this page owns the
+   heading bar above it (carries the real #seven-steps anchor) and the Join Us row below. */
 .props-inner { max-width: 1200px; margin: 0 auto; text-align: center; }
+.steps-heading-section { padding: 60px 20px 0; }
 .steps-join-row { text-align: center; padding: 0 20px 60px; }
 
 /* Property cards */
