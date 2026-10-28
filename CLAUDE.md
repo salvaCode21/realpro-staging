@@ -829,7 +829,10 @@ code where possible before being recorded here — not guessed at.
   column headings present; clicking a real link ("Sell Properties") correctly navigated to
   `/sell`; clicking an inert item ("FAQs") correctly did nothing (URL unchanged); zero console
   errors. `npm run build` clean. Disposable DB dropped, server stopped, temp files removed.
-  **Not committed/pushed** — same standing rule as always.
+  **[DEPLOYED]** This "Not committed/pushed" line was stale, predating even the 23 Oct 2026
+  deploy — `SiteFooter.vue` has been live on EC2 since that deploy and is confirmed still
+  rendering correctly as of the 28 Oct 2026 deploy. (Corrected 28 Oct 2026, same stale-note
+  class as several others already fixed elsewhere in this file.)
 
 ### Property listing card + detail page — design mockup built, paused for owner review
 
@@ -1777,14 +1780,12 @@ every time, no exceptions.
     live, closing Still Open #4 (the Accord Record's `db1/db2/db3_option_id` columns had zero
     writers).** Full build detail, the exact owner specification it was built against, the real
     bug found during live verification, and what's deliberately deferred (Aadhaar e-signature,
-    blockchain hashing) are all in the new "3-Stage Legal Document System" section below. **Not
-    yet committed/pushed** — same standing rule as every build this session: 5 new migrations
-    (all run clean against a disposable Postgres 16, now torn down), 2 new controllers, 1 new
-    trait, 3 new PDF blade views, 4 new/extended Vue pages, and `barryvdh/laravel-dompdf` added
-    to `composer.json`/`composer.lock` via a real `composer require` — all sitting locally,
-    needing the owner's explicit go-ahead to commit/push, same as the still-uncommitted
-    `VoterController.php` MAQ fix from the previous handoff (both are independent, non-
-    overlapping changes to the same file area and do not conflict).
+    blockchain hashing) are all in the new "3-Stage Legal Document System" section below.
+    **[DEPLOYED]** This "Not yet committed/pushed" line was stale, predating even the first-ever
+    EC2 deploy (item 24) — 5 migrations, 2 controllers, 1 trait, 3 PDF blade views, 4 Vue pages,
+    and `barryvdh/laravel-dompdf` have been live since then, re-confirmed as of the 28 Oct 2026
+    deploy (`laravel-dompdf` appears in that deploy's own `composer install` package-discovery
+    output). (Corrected 28 Oct 2026.)
 22. **[DONE 18 Oct 2026] Second full-chain re-verification — one continuous pass chaining the
     KR1→BATNA→MAQ→Accord run with the 3-stage document system, and specifically engineering the
     scenario so MAQ's single-tier exclusion-trial branch fires (not just the full-pool-threshold
@@ -1982,7 +1983,9 @@ every time, no exceptions.
     - Disposable Postgres dropped, `php artisan serve` stopped, all temp scripts/cookie jars
       removed. `git status` confirmed only the same 5 files touched as before this pass (the
       `response_type` fix landed in the same `VoterController.php`).
-    - Not committed/pushed — same standing rule as every build this session.
+    - **[DEPLOYED]** This "Not committed/pushed" line was stale, predating even the first-ever
+      EC2 deploy (item 24, same day) — the MAQ exclusion-consent rebuild has been live since
+      then and is confirmed still working as of the 28 Oct 2026 deploy. (Corrected 28 Oct 2026.)
 24. **[NEW 19 Oct 2026] CRITICAL — the 48hr self-correction window has never been auto-closing
     in production, found live during first-ever EC2 deploy prep this session. FIXED, not yet
     committed/pushed.** While walking the owner through their first real deploy (nothing had
@@ -2054,7 +2057,9 @@ every time, no exceptions.
       just one. Not yet exercised this pass — the owner's live group is still sitting at
       `forming`, one member, waiting on that explicit admin "permit" action next.
     - Verified live (disposable Postgres 16, created and torn down within this pass), `npm run
-      build` clean. Not committed/pushed — same standing rule as always.
+      build` clean. **[DEPLOYED]** This "Not committed/pushed" line was stale, predating the
+      23 Oct 2026 deploy — the `GroupHome.vue` property fallback has been live since then.
+      (Corrected 28 Oct 2026.)
 26. **[NEW 19 Oct 2026] Admin Panel entry point added to the Dashboard — found live during the
     owner's own production testing: an admin account logging in landed on the exact same
     member-facing `/dashboard` as any regular user, with zero indication they were an admin and
@@ -3417,9 +3422,9 @@ every time, no exceptions.
       flagged for the owner's call, not built unprompted — unrelated to this item's two fixes.
     - Disposable Postgres dropped, `.env` restored, test files/dirs removed; `git status`
       confirmed only the 6 intended files touched. **Committed and pushed** (`8079ebf`) per the
-      owner's explicit instruction. Not yet deployed to EC2 — no migration involved, so the next
-      deploy just needs the usual `git pull` + cache clears, no `php artisan migrate` step for
-      this particular change.
+      owner's explicit instruction. **[DEPLOYED]** Confirmed live on EC2 as of the 28 Oct 2026
+      deploy (this "Not yet deployed" line was stale — a plain `git pull` had carried it live in
+      an earlier deploy already).
 45. **[DONE 26 Oct 2026] "Create Your Growth Story" — the Invest/Sell/Lease top-row tabs
     replaced with one consolidated product chooser; 2 genuinely new backend flows built
     (Restructure Your Asset, Form Your own Group); the oversubscription-rejection gap fixed;
@@ -3647,7 +3652,9 @@ every time, no exceptions.
       `populated` with none). `npm run build` clean (146 PWA precache entries, up from 142).
       Disposable Postgres dropped, test scripts removed, `git status` confirmed only the
       expected files touched.
-    - **Not committed/pushed** — same standing rule as every build this session.
+    - **[DEPLOYED 28 Oct 2026]** Committed (`0040285`) and confirmed live on EC2 as of this
+      session's deploy — `php artisan migrate:status` on the server showed the migration as
+      `Ran` and `/admin/question-proposals` returns real data.
 
 ---
 
@@ -4112,3 +4119,61 @@ after each pass; nothing committed until the owner's own explicit review and go-
   claiming or absorbing proportionately) is not a real, separate mechanism in this codebase —
   DB2(b)'s "open market + Platform" language describes the channel/price-setting rule, not an
   actual third buyer-selection path that was built.
+
+---
+
+## Right Partners Hero + Seven Steps swipe deck (built, deployed 27–28 Oct 2026)
+
+- **Right Partners Hero** — a new landing-page section (`RightPartnersHero.vue` +
+  `landing_content_blocks` sections `right_partners_hero`/`market_comparison`) built from several
+  rounds of owner mockup review: an opening narrative on Gen Z/millennials being priced out of
+  real estate, a two-line headline, 3 "how it happens" paragraphs, Get Started/Learn More CTAs,
+  and a 4-row "Who Really Owns the Asset?" market comparison (REIT/SM-REIT/FOP promoter model vs.
+  this platform's own direct-LLP-co-ownership model). Inserted just below the hero banner, before
+  "Why invest through WeGrowTogetherr." Also fixed the same day: the mobile nav's tabs were fully
+  hidden (`display:none`) below 720px — rebuilt as a horizontally-swipeable, hidden-scrollbar
+  strip instead.
+- **Seven Steps swipe deck** — the old text carousel replaced with `StepsToGrowDeck.vue`, a
+  phone-frame card stack ported from an Artifact mockup built against a user-supplied Next.js
+  design handoff (re-implemented in Vue, not copied): drag/tap/keyboard swipe, progress pips,
+  counter pill, a wiggling hashtag sticker per step, and a rupee-note rain finale on the last
+  card with a pulsing "Congratulations!" button. A migration swaps the step_5/step_6 content
+  values (Blockchain Record now at position 5, Create Values/Own the Asset at position 6, per
+  the owner's own correction) and adds a `step_N_tag` block per step (Step 1 renamed "Let's
+  start," no "#" prefix, per the owner's exact wording).
+- **Further landing-page corrections, same round**: hero tagline top-aligned with the headline
+  (was vertically centered); the hero's own "Invest" button removed; "About Us"/"Get Started"
+  removed from the top nav bar (both already exist elsewhere); the remaining tabs restructured
+  into one right-aligned cluster — What Is Unique, FAQ, Services▾, More▾, Login, in that order;
+  the Right Partners Hero's narrative/headline widened to ~1040px so each headline line fits on
+  one line; its market-comparison block given a subtle separating border/background and larger
+  body/tag font sizes.
+- Two open items flagged to the owner, not silently decided: whether the "Create Your Growth
+  Story" nav pill (not named in the owner's own "remaining tabs" list) should also be removed;
+  and whether "Get Started" connecting "below the headline" meant repositioning the CTA
+  structurally above the 3 explain paragraphs, or was confirming the existing wiring (read as
+  the latter — no reposition made).
+- **Verified live** (disposable Postgres 16, `npm run build` clean, real `php artisan serve` +
+  headless-Chromium screenshots at each step of the deck including the swapped steps 5/6 and the
+  rupee-rain finale, zero console errors throughout).
+- **[DEPLOYED 28 Oct 2026]** Committed (`e56fa8d`, `a009cb8`, `8c24d38`) and pushed, then
+  deployed to EC2 together with the full backlog that had built up since the last confirmed
+  deploy (`e31c6f1`, 23 Oct) — 11 new migrations in total: the Create Your Growth Story/
+  Restructure Your Asset/Form Your own Group/Exit Your Investment tables (item 45), the Question
+  Proposals admin-decision fields (item 48), `right_partners_hero`/`market_comparison` content,
+  and the Seven Steps swap. `php artisan migrate:status` on the server confirmed all 11 as
+  `Ran`; `schedule:list` confirmed the two new scheduled jobs (`CheckExitClaimWindow`,
+  `CheckSelfFormedGroupActionWindow`) registered correctly; the Supervisor-managed queue worker
+  was restarted; live HTTPS checks against `/`, `/faq`, `/properties`, `/lease/new`, and
+  `/create-your-growth-story` all returned `200`. One real pre-existing server artifact found
+  and cleared before this deploy, unrelated to anything built this session: a leftover backup
+  directory (`app/Console.old-server-only-backup/`, the original `Kernel.php`/CLI commands
+  renamed aside rather than deleted during item 24's 19 Oct fix) was moved out of the repo
+  folder to `~/console-old-backup-19oct2026` on the server rather than deleted, since it was
+  untracked and this file's own rule is to investigate before removing anything not created this
+  session.
+- **This same deploy also caught up a backlog of earlier "Not committed/pushed"/"Not yet
+  deployed" notes elsewhere in this file that had simply gone stale** (items 21, 23, 25, 44, 48,
+  and the 18 Oct footer build) — each was re-checked against the real git log and the live
+  server before being corrected in place, rather than left to accumulate further. Same
+  stale-note discipline as items 17/18/43.
