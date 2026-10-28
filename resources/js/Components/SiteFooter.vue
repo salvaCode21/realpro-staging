@@ -43,6 +43,15 @@
           {{ item.label }}
         </a>
       </div>
+      <!-- 28 Oct 2026, owner's own link list: a 5th column, right of Services, for the real
+           project social links + Contact Us. External links -- real <a> tags, not router.visit,
+           since these leave the app entirely. -->
+      <div class="footer-col">
+        <div class="footer-heading">Connect With Us</div>
+        <a v-for="item in social" :key="item.label" class="footer-link" :href="item.href" target="_blank" rel="noopener">
+          {{ item.label }}
+        </a>
+      </div>
     </div>
     <div class="footer-bottom">
       <span class="footer-logo">We<em>Grow</em>Togetherr</span>
@@ -110,6 +119,15 @@ const services = [
   { label: 'Valuation', href: '/resources/finance' },
   { label: 'Innovative Financing', href: '/resources/finance' },
 ]
+// 28 Oct 2026 -- the owner's own real social-site links, given directly, verbatim.
+const social = [
+  { label: 'Facebook', href: 'https://www.facebook.com/WeGrowTogetherr' },
+  { label: 'Instagram', href: 'https://www.instagram.com/wegrowtogetherr/?hl=en' },
+  { label: 'YouTube', href: 'https://www.youtube.com/@prasingh6318' },
+  { label: 'X', href: 'https://x.com/WeGrowTogetherr' },
+  { label: 'Blog', href: 'https://15.252.22.135/wp-admin' },
+  { label: 'Contact Us', href: 'mailto:realpra59@gmail.com' },
+]
 
 const year = new Date().getFullYear()
 
@@ -129,11 +147,14 @@ function go(href) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 16px;
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 @media (min-width: 720px) {
-  .footer-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .footer-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 .footer-col { display: flex; flex-direction: column; gap: 8px; }
 .footer-heading {
