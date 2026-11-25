@@ -98,17 +98,33 @@ class RecalculateConsensus implements ShouldQueue
 
         if ($questionIds->count() > 0 && $resolvedCount === $questionIds->count()) {
             $totalStake = DB::table('group_members')->where('group_id', $this->groupId)->where('status', 'active')->sum('stake_pct');
-            if (round($totalStake, 2) >= 100) {
-                DB::table('groups')->where('id', $this->groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
-                Log::info("All DB questions resolved, stake at 100% — group {$this->groupId} ready for Valuation Q / Purchase Vote");
-            } else {
-                DB::table('groups')->where('id', $this->groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
-                Log::info("All DB questions resolved — group {$this->groupId} entering stake reconciliation");
-            }
+            DB::table('groups')->where('id', $this->groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
+            Log::info("All DB questions resolved" . (round($totalStake, 2) >= 100 ? ", stake at 100%" : "") . " — group {$this->groupId} ready for stake reconciliation");
         } else {
-            FireGoalEngine::dispatch($this->groupId, $this->round, 'DB');
-            Log::info("Consensus not reached — GOAL engine fired for group {$this->groupId}");
+            // 25 Nov 2026 -- the deadline-driven closure chain replaces this method's own old
+            // "unresolved -> immediately re-fire GOAL" behaviour. Which, if anything, happens
+            // next now depends on WHAT PHASE this recompute was called from (read off the
+            // group's own current status, since this method itself never advances it blindly):
+            //   - 'window_closed' (Check48hrWindow / WindowController::submit() just closed the
+            //     window): the window's own persuasion is spent -- move to kr2_pending and let
+            //     the 3-day clock (or an early member request) fire KR2's own GOAL round.
+            //   - 'kr2' (a member revising mid-KR2-response-window): a live recompute is useful
+            //     to catch early resolution, but must NOT jump the group forward on its own --
+            //     CheckKr2Window's own deadline job is the only thing that closes this phase.
+            //   - anything else: already progressed past this point by another path, or this
+            //     recompute was itself speculative (e.g. a stale dispatch) -- do nothing further.
+            $group = DB::table('groups')->where('id', $this->groupId)->first();
+            if ($group && $group->status === 'window_closed') {
+                DB::table('groups')->where('id', $this->groupId)->update([
+                    'status' => 'kr2_pending', 'stage_entered_at' => now(), 'updated_at' => now(),
+                ]);
+                Log::info("Consensus not reached — group {$this->groupId} entering kr2_pending (3-day wait before KR2)");
+            } else {
+                Log::info("Consensus not reached — group {$this->groupId} recompute only (status={$group?->status}), no stage advance");
+            }
         }
+
+        (new \App\Services\ConsensusTimelineService())->fireConceptTriggers($this->groupId);
     }
 
     private function existingConsensusId(string $questionId): ?string

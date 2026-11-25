@@ -238,6 +238,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/groups/{groupId}/window', [WindowController::class, 'show'])->name('window.show');
     Route::post('/groups/{groupId}/window-submit', [WindowController::class, 'submit'])->name('window.submit');
 
+    // 25 Nov 2026 -- the deadline chain's member-early-request routes: any active member may
+    // pull KR2/BATNA forward instead of waiting out the 3-day clock. See
+    // ConsensusTimelineController/ConsensusTimelineService.
+    Route::post('/groups/{groupId}/request-kr2', [\App\Http\Controllers\ConsensusTimelineController::class, 'requestKr2'])->name('kr2.request');
+    Route::post('/groups/{groupId}/request-batna', [\App\Http\Controllers\ConsensusTimelineController::class, 'requestBatna'])->name('batna.request');
+
     // 24 Nov 2026 -- MH's own "KR2" revision round, restored. basket='mh' here.
     Route::get('/groups/{groupId}/window/{basket}', [WindowController::class, 'show'])
         ->name('window.basket.show')->where('basket', 'mh');

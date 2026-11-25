@@ -214,27 +214,24 @@ class AdminController extends Controller
     public function triggerKr2($id)
     {
         $this->requireAdmin();
-        DB::table('groups')->where('id',$id)->update(['status'=>'kr2','updated_at'=>now()]);
+        // 25 Nov 2026 -- now delegates to the real deadline-chain trigger (stamps
+        // stage_entered_at, fires the actual round=3 GOAL round, notifies the group) instead
+        // of just flipping a status label with nothing behind it.
+        (new \App\Services\ConsensusTimelineService())->triggerKr2($id, 'kr2_triggered');
         return back()->with('status','KR2 triggered');
     }
 
     public function triggerBatna($id)
     {
         $this->requireAdmin();
-        DB::table('groups')->where('id',$id)->update(['status'=>'batna','updated_at'=>now()]);
-        // Nothing dispatched FireBatna anywhere before this (confirmed 13
-        // Oct 2026 -- zero call sites) -- this button only ever flipped the
-        // status label; the goal_assignments rows Batna.vue reads were
-        // never created.
-        \App\Jobs\FireBatna::dispatch($id);
+        (new \App\Services\ConsensusTimelineService())->triggerBatna($id, 'batna_triggered');
         return back()->with('status','BATNA triggered');
     }
 
     public function sendMaq(Request $request, $id)
     {
         $this->requireAdmin();
-        DB::table('groups')->where('id',$id)->update(['status'=>'maq','updated_at'=>now()]);
-        \App\Jobs\FireMaq::dispatch($id);
+        (new \App\Services\ConsensusTimelineService())->triggerMaq($id);
         return back()->with('status','MAQ dispatched');
     }
 

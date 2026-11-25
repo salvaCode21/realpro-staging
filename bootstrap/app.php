@@ -41,5 +41,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // diffIn*() call (see CheckExitClaimWindow's own doc-comment for why, given the sign
         // bug already found twice in this exact scheduling pattern this session).
         $schedule->job(new \App\Jobs\CheckExitClaimWindow)->everyMinute();
+        // 25 Nov 2026 -- the deadline-driven consensus closure chain (window close -> KR2 ->
+        // BATNA -> MAQ -> reserve/stall), same registration pattern as the three jobs above.
+        $schedule->job(new \App\Jobs\CheckKr2Window)->everyMinute();
+        $schedule->job(new \App\Jobs\CheckBatnaWindow)->everyMinute();
+        $schedule->job(new \App\Jobs\CheckMaqWindow)->everyMinute();
+        $schedule->job(new \App\Jobs\CheckConsensusStall)->everyMinute();
     })
     ->create();

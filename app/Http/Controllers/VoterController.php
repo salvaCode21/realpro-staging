@@ -162,6 +162,14 @@ class VoterController extends Controller
 
         $alreadySubmitted = count(array_filter($items, fn($i) => $i['responded'] !== null)) === count($items);
 
+        // 25 Nov 2026 -- during the 3-day wait before BATNA actually triggers, surfaced as a
+        // flag rather than a separate screen -- Batna.vue shows a waiting/request-early block
+        // instead of (necessarily empty, since nothing's fired yet) items.
+        $batnaPending = $group->status === 'batna_pending';
+        $batnaWaitDeadline = ($batnaPending && $group->stage_entered_at)
+            ? \Carbon\Carbon::parse($group->stage_entered_at)->addDays((int) config('consensus.batna_wait_days', 3))->toIso8601String()
+            : null;
+
         return Inertia::render('Groups/Batna', [
             'groupId'          => $groupId,
             'groupName'        => $group->name,
@@ -169,6 +177,8 @@ class VoterController extends Controller
             'anonymousLabel'   => $member->anonymous_label,
             'items'            => $items,
             'alreadySubmitted' => $alreadySubmitted,
+            'batnaPending'     => $batnaPending,
+            'batnaWaitDeadline'=> $batnaWaitDeadline,
         ]);
     }
 
@@ -454,17 +464,23 @@ class VoterController extends Controller
         $noIds = $nonAligned->filter(fn($m) => ($responses[$m->id]->response ?? null) === 'no')->pluck('id');
 
         $achievedPct = (($alignedStake + $yesStake) / $totalStake) * 100;
+        $engine = new \App\Services\ConsensusEngineService();
         if ($achievedPct >= $threshold) {
             // Majority governance accepted by enough of the non-aligned bloc. Anyone who
             // explicitly said NO goes to Reserve List for this question; everyone who said
             // YES (or hasn't responded yet) stays active, bound by the majority's position.
-            $this->reserveForQuestion($groupId, $questionId, $noIds);
-            $this->resolveConsensusViaMaq($groupId, $questionId, round($achievedPct, 2));
+            // 25 Nov 2026 -- delegates to ConsensusEngineService now (same two methods, moved
+            // there so CheckMaqWindow's own deadline-driven forced closure can reuse them).
+            $engine->reserveForQuestion($groupId, $questionId, $noIds);
+            $engine->resolveConsensusViaMaq($groupId, $questionId, round($achievedPct, 2));
+            (new \App\Services\ConsensusTimelineService())->fireConceptTriggers($groupId);
             return;
         }
         // Not enough acceptance yet -- stays open, waiting on more responses. Nobody is moved
         // and nothing is forced; matches the original design's "Reserve List = temporary hold,
-        // never a permanent exit" framing.
+        // never a permanent exit" framing. The 25 Nov 2026 deadline chain is what eventually
+        // forces a close here (CheckMaqWindow), not this live, per-response path.
+        (new \App\Services\ConsensusTimelineService())->fireConceptTriggers($groupId);
     }
 
     /** @deprecated 24 Nov 2026 -- retired MAQ mechanism, kept for reference only. */

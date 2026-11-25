@@ -27,6 +27,26 @@ class WindowController extends Controller
 
         $group = DB::table('groups')->where('id', $groupId)->first();
 
+        // 25 Nov 2026 -- during the 3-day wait before KR2 actually triggers, this screen has
+        // nothing yet to revise -- show the waiting/request-early state instead of the
+        // revision form (which would otherwise default to round=2 content, confusingly, mid-wait).
+        if ($basket === 'DB' && $group && $group->status === 'kr2_pending') {
+            return Inertia::render('SelfCorrectionWindow', [
+                'groupId' => $groupId, 'basket' => $basket, 'round' => null, 'memberId' => $memberId,
+                'questions' => [], 'windowDeadline' => null,
+                'kr2Pending' => true,
+                'kr2WaitDeadline' => $group->stage_entered_at
+                    ? \Carbon\Carbon::parse($group->stage_entered_at)->addDays((int) config('consensus.kr2_wait_days', 3))->toIso8601String()
+                    : null,
+            ]);
+        }
+
+        // 25 Nov 2026 -- this screen now also serves KR2's own real response round (round=3),
+        // genuinely separate from the 48hr window's round=2 revision -- see
+        // ConsensusTimelineService::triggerKr2(). Which round applies is driven by the group's
+        // OWN current status, not the route: 'kr2' means this is KR2's response window.
+        $round = ($basket === 'DB' && $group && $group->status === 'kr2') ? 3 : 2;
+
         // Get questions with spread — only show questions needing revision.
         // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')
@@ -36,34 +56,37 @@ class WindowController extends Controller
             })
             ->orderBy('sequence')
             ->get()
-            ->map(function($q) use ($groupId, $memberId) {
+            ->map(function($q) use ($groupId, $memberId, $round) {
 
                 $options = DB::table('options')
                     ->where('question_id', $q->id)
                     ->orderBy('sequence')
                     ->get();
 
-                // Member's current vote
+                // 25 Nov 2026 -- was hardcoded to round=1 for both "my vote" and "majority",
+                // which was correct for the ORIGINAL 48hr window (nothing later existed yet)
+                // but stale once a member can revise a second time during KR2 -- now reads
+                // each member's real LATEST current vote (whatever round it's actually at),
+                // the same definition ConsensusEngineService::tally()/latestVotes() use.
                 $myVote = DB::table('votes')
                     ->where('group_id', $groupId)
                     ->where('member_id', $memberId)
                     ->where('question_id', $q->id)
-                    ->where('round', 1)
                     ->where('is_current', true)
+                    ->orderByDesc('round')
                     ->first();
 
-                // Group majority option
-                $majorityOption = DB::table('votes')
+                $allCurrent = DB::table('votes')
                     ->where('group_id', $groupId)
                     ->where('question_id', $q->id)
-                    ->where('round', 1)
                     ->where('is_current', true)
-                    ->select('option_id', DB::raw('count(*) as cnt'))
-                    ->groupBy('option_id')
-                    ->orderByDesc('cnt')
-                    ->first();
+                    ->get()
+                    ->sortByDesc('round')
+                    ->unique('member_id');
+                $tally = $allCurrent->groupBy('option_id')->map->count()->sortDesc();
+                $majorityOptionId = $tally->keys()->first();
 
-                $majorityOpt = $majorityOption ? DB::table('options')->where('id', $majorityOption->option_id)->first() : null;
+                $majorityOpt = $majorityOptionId ? DB::table('options')->where('id', $majorityOptionId)->first() : null;
                 $myOpt = $myVote ? DB::table('options')->where('id', $myVote->option_id)->first() : null;
 
                 return [
@@ -81,19 +104,26 @@ class WindowController extends Controller
                     'my_vote_id'         => $myVote?->option_id,
                     'my_vote_code'       => $myOpt?->code,
                     'my_vote_name'       => $myOpt?->display_name,
-                    'majority_option_id' => $majorityOption?->option_id,
+                    'majority_option_id' => $majorityOptionId,
                     'majority_code'      => $majorityOpt?->code,
                     'majority_name'      => $majorityOpt?->display_name,
-                    'has_spread'         => $myVote && $majorityOption && $myVote->option_id !== $majorityOption->option_id,
+                    'has_spread'         => $myVote && $majorityOptionId && $myVote->option_id !== $majorityOptionId,
                 ];
             });
 
-        // Window deadline — 48 hours from now if not set
-        $windowDeadline = now()->addHours(48)->toIso8601String();
+        // Window/KR2 deadline, for display only -- the real server-side close is timed off
+        // groups.stage_entered_at by Check48hrWindow/CheckKr2Window, not this value.
+        $deadlineDays = $round === 3 ? (int) config('consensus.kr2_response_days', 3) : null;
+        $windowDeadline = $deadlineDays
+            ? now()->addDays($deadlineDays)->toIso8601String()
+            : now()->addHours(48)->toIso8601String();
 
-        // Update group status -- only for a real member's own visit, and only for the DB
-        // basket (MH has no status of its own to set -- see the class-level note above).
-        if ($memberId && $basket === 'DB') {
+        // Update group status -- only for a real member's own visit to the ORIGINAL 48hr
+        // window, and only for the DB basket (MH has no status of its own to set -- see the
+        // class-level note above). 25 Nov 2026 -- must NOT fire while the group is already in
+        // its KR2 phase ($round===3), or a visit here would wrongly reset it back to
+        // 'window_open', undoing the KR2 status CheckKr2Window's deadline clock depends on.
+        if ($memberId && $basket === 'DB' && $round === 2) {
             DB::table('groups')->where('id', $groupId)->update([
                 'status'     => 'window_open',
                 'updated_at' => now(),
@@ -103,6 +133,7 @@ class WindowController extends Controller
         return Inertia::render('SelfCorrectionWindow', [
             'groupId'        => $groupId,
             'basket'         => $basket,
+            'round'          => $round,
             'memberId'       => $memberId,
             'questions'      => $questions,
             'windowDeadline' => $windowDeadline,
@@ -116,15 +147,18 @@ class WindowController extends Controller
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
         if (!$member) abort(403);
 
-        // Save revised votes as round 2
+        // 25 Nov 2026 -- round-aware, same basis as show() above: KR2's own response window
+        // (group.status==='kr2') writes round=3, the original 48hr window writes round=2.
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        $round = ($basket === 'DB' && $group && $group->status === 'kr2') ? 3 : 2;
+
         if ($request->revisions) {
             foreach ($request->revisions as $questionId => $optionId) {
-                // Mark previous round 2 votes as not current
                 DB::table('votes')
                     ->where('group_id', $groupId)
                     ->where('member_id', $member->id)
                     ->where('question_id', $questionId)
-                    ->where('round', 2)
+                    ->where('round', $round)
                     ->update(['is_current' => false]);
 
                 $option = DB::table('options')->where('id', $optionId)->first();
@@ -134,7 +168,7 @@ class WindowController extends Controller
                     'group_id'      => $groupId,
                     'member_id'     => $member->id,
                     'question_id'   => $questionId,
-                    'round'         => 2,
+                    'round'         => $round,
                     'option_id'     => $optionId,
                     'is_current'    => true,
                     'deviance_score'=> $option?->deviance_score,
@@ -150,7 +184,7 @@ class WindowController extends Controller
                     $groupId,
                     $member->id,
                     $this->questionCodeFor($questionId),
-                    2,
+                    $round,
                     $option?->code,
                     'vote',
                     $option?->code,
@@ -165,8 +199,11 @@ class WindowController extends Controller
             'updated_at'      => now(),
         ]);
 
-        // Update group status -- DB basket only (see show() above).
-        if ($basket === 'DB') {
+        // Update group status -- DB basket only, and only for the ORIGINAL window close
+        // ($round===2). A revision during KR2's own response window ($round===3) must NOT
+        // touch status -- CheckKr2Window's own deadline job is the only thing that closes
+        // that phase (see RecalculateConsensus's 25 Nov 2026 comment on why).
+        if ($basket === 'DB' && $round === 2) {
             DB::table('groups')->where('id', $groupId)->update([
                 'status'     => 'window_closed',
                 'updated_at' => now(),
@@ -179,7 +216,7 @@ class WindowController extends Controller
         // job directly, same pattern purchaseVoteSubmit() already uses for
         // GenerateAccordCard, rather than routing through the dead
         // WindowClosed event.
-        \App\Jobs\RecalculateConsensus::dispatch($groupId, 2, $basket);
+        \App\Jobs\RecalculateConsensus::dispatch($groupId, $round, $basket);
 
         return redirect()->route('groups.show', $groupId)
             ->with('status', $basket === 'DB' ? 'Self-correction submitted. GOAL Engine will analyse shortly.' : strtoupper($basket).' revision submitted.');

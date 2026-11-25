@@ -64,6 +64,24 @@ class StakeFillController extends Controller
                 sprintf('%s -> %s', $member->stake_pct, $newStakePct)
             );
 
+            // 25 Nov 2026 -- a fill while the group sits at consensus_stalled is exactly the
+            // "Share Increase trigger conditions met" path out of a MAQ failure -- a raised
+            // stake can itself push an aligned bloc's anchor_pct over threshold, so re-run the
+            // DB-basket recompute and let it decide whether this actually resolves anything,
+            // rather than silently leaving the group stuck once someone has acted. Re-fetches
+            // status afterward -- RecalculateConsensus may have already moved the group on to
+            // stake_reconciliation (or further) by the time the check below runs.
+            $wasStalled = $group->status === 'consensus_stalled';
+            if ($wasStalled) {
+                DB::table('groups')->where('id', $groupId)->update(['status' => 'maq', 'updated_at' => now()]);
+                (new \App\Jobs\RecalculateConsensus($groupId, 4, 'DB'))->handle();
+                // 'stall_fill_retry' -- vote_history.response_type is varchar(20); the obvious
+                // longer name overflowed it, same class of bug caught once already in this
+                // exact column (see VoterController's own 'maq_consent' comment).
+                $this->recordVoteHistory($groupId, $member->id, null, null, null, 'stall_fill_retry', 'retried');
+                $group = DB::table('groups')->where('id', $groupId)->first();
+            }
+
             if (round($total + $applied, 2) >= 100 && $group->status === 'stake_reconciliation') {
                 // Fixed 14 Oct 2026 -- found during a fact-check pass: FireMaq's
                 // reserveForQuestion() sets groups.status='stake_reconciliation' the moment ANY
@@ -85,6 +103,10 @@ class StakeFillController extends Controller
                 }
             }
         });
+
+        // 25 Nov 2026 -- a stake change is exactly the kind of event Concept (i)/(ii) need to
+        // re-check (it can newly cross the 40%-tendered floor, or change who's aligned).
+        (new \App\Services\ConsensusTimelineService())->fireConceptTriggers($groupId);
 
         return back()->with('status', 'Stake increase applied.');
     }

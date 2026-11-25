@@ -175,4 +175,155 @@ class ConsensusEngineService
         $gap = abs($t['majority_pct'] - $t['anchor_pct']);
         return $gap > 30 ? 'majority' : 'anchor';
     }
+
+    /**
+     * 25 Nov 2026 -- moved here from VoterController (which still delegates to these two,
+     * unchanged in behaviour) so CheckMaqWindow's own forced deadline-closure can reserve
+     * members and resolve a question exactly the same way the live per-response evaluateMaq()
+     * path already does, without a second, divergent copy of this logic.
+     */
+    public function reserveForQuestion(string $groupId, string $questionId, $memberIds): void
+    {
+        $memberIds = collect($memberIds);
+        if ($memberIds->isEmpty()) return;
+        foreach ($memberIds as $memberId) {
+            $m = DB::table('group_members')->where('id', $memberId)->first();
+            if (!$m) continue;
+            $wlq = json_decode($m->waiting_list_questions ?? '[]', true);
+            if (!in_array($questionId, $wlq)) $wlq[] = $questionId;
+            DB::table('group_members')->where('id', $memberId)->update([
+                'status' => 'reserve_list',
+                'waiting_list_questions' => json_encode($wlq),
+                'updated_at' => now(),
+            ]);
+        }
+        DB::table('groups')->where('id', $groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
+    }
+
+    public function resolveConsensusViaMaq(string $groupId, string $questionId, float $achievedPct): void
+    {
+        $anchorOptionId = DB::table('options')->where('question_id', $questionId)->where('is_anchor', true)->value('id');
+
+        DB::table('group_consensus')->updateOrInsert(
+            ['group_id' => $groupId, 'question_id' => $questionId],
+            [
+                'id' => DB::table('group_consensus')->where('group_id', $groupId)->where('question_id', $questionId)->value('id') ?? \Illuminate\Support\Str::uuid()->toString(),
+                'anchor_pct' => round($achievedPct, 2),
+                'majority_option_id' => $anchorOptionId,
+                'majority_pct' => round($achievedPct, 2),
+                'status' => 'resolved',
+                'resolved_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+    }
+
+    /**
+     * 25 Nov 2026 -- Concept (i)/(ii), the proactive sub-coalition self-fund invitation
+     * discussed and agreed this session. Checked by every recompute, but only once this much
+     * of the property's total stake has actually been tendered by active members -- below
+     * that floor a "60% aligned" reading is noise on too little committed stake to be worth
+     * telling anyone about.
+     */
+    public function totalTenderedStakePct(string $groupId): float
+    {
+        return (float) DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
+    }
+
+    /**
+     * Returns every qualifying candidate: Concept (i) is the full, unmodified DB question/
+     * member set; Concept (ii) repeats the same aligned-bloc search after hypothetically
+     * dropping exactly one unresolved DB question, one active member, or both together --
+     * never a wider combinatorial search than that (not what was asked for). Each candidate
+     * carries the exact member_ids of the aligned bloc this invitation is addressed to.
+     */
+    public function conceptTriggerCandidates(string $groupId): array
+    {
+        $minTendered = (float) config('consensus.concept_min_tendered_pct', 40);
+        if ($this->totalTenderedStakePct($groupId) < $minTendered) return [];
+
+        $unresolvedQuestionIds = $this->questionsForBasket($groupId, 'DB')
+            ->pluck('id')
+            ->reject(fn($qid) => DB::table('group_consensus')->where('group_id', $groupId)->where('question_id', $qid)->where('status', 'resolved')->exists())
+            ->values();
+        if ($unresolvedQuestionIds->isEmpty()) return [];
+
+        $members = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        if ($members->count() < 2) return [];
+
+        $candidates = [];
+
+        $base = $this->alignedSubgroup($groupId, $unresolvedQuestionIds->all(), $members);
+        if ($base) $candidates[] = $base + ['concept' => 'i', 'excluded_question_id' => null, 'excluded_member_id' => null];
+
+        foreach ($unresolvedQuestionIds as $qid) {
+            $remainingQs = $unresolvedQuestionIds->reject(fn($x) => $x === $qid)->values()->all();
+            if (empty($remainingQs)) continue;
+            $c = $this->alignedSubgroup($groupId, $remainingQs, $members);
+            if ($c) $candidates[] = $c + ['concept' => 'ii', 'excluded_question_id' => $qid, 'excluded_member_id' => null];
+        }
+
+        foreach ($members as $dropMember) {
+            $remainingMembers = $members->reject(fn($m) => $m->id === $dropMember->id);
+            if ($remainingMembers->isEmpty()) continue;
+            $c = $this->alignedSubgroup($groupId, $unresolvedQuestionIds->all(), $remainingMembers);
+            if ($c) $candidates[] = $c + ['concept' => 'ii', 'excluded_question_id' => null, 'excluded_member_id' => $dropMember->id];
+        }
+
+        // Drop-one-question-AND-one-member together, per the owner's own "yes to 1 question
+        // and 1 member combination also" -- every question paired with every member, not a
+        // further wider search.
+        foreach ($unresolvedQuestionIds as $qid) {
+            $remainingQs = $unresolvedQuestionIds->reject(fn($x) => $x === $qid)->values()->all();
+            if (empty($remainingQs)) continue;
+            foreach ($members as $dropMember) {
+                $remainingMembers = $members->reject(fn($m) => $m->id === $dropMember->id);
+                if ($remainingMembers->isEmpty()) continue;
+                $c = $this->alignedSubgroup($groupId, $remainingQs, $remainingMembers);
+                if ($c) $candidates[] = $c + ['concept' => 'ii', 'excluded_question_id' => $qid, 'excluded_member_id' => $dropMember->id];
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Within $members, the largest bloc that casts the SAME option on EVERY one of
+     * $questionIds (their latest current vote) -- i.e. mutually aligned across the whole
+     * considered set, not just one question. Null unless that bloc's combined stake (as a
+     * % of the group's real, full active total -- never the reduced one) clears the aligned
+     * floor and is under 100% (a fully-aligned bloc has nothing left to invite).
+     */
+    private function alignedSubgroup(string $groupId, array $questionIds, $members): ?array
+    {
+        $alignedFloor = (float) config('consensus.concept_aligned_pct', 60);
+
+        $positions = [];
+        foreach ($questionIds as $qid) {
+            foreach ($this->latestVotes($groupId, $qid) as $v) {
+                $positions[$v->member_id][$qid] = $v->option_id;
+            }
+        }
+
+        $fullyVoted = $members->filter(fn($m) => isset($positions[$m->id]) && count($positions[$m->id]) === count($questionIds));
+        if ($fullyVoted->isEmpty()) return null;
+
+        $buckets = [];
+        foreach ($fullyVoted as $m) {
+            $key = implode('|', array_map(fn($qid) => $positions[$m->id][$qid], $questionIds));
+            $buckets[$key][] = $m;
+        }
+
+        $groupTotal = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct') ?: 1;
+
+        $best = null;
+        foreach ($buckets as $bucketMembers) {
+            $stake = array_sum(array_map(fn($m) => $m->stake_pct, $bucketMembers));
+            $pct = round(($stake / $groupTotal) * 100, 2);
+            if ($pct >= $alignedFloor && $pct < 100 && (!$best || $pct > $best['combined_stake_pct'])) {
+                $best = ['member_ids' => array_map(fn($m) => $m->id, $bucketMembers), 'combined_stake_pct' => $pct];
+            }
+        }
+        return $best;
+    }
 }

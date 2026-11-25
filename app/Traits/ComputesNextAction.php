@@ -21,9 +21,16 @@ trait ComputesNextAction
             'window_open'   => ['label' => 'Open 48hr Window →', 'url' => "/groups/{$groupId}/window", 'btn' => true],
             'window_closed' => ['label' => 'GOAL Engine Processing — check WhatsApp', 'url' => null, 'btn' => false],
             'goal_fired'    => ['label' => 'KR Guidance sent — check WhatsApp', 'url' => null, 'btn' => false],
-            'kr2'           => ['label' => 'Cast KR2 Vote →', 'url' => "/groups/{$groupId}/vote", 'btn' => true],
+            // 25 Nov 2026 -- kr2_pending/batna_pending are the real "waiting on the clock (or
+            // request it early)" states; 'kr2' now routes to the window screen (which serves
+            // KR2's own real round=3 response window, see WindowController), not the plain
+            // KR1 vote screen it pointed at before this build.
+            'kr2_pending'   => ['label' => 'KR2 starts soon — Request KR2 Now →', 'url' => "/groups/{$groupId}/window", 'btn' => true],
+            'kr2'           => ['label' => 'Revise Your Position (KR2) →', 'url' => "/groups/{$groupId}/window", 'btn' => true],
+            'batna_pending' => ['label' => 'BATNA starts soon — Request BATNA Now →', 'url' => "/groups/{$groupId}/batna", 'btn' => true],
             'batna'         => ['label' => 'BATNA Round — check WhatsApp', 'url' => "/groups/{$groupId}/batna", 'btn' => true],
             'maq'           => ['label' => 'MAQ — Answer Required →', 'url' => "/groups/{$groupId}/maq", 'btn' => true],
+            'consensus_stalled' => ['label' => 'Consensus Not Succeeding — View Status →', 'url' => "/groups/{$groupId}/chat", 'btn' => true],
             'reserve_list'  => ['label' => 'You are on Reserve List — tap to view →', 'url' => "/groups/{$groupId}/reserve-list", 'btn' => true],
             'stake_reconciliation' => ['label' => 'Stake Reconciliation — check WhatsApp', 'url' => null, 'btn' => false],
             'valuation'     => ['label' => 'Valuation Q — Vote Now →', 'url' => "/groups/{$groupId}/valuation", 'btn' => true],

@@ -46,10 +46,11 @@ class FireBatna implements ShouldQueue
 
                 // Bundle every applicable GOAL message this member has already received on
                 // this question (G/F/B/E from KR1-KR2) into one package, per Rule 5, plus the
-                // fixed BATNA framing and warning text.
+                // fixed BATNA framing and warning text. Round 3 added 25 Nov 2026 -- KR2 is now
+                // a genuinely separate, real round (was previously conflated with round 2).
                 $priorGoals = DB::table('goal_assignments')
                     ->where('group_id', $this->groupId)->where('member_id', $member->id)->where('question_id', $question->id)
-                    ->whereIn('round', [1, 2])->pluck('kr_text_final');
+                    ->whereIn('round', [1, 2, 3])->pluck('kr_text_final');
                 $bundle = $priorGoals->filter()->unique()->implode("\n\n---\n\n");
 
                 $batnaText = "BATNA — FINAL DIALOGUE on {$question->label}\n\n"
@@ -67,7 +68,10 @@ class FireBatna implements ShouldQueue
                 Log::info("BATNA fired for {$member->anonymous_label} on {$question->code} target={$target}");
             }
         }
-        DB::table("groups")->where("id",$this->groupId)->update(["status"=>"batna","updated_at"=>now()]);
+        // 25 Nov 2026 -- stamps stage_entered_at too, so CheckBatnaWindow's 5-day response
+        // clock has a correct start time whichever path triggered BATNA (the automatic
+        // deadline, a member's early request, or admin's own manual button).
+        DB::table("groups")->where("id",$this->groupId)->update(["status"=>"batna","stage_entered_at"=>now(),"updated_at"=>now()]);
         SendKrTexts::dispatch($this->groupId, 3);
     }
 }

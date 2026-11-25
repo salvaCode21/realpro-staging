@@ -19,7 +19,20 @@
         </div>
       </div>
 
-      <div v-if="items.length === 0" class="empty">
+      <!-- 25 Nov 2026 -- the 3-day wait before BATNA actually triggers. -->
+      <div v-if="batnaPending" class="empty">
+        <div class="empty-icon">⏳</div>
+        <div class="empty-title">BATNA has not started yet</div>
+        <div class="empty-sub">
+          It begins automatically on {{ batnaWaitDeadline ? new Date(batnaWaitDeadline).toLocaleString() : 'soon' }},
+          or any active member may request it now.
+        </div>
+        <button class="btn-primary" style="margin-top:12px" :disabled="requesting" @click="requestBatnaNow">
+          {{ requesting ? 'Requesting…' : 'Request BATNA Now →' }}
+        </button>
+      </div>
+
+      <div v-else-if="items.length === 0" class="empty">
         <div class="empty-icon">✓</div>
         <div class="empty-title">You're at anchor on all questions</div>
         <div class="empty-sub">No BATNA dialogue needed. The group can proceed.</div>
@@ -103,11 +116,18 @@ const props = defineProps({
   anonymousLabel: String,
   items: Array,
   alreadySubmitted: Boolean,
+  batnaPending: { type: Boolean, default: false },
+  batnaWaitDeadline: String,
 })
 
 const selections = ref({})
 const chosenOptions = ref({})
 const submitting = ref(false)
+const requesting = ref(false)
+function requestBatnaNow() {
+  requesting.value = true
+  router.post(`/groups/${props.groupId}/request-batna`, {}, { onFinish: () => { requesting.value = false } })
+}
 
 const pendingItems = computed(() => props.items.filter(i => !i.responded))
 

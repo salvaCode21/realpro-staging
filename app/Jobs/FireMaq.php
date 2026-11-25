@@ -52,7 +52,9 @@ class FireMaq implements ShouldQueue
                 Log::info("MAQ fired for {$member->anonymous_label} on {$question->code}");
             }
         }
-        DB::table("groups")->where("id",$this->groupId)->update(["status"=>"maq","updated_at"=>now()]);
+        // 25 Nov 2026 -- stamps stage_entered_at too, so CheckMaqWindow's response-period
+        // clock has a correct start time whichever path triggered MAQ.
+        DB::table("groups")->where("id",$this->groupId)->update(["status"=>"maq","stage_entered_at"=>now(),"updated_at"=>now()]);
         SendKrTexts::dispatch($this->groupId, 4);
     }
 }

@@ -24,7 +24,11 @@ class GroupMessageController extends Controller
         $group = DB::table('groups')->where('id', $groupId)->first();
         if ($group && $group->seller_user_id === $userId) return 'seller';
 
-        $isMember = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $userId)->where('status', 'active')->exists();
+        // 25 Nov 2026 -- broadened to include reserve_list: the deadline chain's own
+        // "consensus is not succeeding" notice is explicitly meant to reach members already
+        // parked on Reserve too ("conveyed to all group members including parked/reserved"),
+        // and the only real notification channel this app has is this chat.
+        $isMember = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $userId)->whereIn('status', ['active', 'reserve_list'])->exists();
         if ($isMember) return 'owner';
 
         return null;

@@ -6,11 +6,24 @@
       <!-- Header -->
       <div class="hdr">
         <div class="back" @click="router.visit(`/groups/${groupId}/position-map`)">← Position Map</div>
-        <div class="hdr-title">{{ basket === 'DB' ? '48hr' : basket }} <em>{{ basket === 'DB' ? 'Window' : 'Revision' }}</em></div>
+        <div class="hdr-title">{{ basket === 'DB' ? (round === 3 ? 'KR2' : '48hr') : basket }} <em>{{ basket === 'DB' ? (round === 3 ? 'Round' : 'Window') : 'Revision' }}</em></div>
+      </div>
+
+      <!-- 25 Nov 2026 -- the 3-day wait before KR2 actually triggers: nothing to revise yet. -->
+      <div v-if="kr2Pending" class="intro-card">
+        <div class="intro-icon">⏳</div>
+        <div class="intro-text">
+          The group's self-correction window has closed. KR2 — the next real round of guidance —
+          begins automatically on {{ kr2WaitDeadline ? new Date(kr2WaitDeadline).toLocaleString() : 'soon' }},
+          or any active member may request it now.
+        </div>
+        <button class="btn-primary" style="margin-top:12px" :disabled="requesting" @click="requestKr2Now">
+          {{ requesting ? 'Requesting…' : 'Request KR2 Now →' }}
+        </button>
       </div>
 
       <!-- Timer -->
-      <div class="timer-card">
+      <div v-if="!kr2Pending" class="timer-card">
         <div class="timer-display">{{ timerDisplay }}</div>
         <div class="timer-label">Window closes in</div>
         <div class="timer-bar-wrap">
@@ -22,7 +35,7 @@
       </div>
 
       <!-- Intro -->
-      <div class="intro-card">
+      <div v-if="!kr2Pending" class="intro-card">
         <div class="intro-icon">⏱</div>
         <div class="intro-text">
           No AI has weighed in yet. No admin has nudged you. This is purely your own moment —
@@ -107,10 +120,19 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 const props = defineProps({
   groupId: String,
   basket: { type: String, default: 'DB' },
+  round: { type: Number, default: 2 },
   memberId: String,
   questions: Array,
   windowDeadline: String,
+  kr2Pending: { type: Boolean, default: false },
+  kr2WaitDeadline: String,
 })
+
+const requesting = ref(false)
+function requestKr2Now() {
+  requesting.value = true
+  router.post(`/groups/${props.groupId}/request-kr2`, {}, { onFinish: () => { requesting.value = false } })
+}
 
 const submitUrl = computed(() => props.basket === 'DB'
   ? `/groups/${props.groupId}/window-submit`

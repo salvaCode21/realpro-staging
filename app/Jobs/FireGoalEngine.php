@@ -27,7 +27,13 @@ class FireGoalEngine implements ShouldQueue
         $allOptions = DB::table("options")->get()->keyBy("id");
 
         foreach ($questions as $question) {
-            $votes = DB::table("votes")->where("group_id",$this->groupId)->where("question_id",$question->id)->where("round",$this->round)->where("is_current",true)->get();
+            // 25 Nov 2026 -- was an exact round==$this->round filter, which only ever worked
+            // because round=1/2 votes already exist by the time GOAL fires for them. KR2
+            // (round=3) fires off each member's LATEST current position (most likely their
+            // round=2 window revision) -- no round=3 vote exists yet at firing time, so this
+            // now reads the real latest-current vote regardless of round, same definition
+            // ConsensusEngineService::tally() already uses.
+            $votes = $engine->latestVotes($this->groupId, $question->id);
             if ($votes->isEmpty()) continue;
 
             $t = $engine->tally($this->groupId, $question);
@@ -126,7 +132,12 @@ class FireGoalEngine implements ShouldQueue
             }
         }
 
-        if ($this->basket === 'DB') {
+        // 25 Nov 2026 -- guarded to round===1 only. Round 3 is the restored, genuinely separate
+        // KR2 round (see ConsensusTimelineService::triggerKr2()), which already sets
+        // groups.status='kr2' itself right before dispatching this job -- unconditionally
+        // overwriting it to 'goal_fired' here would clobber that and silently break the new
+        // deadline clock (CheckKr2Window reads status==='kr2' to find its own response window).
+        if ($this->basket === 'DB' && $this->round === 1) {
             DB::table("groups")->where("id",$this->groupId)->update(["status"=>"goal_fired","updated_at"=>now()]);
         }
         SendKrTexts::dispatch($this->groupId, $this->round);
