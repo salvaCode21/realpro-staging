@@ -336,7 +336,9 @@ function recordMaq(memberId, response) {
 }
 
 function stageLabel(s) {
-  const map = { forming:'Forming', active:'KR1 Open', voting:'Voting', polis_shown:'Pol.is', doodle_shown:'Doodle', window_open:'48hr Window', window_closed:'GOAL Processing', goal_fired:'GOAL Fired', kr2:'KR2', batna:'BATNA', maq:'MAQ', reserve_list:'Reserve List', valuation:'Valuation Q', purchase_vote:'Purchase Vote', communications:'Comms', llp_formation:'LLP', agreement:'Agreement', complete:'Complete' }
+  // 25 Nov 2026 -- kr2_pending/batna_pending/consensus_stalled added, same fix as
+  // Admin/Dashboard.vue's identical copy.
+  const map = { forming:'Forming', active:'KR1 Open', voting:'Voting', polis_shown:'Pol.is', doodle_shown:'Doodle', window_open:'48hr Window', window_closed:'GOAL Processing', goal_fired:'GOAL Fired', kr2_pending:'KR2 Starting Soon', kr2:'KR2', batna_pending:'BATNA Starting Soon', batna:'BATNA', maq:'MAQ', consensus_stalled:'Consensus Stalled', stake_reconciliation:'Stake Reconciliation', reserve_list:'Reserve List', valuation:'Valuation Q', purchase_vote:'Purchase Vote', communications:'Comms', llp_formation:'LLP', agreement:'Agreement', complete:'Complete' }
   return map[s] || s
 }
 function formatINR(n) { return new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(n) }

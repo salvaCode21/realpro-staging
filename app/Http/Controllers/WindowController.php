@@ -113,10 +113,18 @@ class WindowController extends Controller
 
         // Window/KR2 deadline, for display only -- the real server-side close is timed off
         // groups.stage_entered_at by Check48hrWindow/CheckKr2Window, not this value.
-        $deadlineDays = $round === 3 ? (int) config('consensus.kr2_response_days', 3) : null;
-        $windowDeadline = $deadlineDays
-            ? now()->addDays($deadlineDays)->toIso8601String()
-            : now()->addHours(48)->toIso8601String();
+        // 25 Nov 2026 -- for round=3 (KR2) this was computed as now()+kr2_response_days,
+        // i.e. from the moment the member happened to load the page, not from when KR2
+        // actually triggered. Visiting partway through the real response window showed a
+        // fresh full countdown instead of the real remaining time, and could auto-submit (via
+        // the client-side timer in SelfCorrectionWindow.vue) well after the real deadline had
+        // already passed. Anchored to the real stage_entered_at now.
+        if ($round === 3 && $group && $group->stage_entered_at) {
+            $windowDeadline = \Carbon\Carbon::parse($group->stage_entered_at)
+                ->addDays((int) config('consensus.kr2_response_days', 3))->toIso8601String();
+        } else {
+            $windowDeadline = now()->addHours(48)->toIso8601String();
+        }
 
         // Update group status -- only for a real member's own visit to the ORIGINAL 48hr
         // window, and only for the DB basket (MH has no status of its own to set -- see the

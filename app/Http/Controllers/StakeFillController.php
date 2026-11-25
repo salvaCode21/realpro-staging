@@ -68,12 +68,22 @@ class StakeFillController extends Controller
             // "Share Increase trigger conditions met" path out of a MAQ failure -- a raised
             // stake can itself push an aligned bloc's anchor_pct over threshold, so re-run the
             // DB-basket recompute and let it decide whether this actually resolves anything,
-            // rather than silently leaving the group stuck once someone has acted. Re-fetches
-            // status afterward -- RecalculateConsensus may have already moved the group on to
-            // stake_reconciliation (or further) by the time the check below runs.
+            // rather than silently leaving the group stuck once someone has acted.
+            //
+            // Real bug caught re-checking this exact line: an earlier version of this fix set
+            // status='maq' here (without stamping stage_entered_at) purely to stop
+            // RecalculateConsensus's own "else" branch from misreading the status as
+            // 'window_closed' and wrongly jumping the group back to kr2_pending. But leaving
+            // status at 'maq' with a STALE stage_entered_at (from whenever the group originally
+            // entered consensus_stalled, possibly days earlier) meant CheckMaqWindow's very next
+            // run would see MAQ's response window as already expired and immediately re-run
+            // the forced-reservation logic a second time. Simplest correct fix: don't touch
+            // status at all here. 'consensus_stalled' isn't 'window_closed' either, so
+            // RecalculateConsensus's else-branch already no-ops correctly without any
+            // intermediate flip -- and its own "if all resolved" branch (unconditional) still
+            // advances the group the moment this fill actually resolves things.
             $wasStalled = $group->status === 'consensus_stalled';
             if ($wasStalled) {
-                DB::table('groups')->where('id', $groupId)->update(['status' => 'maq', 'updated_at' => now()]);
                 (new \App\Jobs\RecalculateConsensus($groupId, 4, 'DB'))->handle();
                 // 'stall_fill_retry' -- vote_history.response_type is varchar(20); the obvious
                 // longer name overflowed it, same class of bug caught once already in this

@@ -102,15 +102,21 @@ class VoterController extends Controller
 
         $questions = $this->activeQuestions($groupId);
 
-        // For each question, get member's KR2 position and BATNA personalised text
+        // For each question, get member's real latest position and BATNA personalised text.
+        // 25 Nov 2026 -- was hardcoded to votes.round=2 (the window revision), named $kr2Vote
+        // but never actually reading KR2 at all -- a leftover from before KR2 was a genuinely
+        // separate round. A member who revised during KR2's own round=3 response window had
+        // that revision silently ignored here. Now reads the real latest current vote,
+        // whatever round it's actually at (same definition ConsensusEngineService::tally()/
+        // latestVotes() use everywhere else).
         $items = [];
         foreach ($questions as $q) {
             $kr2Vote = DB::table('votes')
                 ->where('group_id', $groupId)
                 ->where('member_id', $member->id)
                 ->where('question_id', $q->id)
-                ->where('round', 2)
                 ->where('is_current', true)
+                ->orderByDesc('round')
                 ->first();
 
             $anchorOption = DB::table('options')
@@ -124,11 +130,13 @@ class VoterController extends Controller
 
             // Only show BATNA for questions where member is NOT at anchor
             if ($kr2Option && !$kr2Option->is_anchor) {
+                // 25 Nov 2026 -- round=2 here, not 3: see FireBatna.php's own 25 Nov 2026
+                // comment for why (round=3 collided with KR2's own goal_assignments firing).
                 $batnaAssignment = DB::table('goal_assignments')
                     ->where('group_id', $groupId)
                     ->where('member_id', $member->id)
                     ->where('question_id', $q->id)
-                    ->where('round', 3)
+                    ->where('round', 2)
                     ->first();
 
                 $existingResponse = DB::table('batna_responses')
@@ -312,8 +320,22 @@ class VoterController extends Controller
     // active member individually agrees or declines to run this question on the diluted 75% bar
     // instead of the 90% they originally signed up for. Never stake-weighted -- "it is not share
     // % basis but every one individually."
+    // 25 Nov 2026 -- PARKED. This route (POST /groups/{id}/maq/{questionId}/consent) was still
+    // fully live despite the comment on evaluateMaq() above (and on findMaqExclusionCandidate()
+    // below) already claiming this whole mechanism was "retired" on 24 Nov 2026 -- the comment
+    // said so, the code never actually enforced it. Confirmed orphaned, not guessed: maq()'s
+    // own item-building (the GET display, above) stopped populating a `consent` key the same
+    // day, so Groups/Maq.vue's "BACK-CONSENT NEEDED" block (`v-if="item.consent"`) has rendered
+    // as permanently inert ever since -- but this POST handler, callable directly regardless of
+    // what the UI shows, still ran the full legacy exclusion-trial computation and wrote real
+    // rows to maq_exclusion_consents that nothing in the current design reads back. Found while
+    // confirming the 25 Nov deadline-chain build has no old mechanism still live and
+    // uncoordinated with it. Code kept in place below (never deleted, same convention as
+    // evaluateMaqLegacyExclusionTrial()), just no longer reachable.
     public function maqConsentSubmit(Request $request, string $groupId, string $questionId)
     {
+        return back()->withErrors(['maq' => 'This MAQ exclusion-consent mechanism was retired on 24 Nov 2026. MAQ is now a simple accept/decline majority-governance question -- see Groups/Maq.vue.']);
+
         $member = $this->memberOrAbort($groupId);
 
         $request->validate(['agreed' => 'required|boolean']);
@@ -465,7 +487,18 @@ class VoterController extends Controller
 
         $achievedPct = (($alignedStake + $yesStake) / $totalStake) * 100;
         $engine = new \App\Services\ConsensusEngineService();
-        if ($achievedPct >= $threshold) {
+        // 25 Nov 2026 -- min-bloc floor added here too, matching CheckMaqWindow's own
+        // deadline-forced closure. Without it, this live path could reserve the explicit-NO
+        // bloc with no check at all on how much stake that leaves active -- in practice
+        // unreachable under a sane config (achievedPct clearing $threshold already implies
+        // remaining stake is at least $threshold%, which should itself sit above the floor),
+        // but kept explicit rather than left as an unenforced assumption the deadline path
+        // enforces and this one doesn't.
+        $noStake = $nonAligned->whereIn('id', $noIds)->sum('stake_pct');
+        $remainingPct = round((($totalStake - $noStake) / $totalStake) * 100, 2);
+        $minBlocPct = (float) ($group->pinned_min_consensus_bloc_pct ?? config('consensus.min_consensus_bloc_pct', 50));
+
+        if ($achievedPct >= $threshold && $remainingPct >= $minBlocPct) {
             // Majority governance accepted by enough of the non-aligned bloc. Anyone who
             // explicitly said NO goes to Reserve List for this question; everyone who said
             // YES (or hasn't responded yet) stays active, bound by the majority's position.

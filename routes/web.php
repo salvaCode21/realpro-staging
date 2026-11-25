@@ -257,7 +257,9 @@ Route::middleware('auth')->group(function () {
     // Stage 4 — MAQ (V11)
     Route::get('/groups/{groupId}/maq', [VoterController::class, 'maq'])->name('maq.show');
     Route::post('/groups/{groupId}/maq', [VoterController::class, 'maqSubmit'])->name('maq.submit');
-    // MAQ exclusion back-consent, rebuilt 18 Oct 2026 — see VoterController::maqConsentSubmit()
+    // MAQ exclusion back-consent, rebuilt 18 Oct 2026, PARKED 25 Nov 2026 -- the route stays
+    // registered (same convention as the rest of this app's retired features) but
+    // VoterController::maqConsentSubmit() now refuses every call; see its own comment for why.
     Route::post('/groups/{groupId}/maq/{questionId}/consent', [VoterController::class, 'maqConsentSubmit'])->name('maq.consent');
 
     // Stage 4B — Reserve List (V12)

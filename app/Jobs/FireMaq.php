@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
+// 25 Nov 2026 -- PARKED. This job has no caller anywhere in the app anymore -- its full
+// content (the MAQ notice firing) was cut into ConsensusTimelineService::fireMaqNotice(), per
+// the owner's explicit instruction. Kept in place, unused, as a reference copy. (MAQ's
+// RESOLUTION once responses land in -- VoterController::evaluateMaq() -- is genuinely shared,
+// live infrastructure, not exclusive to this build, and was deliberately NOT moved.)
 class FireMaq implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;

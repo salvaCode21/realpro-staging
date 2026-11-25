@@ -123,6 +123,12 @@ function browseProperties() {
   router.visit(page.props.auth?.user?.ui_flow_preference === 'classic' ? '/properties' : '/discover')
 }
 
+// 25 Nov 2026 -- kr2_pending/batna_pending added (the deadline-chain's own real waiting
+// states, found missing here while confirming the new build is fully integrated rather than
+// just added alongside the existing stepper). window_closed/consensus_stalled are
+// deliberately left out of this forward-progress stepper (same as reserve_list already was) --
+// see currentStepIndex's own fallback below for why an absent status no longer regresses the
+// display to step 0.
 const questSteps = [
   { label: 'Setup',    status: 'forming' },
   { label: 'KR1 Vote', status: 'voting' },
@@ -130,7 +136,9 @@ const questSteps = [
   { label: 'Doodle',   status: 'doodle_shown' },
   { label: '48hr',     status: 'window_open' },
   { label: 'GOAL',     status: 'goal_fired' },
+  { label: 'KR2 Wait', status: 'kr2_pending' },
   { label: 'KR2',      status: 'kr2' },
+  { label: 'BATNA Wait', status: 'batna_pending' },
   { label: 'BATNA',    status: 'batna' },
   { label: 'MAQ',      status: 'maq' },
   { label: 'Val Q',    status: 'valuation' },
@@ -140,7 +148,18 @@ const questSteps = [
 
 const currentStepIndex = computed(() => {
   const idx = questSteps.findIndex(s => s.status === props.group.status)
-  return idx >= 0 ? idx : 0
+  // 25 Nov 2026 -- was `idx >= 0 ? idx : 0`, which silently regressed the stepper all the way
+  // back to "Setup" for any status this list doesn't name (window_closed, reserve_list, and
+  // now consensus_stalled) -- a real, visible bug for a group that's deep into the process but
+  // currently sitting in one of those side-states. Falls back to the LAST step whose own
+  // position in the real stage order is still <= the current status, not to 0.
+  if (idx >= 0) return idx
+  const order = ['forming','active','voting','polis_shown','doodle_shown','window_open','window_closed','goal_fired','kr2_pending','kr2','batna_pending','batna','maq','consensus_stalled','stake_reconciliation','valuation','purchase_vote','seller_discussion','llp_formation','agreement','complete']
+  const pos = order.indexOf(props.group.status)
+  if (pos < 0) return 0
+  let best = 0
+  questSteps.forEach((s, i) => { if (order.indexOf(s.status) <= pos) best = i })
+  return best
 })
 
 const stageLabel = computed(() => {
@@ -153,9 +172,13 @@ const stageLabel = computed(() => {
     window_open:    '48hr Window',
     window_closed:  'GOAL Processing',
     goal_fired:     'GOAL Fired',
+    kr2_pending:    'KR2 Starting Soon',
     kr2:            'KR2 Voting',
+    batna_pending:  'BATNA Starting Soon',
     batna:          'BATNA',
     maq:            'MAQ',
+    consensus_stalled: 'Consensus Stalled',
+    stake_reconciliation: 'Stake Reconciliation',
     reserve_list:   'Reserve List',
     valuation:      'Valuation Q',
     purchase_vote:  'Purchase Vote',

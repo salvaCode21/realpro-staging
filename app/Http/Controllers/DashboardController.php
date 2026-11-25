@@ -245,10 +245,18 @@ class DashboardController extends Controller
             'polis_shown'   => 'Pol.is Reveal',
             'doodle_shown'  => 'Position Map',
             'window_open'   => '48hr Window',
+            'window_closed' => 'Window Closed',
             'goal_fired'    => 'GOAL Guidance',
+            // 25 Nov 2026 -- the 3 new deadline-chain statuses were added to
+            // ComputesNextAction's own map but missed here, a second, separate status-label
+            // map that existed without being checked during that build -- found and fixed
+            // while confirming the build is one coherent piece, not grafted parts.
+            'kr2_pending'   => 'KR2 Starting Soon',
             'kr2'           => 'KR2 Voting',
+            'batna_pending' => 'BATNA Starting Soon',
             'batna'         => 'BATNA',
             'maq'           => 'MAQ',
+            'consensus_stalled' => 'Consensus Stalled',
             'reserve_list'  => 'Reserve List',
             'stake_reconciliation' => 'Stake Reconciliation',
             'valuation'     => 'Valuation Q',

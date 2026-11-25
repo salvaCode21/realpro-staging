@@ -214,9 +214,18 @@ class AdminController extends Controller
     public function triggerKr2($id)
     {
         $this->requireAdmin();
-        // 25 Nov 2026 -- now delegates to the real deadline-chain trigger (stamps
+        // 25 Nov 2026 -- delegates to the real deadline-chain trigger (stamps
         // stage_entered_at, fires the actual round=3 GOAL round, notifies the group) instead
-        // of just flipping a status label with nothing behind it.
+        // of just flipping a status label with nothing behind it. Gated to kr2_pending --
+        // this button used to fire unconditionally from ANY status, an old, uncoordinated
+        // bypass of the new timed sequencing (e.g. forcing KR2 while a group was still mid
+        // 48hr-window would have skipped straight past the window's own close). Admin now
+        // acts exactly like the member early-request route: it can only pull the clock
+        // forward from the correct pending state, never jump the sequence.
+        $status = DB::table('groups')->where('id', $id)->value('status');
+        if ($status !== 'kr2_pending') {
+            return back()->withErrors(['kr2' => "KR2 is not currently pending for this group (status: {$status})."]);
+        }
         (new \App\Services\ConsensusTimelineService())->triggerKr2($id, 'kr2_triggered');
         return back()->with('status','KR2 triggered');
     }
@@ -224,6 +233,11 @@ class AdminController extends Controller
     public function triggerBatna($id)
     {
         $this->requireAdmin();
+        // 25 Nov 2026 -- same gating fix as triggerKr2() above.
+        $status = DB::table('groups')->where('id', $id)->value('status');
+        if ($status !== 'batna_pending') {
+            return back()->withErrors(['batna' => "BATNA is not currently pending for this group (status: {$status})."]);
+        }
         (new \App\Services\ConsensusTimelineService())->triggerBatna($id, 'batna_triggered');
         return back()->with('status','BATNA triggered');
     }
@@ -231,6 +245,13 @@ class AdminController extends Controller
     public function sendMaq(Request $request, $id)
     {
         $this->requireAdmin();
+        // 25 Nov 2026 -- gated to 'batna' (MAQ's own real precondition in the chain: it fires
+        // the moment BATNA's response window closes, with no separate wait of its own) --
+        // same reasoning as triggerKr2()/triggerBatna() above.
+        $status = DB::table('groups')->where('id', $id)->value('status');
+        if ($status !== 'batna') {
+            return back()->withErrors(['maq' => "MAQ cannot be triggered from this group's current status ({$status}) -- it follows BATNA."]);
+        }
         (new \App\Services\ConsensusTimelineService())->triggerMaq($id);
         return back()->with('status','MAQ dispatched');
     }
