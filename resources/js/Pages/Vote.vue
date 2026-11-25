@@ -6,8 +6,12 @@
       <!-- Header -->
       <div class="vote-hdr">
         <div class="back" @click="router.visit(`/groups/${groupId}`)">← Group</div>
-        <div class="vote-title">KR1 — <em>Vote</em></div>
+        <div class="vote-title">{{ basketLabel }} — <em>Vote</em></div>
         <div class="q-counter">{{ currentQ + 1 }} / {{ questions.length }}</div>
+      </div>
+
+      <div v-for="fp in finalPropositions" :key="fp.question_code" class="final-prop-banner">
+        {{ fp.text }}
       </div>
 
       <!-- Question progress -->
@@ -97,9 +101,13 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
   groupId: String,
+  basket: { type: String, default: 'DB' },
   questions: Array,
   memberId: String,
+  finalPropositions: { type: Array, default: () => [] },
 })
+
+const basketLabel = computed(() => ({ DB: 'KR1', MH: 'Must-Have', MI: 'Lifecycle' }[props.basket] || props.basket))
 
 const currentQ = ref(0)
 const votes = ref({}) // { DB1: optionId, DB2: optionId, DB3: optionId }
@@ -174,7 +182,8 @@ function submitVotes() {
     round: 1,
   }))
 
-  router.post(`/groups/${props.groupId}/votes`, { votes: payload }, {
+  const url = props.basket === 'DB' ? `/groups/${props.groupId}/votes` : `/groups/${props.groupId}/votes/${props.basket.toLowerCase()}`
+  router.post(url, { votes: payload }, {
     onError: () => { submitting.value = false },
     onFinish: () => { submitting.value = false },
   })
@@ -212,6 +221,7 @@ function submitVotes() {
 .vote-title em { font-style: normal; color: #00f5d4; }
 .q-counter { font-size: 12px; color: #aaa; font-family: monospace; }
 
+.final-prop-banner { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.3); border-radius: 8px; padding: 12px 14px; font-size: 12px; color: #f59e0b; line-height: 1.6; margin-bottom: 14px; white-space: pre-line; }
 .q-progress {
   display: flex;
   gap: 6px;

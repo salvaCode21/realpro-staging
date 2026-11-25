@@ -13,8 +13,12 @@ class WindowController extends Controller
 {
     use RecordsVoteHistory;
 
-    public function show($groupId)
+    // 24 Nov 2026 -- $basket added so MH gets its own revision round (its "KR2") without
+    // touching groups.status, which stays the DB basket's own stage tracker. Defaults to
+    // 'DB' so the original route is completely unchanged.
+    public function show($groupId, $basket = 'DB')
     {
+        $basket = strtoupper($basket);
         $user = Auth::user();
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
         // Admin oversight bypass -- see GroupController::show()'s same 19 Oct 2026 fix.
@@ -26,7 +30,7 @@ class WindowController extends Controller
         // Get questions with spread — only show questions needing revision.
         // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')
-            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where('basket', $basket)
             ->where(function ($q) use ($groupId) {
                 $q->whereNull('group_id')->orWhere('group_id', $groupId);
             })
@@ -87,10 +91,9 @@ class WindowController extends Controller
         // Window deadline — 48 hours from now if not set
         $windowDeadline = now()->addHours(48)->toIso8601String();
 
-        // Update group status -- only for a real member's own visit. An admin's
-        // read-only oversight view must never force every group it looks at into
-        // window_open (found 19 Oct 2026 while adding the admin bypass above).
-        if ($memberId) {
+        // Update group status -- only for a real member's own visit, and only for the DB
+        // basket (MH has no status of its own to set -- see the class-level note above).
+        if ($memberId && $basket === 'DB') {
             DB::table('groups')->where('id', $groupId)->update([
                 'status'     => 'window_open',
                 'updated_at' => now(),
@@ -99,14 +102,16 @@ class WindowController extends Controller
 
         return Inertia::render('SelfCorrectionWindow', [
             'groupId'        => $groupId,
+            'basket'         => $basket,
             'memberId'       => $memberId,
             'questions'      => $questions,
             'windowDeadline' => $windowDeadline,
         ]);
     }
 
-    public function submit(Request $request, $groupId)
+    public function submit(Request $request, $groupId, $basket = 'DB')
     {
+        $basket = strtoupper($basket);
         $user = Auth::user();
         $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
         if (!$member) abort(403);
@@ -160,11 +165,13 @@ class WindowController extends Controller
             'updated_at'      => now(),
         ]);
 
-        // Update group status
-        DB::table('groups')->where('id', $groupId)->update([
-            'status'     => 'window_closed',
-            'updated_at' => now(),
-        ]);
+        // Update group status -- DB basket only (see show() above).
+        if ($basket === 'DB') {
+            DB::table('groups')->where('id', $groupId)->update([
+                'status'     => 'window_closed',
+                'updated_at' => now(),
+            ]);
+        }
 
         // Nothing dispatched this before (confirmed 13 Oct 2026 -- zero
         // WindowClosed::dispatch call sites anywhere), so the self-correction
@@ -172,9 +179,9 @@ class WindowController extends Controller
         // job directly, same pattern purchaseVoteSubmit() already uses for
         // GenerateAccordCard, rather than routing through the dead
         // WindowClosed event.
-        \App\Jobs\RecalculateConsensus::dispatch($groupId, 2);
+        \App\Jobs\RecalculateConsensus::dispatch($groupId, 2, $basket);
 
         return redirect()->route('groups.show', $groupId)
-            ->with('status', 'Self-correction submitted. GOAL Engine will analyse shortly.');
+            ->with('status', $basket === 'DB' ? 'Self-correction submitted. GOAL Engine will analyse shortly.' : strtoupper($basket).' revision submitted.');
     }
 }

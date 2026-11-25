@@ -75,14 +75,13 @@ class StakeFillController extends Controller
                 // DB3 might still be unresolved. Only advance once every applicable question has
                 // actually resolved.
                 if ($this->allQuestionsResolved($groupId)) {
-                    // 'seller_discussion' already existed in the enum (unused, zero writers,
-                    // already labeled "Seller Discussion" in Dashboard.vue) -- exactly the right
-                    // existing value for the post-reconciliation buy process, not 'active'
-                    // (which already means "fresh group, start voting" in
-                    // GroupController::getNextAction() -- reusing it here would have shown the
-                    // wrong message on screen).
-                    DB::table('groups')->where('id', $groupId)->update(['status' => 'seller_discussion', 'updated_at' => now()]);
-                    $this->maybeFireAccordCard($groupId);
+                    // 24 Nov 2026 -- Purchase Vote restored (owner decision, reversing the 14
+                    // Oct retirement): DB consensus + 100% stake no longer jump straight to
+                    // seller_discussion. They now open Valuation Q first, then Purchase Vote;
+                    // only a real GO vote there fires GenerateAccordCard and opens seller
+                    // discussion. See VoterController::purchaseVoteSubmit().
+                    DB::table('groups')->where('id', $groupId)->update(['status' => 'valuation', 'updated_at' => now()]);
+                    \App\Jobs\FireValuationQ::dispatch($groupId);
                 }
             }
         });
@@ -90,27 +89,17 @@ class StakeFillController extends Controller
         return back()->with('status', 'Stake increase applied.');
     }
 
+    // 24 Nov 2026 -- scoped to the DB basket specifically (the deal-breaker set). MH/MI run as
+    // their own parallel governance tracks and don't gate this transition.
     private function allQuestionsResolved(string $groupId): bool
     {
         $questionIds = DB::table('db_questions')
-            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where('basket', 'DB')->where('is_active', true)
             ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })
             ->pluck('id');
         if ($questionIds->isEmpty()) return false;
 
         $resolvedCount = DB::table('group_consensus')->where('group_id', $groupId)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
         return $resolvedCount === $questionIds->count();
-    }
-
-    // Built 14 Oct 2026 -- Purchase Vote is retired (owner decision, see CLAUDE.md Still Open
-    // #15): the buy decision is the moment DB consensus resolves AND stake is back at 100%, not
-    // a separate GO/NO-GO poll. This is now where GenerateAccordCard dispatches from, instead of
-    // purchaseVoteSubmit(). Guarded against double-dispatch by checking no accord_records row
-    // exists yet for this group.
-    private function maybeFireAccordCard(string $groupId): void
-    {
-        if (DB::table('accord_records')->where('group_id', $groupId)->exists()) return;
-
-        \App\Jobs\GenerateAccordCard::dispatch($groupId);
     }
 }

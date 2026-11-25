@@ -6,7 +6,7 @@
       <!-- Header -->
       <div class="hdr">
         <div class="back" @click="router.visit(`/groups/${groupId}/position-map`)">← Position Map</div>
-        <div class="hdr-title">48hr <em>Window</em></div>
+        <div class="hdr-title">{{ basket === 'DB' ? '48hr' : basket }} <em>{{ basket === 'DB' ? 'Window' : 'Revision' }}</em></div>
       </div>
 
       <!-- Timer -->
@@ -106,10 +106,15 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
   groupId: String,
+  basket: { type: String, default: 'DB' },
   memberId: String,
   questions: Array,
   windowDeadline: String,
 })
+
+const submitUrl = computed(() => props.basket === 'DB'
+  ? `/groups/${props.groupId}/window-submit`
+  : `/groups/${props.groupId}/window-submit/${props.basket.toLowerCase()}`)
 
 const revisions = ref({})
 const submitting = ref(false)
@@ -154,7 +159,7 @@ function selectRevision(questionId, optionId) {
 
 function submitRevisions() {
   submitting.value = true
-  router.post(`/groups/${props.groupId}/window-submit`, {
+  router.post(submitUrl.value, {
     revisions: revisions.value,
   }, {
     onError: () => { submitting.value = false },
@@ -164,7 +169,7 @@ function submitRevisions() {
 
 function holdAll() {
   submitting.value = true
-  router.post(`/groups/${props.groupId}/window-submit`, {
+  router.post(submitUrl.value, {
     revisions: {},
   }, {
     onError: () => { submitting.value = false },

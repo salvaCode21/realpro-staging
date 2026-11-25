@@ -352,7 +352,7 @@ class SelfFormedGroupController extends Controller
                     'pinned_maq_threshold_pct' => config('consensus.maq_threshold_pct', 75),
                     'pinned_min_consensus_bloc_pct' => config('consensus.min_consensus_bloc_pct', 50),
                 ]);
-                $questions = DB::table('db_questions')->whereNotIn('code', ['VAL', 'PUR'])->whereNull('group_id')->get();
+                $questions = DB::table('db_questions')->where('basket', 'DB')->whereNull('group_id')->get();
                 foreach ($questions as $q) {
                     DB::table('group_question_thresholds')->insert([
                         'id' => Str::uuid()->toString(),

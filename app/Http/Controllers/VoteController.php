@@ -13,8 +13,13 @@ class VoteController extends Controller
 {
     use RecordsVoteHistory;
 
-    public function show($groupId)
+    // 24 Nov 2026 -- $basket added restoring the 3-basket design. Defaults to 'DB' so the
+    // original route (/groups/{id}/vote) is completely unchanged. MH is reachable at
+    // /groups/{id}/vote/mh; MI at /groups/{id}/vote/mi, gated behind the precipitation
+    // trigger (see ConsensusEngineService::miIsUnlocked()).
+    public function show($groupId, $basket = 'DB')
     {
+        $basket = strtoupper($basket);
         $user = Auth::user();
 
         $member = DB::table('group_members')
@@ -26,13 +31,15 @@ class VoteController extends Controller
         // this screen but cannot cast a vote on a group they don't belong to.
         if (!$member && !$user->is_admin) abort(403);
 
-        // Get DB questions with options (exclude VAL/PUR — those have their
-        // own screens later). Group-scoped (14 Oct 2026): includes any
-        // ad-hoc question admin has added for this specific group,
-        // alongside the global DB1-3 catalog.
+        if ($basket === 'MI' && !(new \App\Services\ConsensusEngineService())->miIsUnlocked($groupId)) {
+            abort(403, 'Lifecycle (MI) questions open once the Deal-Breaker and Must-Have baskets are mostly resolved.');
+        }
+
+        // Group-scoped (14 Oct 2026): includes any ad-hoc question admin has added for this
+        // specific group, alongside the global catalog for this basket.
         $questions = DB::table('db_questions')
             ->where('is_active', true)
-            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where('basket', $basket)
             ->where(function ($q) use ($groupId) {
                 $q->whereNull('group_id')->orWhere('group_id', $groupId);
             })
@@ -63,15 +70,27 @@ class VoteController extends Controller
                 ];
             });
 
+        // 24 Nov 2026 -- MH/MI's own Final Proposition (RecalculateConsensus::
+        // fireFinalProposition()) has no dedicated screen; surfaced here as a banner on the
+        // same vote page for whichever of this member's own questions in this basket got one.
+        $finalPropositions = $member ? DB::table('goal_assignments')
+            ->where('group_id', $groupId)->where('member_id', $member->id)->where('round', 5)
+            ->whereIn('question_id', $questions->pluck('id'))
+            ->get()->map(fn($ga) => ['question_code' => $ga->question_id, 'text' => $ga->kr_text_final])->values()
+            : [];
+
         return Inertia::render('Vote', [
             'groupId'  => $groupId,
+            'basket'   => $basket,
             'memberId' => $member->id ?? null,
             'questions' => $questions,
+            'finalPropositions' => $finalPropositions,
         ]);
     }
 
-    public function store(Request $request, $groupId)
+    public function store(Request $request, $groupId, $basket = 'DB')
     {
+        $basket = strtoupper($basket);
         $user = Auth::user();
 
         $member = DB::table('group_members')
@@ -87,7 +106,7 @@ class VoteController extends Controller
             'votes.*.round'          => 'required|integer',
         ]);
 
-        DB::transaction(function() use ($request, $groupId, $member) {
+        DB::transaction(function() use ($request, $groupId, $member, $basket) {
             foreach ($request->votes as $vote) {
                 // Mark previous votes for this Q as not current
                 DB::table('votes')
@@ -137,12 +156,16 @@ class VoteController extends Controller
             // rewound the group's real progress and could re-fire the GOAL engine a
             // second time. Only touch status/fire GOAL here when the group is still
             // genuinely in its initial KR1 phase.
-            $group = DB::table('groups')->where('id', $groupId)->first();
-            if (in_array($group->status, ['active', 'voting'])) {
-                DB::table('groups')->where('id', $groupId)->update([
-                    'status'     => 'voting',
-                    'updated_at' => now(),
-                ]);
+            // 24 Nov 2026 -- MH/MI are a parallel governance track and never own
+            // groups.status (that column is the DB basket's own stage tracker).
+            if ($basket === 'DB') {
+                $group = DB::table('groups')->where('id', $groupId)->first();
+                if (in_array($group->status, ['active', 'voting'])) {
+                    DB::table('groups')->where('id', $groupId)->update([
+                        'status'     => 'voting',
+                        'updated_at' => now(),
+                    ]);
+                }
             }
 
             // Add XP for voting
@@ -152,12 +175,35 @@ class VoteController extends Controller
             ]);
         });
 
+        if ($basket !== 'DB') {
+            // MH/MI: fire the GOAL engine for this basket the moment every active member
+            // has a round-1 vote on every one of this basket's own questions -- independent
+            // of groups.status entirely.
+            $questionIds = DB::table('db_questions')->where('basket', $basket)->where('is_active', true)
+                ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })->pluck('id');
+            $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+            $allIn = $questionIds->every(fn($qid) => DB::table('votes')->where('group_id', $groupId)->where('question_id', $qid)
+                ->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id') >= $totalMembers);
+            if ($allIn && $totalMembers > 0) {
+                \App\Jobs\FireGoalEngine::dispatch($groupId, 1, $basket);
+            }
+            return redirect()->route('groups.show', $groupId)->with('status', strtoupper($basket).' votes submitted!');
+        }
+
         // Check if all members have voted — fire GOAL engine automatically.
         // Same guard as above: only for a group still in its initial KR1 phase.
+        // 24 Nov 2026 -- scoped to DB-basket questions specifically (every one of them, not
+        // just "has at least one round-1 vote somewhere") now that MH/MI votes land in the
+        // same `votes` table and would otherwise falsely satisfy this check.
         $group = DB::table('groups')->where('id', $groupId)->first();
         if (in_array($group->status, ['active', 'voting'])) {
+            $dbQuestionIds = DB::table('db_questions')->where('basket', 'DB')->where('is_active', true)
+                ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })->pluck('id');
             $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status','active')->count();
-            $votedMembers = DB::table('votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id');
+            $votedMembers = $dbQuestionIds->isNotEmpty() ? min($dbQuestionIds->map(fn($qid) =>
+                DB::table('votes')->where('group_id', $groupId)->where('question_id', $qid)
+                    ->where('round', 1)->where('is_current', true)->distinct('member_id')->count('member_id')
+            )->all()) : 0;
             if ($votedMembers >= $totalMembers && $totalMembers > 0) {
                 // All members voted — trigger Pol.is reveal + GOAL engine
                 DB::table('groups')->where('id', $groupId)->update(['status'=>'polis_shown','updated_at'=>now()]);

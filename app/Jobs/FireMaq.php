@@ -26,7 +26,7 @@ class FireMaq implements ShouldQueue
     {
         $members = DB::table("group_members")->where("group_id",$this->groupId)->where("status","active")->get();
         $questions = DB::table("db_questions")
-            ->whereNotIn("code", ["VAL", "PUR"])
+            ->where("basket", "DB")
             ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
             ->orderBy("sequence")->get();
         // Pinned 14 Oct 2026 -- read the group's own snapshot so the notice text matches

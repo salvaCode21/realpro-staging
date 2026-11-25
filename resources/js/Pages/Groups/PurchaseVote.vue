@@ -46,7 +46,7 @@
             <span class="tally-threshold">Threshold: {{ threshold }}%</span>
             <span class="tally-no">{{ noPct }}% NO</span>
           </div>
-          <div class="tally-count">{{ goCount }} / {{ totalActive }} members voted GO</div>
+          <div class="tally-count">{{ goPct }}% of active stake has voted GO (stake-weighted, not a headcount)</div>
         </div>
       </div>
 
@@ -121,8 +121,6 @@ const props = defineProps({
   propertyCityType: String,
   agreedTerms: Array,
   existingVote: String,
-  goCount: Number,
-  totalActive: Number,
   goPct: Number,
   noPct: Number,
   threshold: Number,

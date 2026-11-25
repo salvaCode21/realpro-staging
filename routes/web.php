@@ -215,6 +215,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/groups/{groupId}/vote', [VoteController::class, 'show'])->name('vote.show');
     Route::post('/groups/{groupId}/votes', [VoteController::class, 'store'])->name('vote.store');
 
+    // 24 Nov 2026 -- MH (Must-Have, 70%) and MI (lifecycle, precipitation-gated) baskets,
+    // restored per the owner's original 3-basket design. Reuses the same Vote.vue screen,
+    // basket-parameterized; MI is a parallel track, not gated behind groups.status.
+    Route::get('/groups/{groupId}/vote/{basket}', [VoteController::class, 'show'])
+        ->name('vote.basket.show')->where('basket', 'mh|mi');
+    Route::post('/groups/{groupId}/votes/{basket}', [VoteController::class, 'store'])
+        ->name('vote.basket.store')->where('basket', 'mh|mi');
+
     // Pre-choice Guidance (distinct from KR Texts) — shown before/alongside voting
     Route::get('/groups/{groupId}/guidance/{questionCode}', [GuidanceController::class, 'show'])->name('guidance.show');
 
@@ -229,6 +237,12 @@ Route::middleware('auth')->group(function () {
     // Stage 1C — 48hr Window
     Route::get('/groups/{groupId}/window', [WindowController::class, 'show'])->name('window.show');
     Route::post('/groups/{groupId}/window-submit', [WindowController::class, 'submit'])->name('window.submit');
+
+    // 24 Nov 2026 -- MH's own "KR2" revision round, restored. basket='mh' here.
+    Route::get('/groups/{groupId}/window/{basket}', [WindowController::class, 'show'])
+        ->name('window.basket.show')->where('basket', 'mh');
+    Route::post('/groups/{groupId}/window-submit/{basket}', [WindowController::class, 'submit'])
+        ->name('window.basket.submit')->where('basket', 'mh');
 
     // Stage 3 — BATNA (V10)
     Route::get('/groups/{groupId}/batna', [VoterController::class, 'batna'])->name('batna.show');

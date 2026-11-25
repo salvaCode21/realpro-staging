@@ -20,7 +20,7 @@ class PolisController extends Controller
 
         // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')
-            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where('basket', 'DB')
             ->where(function ($q) use ($groupId) {
                 $q->whereNull('group_id')->orWhere('group_id', $groupId);
             })

@@ -66,7 +66,7 @@ class VoterController extends Controller
     {
         // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         return DB::table('db_questions')
-            ->whereNotIn('code', ['VAL', 'PUR'])
+            ->where('basket', 'DB')
             ->where(function ($q) use ($groupId) {
                 $q->whereNull('group_id')->orWhere('group_id', $groupId);
             })
@@ -235,6 +235,9 @@ class VoterController extends Controller
     // V11 — MAQ Screen
     // ──────────────────────────────────────────────────────────────────────────
 
+    // Rebuilt 24 Nov 2026 -- the consent-block display for the retired cumulative-exclusion
+    // mechanism is gone; MAQ is now a simple per-individual "accept majority governance or
+    // Reserve List" prompt (see evaluateMaq() for the resolution logic).
     public function maq(string $groupId)
     {
         $member = $this->memberOrAdminView($groupId);
@@ -252,65 +255,29 @@ class VoterController extends Controller
                 ->where('round', 4)
                 ->first();
 
+            if (!$assignment) continue;
+
             // Majority position for this question
             $consensus = DB::table('group_consensus')
                 ->where('group_id', $groupId)
                 ->where('question_id', $q->id)
                 ->first();
 
-            // Owner's corrected 18 Oct 2026 spec -- see CLAUDE.md Still Open #23. Whether a
-            // member personally got the MAQ-no-anchor notice or not, anyone currently active
-            // may be asked for back-consent on a live exclusion candidate: the candidate's own
-            // sidelined set is excluded from "who can consent" below, everyone else active
-            // (aligned, or non-aligned-but-not-picked-this-round) can.
-            $candidate = $consensus?->status !== 'resolved'
-                ? $this->findMaqExclusionCandidate($groupId, $q->id)
-                : null;
-
-            $consentBlock = null;
-            if ($candidate && in_array($member->id, $candidate['remaining_ids'], true)) {
-                $myConsent = DB::table('maq_exclusion_consents')
-                    ->where('question_id', $q->id)
-                    ->where('candidate_signature', $candidate['signature'])
-                    ->where('member_id', $member->id)
-                    ->first();
-
-                $sidelinedLabels = DB::table('group_members')
-                    ->whereIn('id', $candidate['sidelined_ids'])
-                    ->pluck('anonymous_label');
-
-                $consentGivenBy = DB::table('maq_exclusion_consents')
-                    ->where('question_id', $q->id)
-                    ->where('candidate_signature', $candidate['signature'])
-                    ->where('agreed', true)
-                    ->pluck('member_id');
-
-                $consentBlock = [
-                    'sidelined_labels' => $sidelinedLabels,
-                    'trial_pct'        => round($candidate['trial_pct'], 2),
-                    'my_response'      => $myConsent?->agreed,
-                    'remaining_count'  => count($candidate['remaining_ids']),
-                    'agreed_count'     => $consentGivenBy->count(),
-                ];
-            }
-
-            if (!$assignment && !$consentBlock) continue;
-
             $majorityOption = $consensus?->majority_option_id
                 ? DB::table('options')->where('id', $consensus->majority_option_id)->first()
                 : null;
 
-            $existing = $assignment ? DB::table('maq_responses')
+            $existing = DB::table('maq_responses')
                 ->where('group_id', $groupId)
                 ->where('member_id', $member->id)
                 ->where('question_id', $q->id)
-                ->first() : null;
+                ->first();
 
             $items[] = [
                 'question_id'    => $q->id,
                 'question_code'  => $q->code,
                 'question_label' => $q->label,
-                'maq_text'       => $assignment?->kr_text_final ?? '',
+                'maq_text'       => $assignment->kr_text_final ?? '',
                 'majority_option'=> $majorityOption ? [
                     'id'   => $majorityOption->id,
                     'code' => $majorityOption->code,
@@ -318,8 +285,7 @@ class VoterController extends Controller
                 ] : null,
                 'majority_pct'   => $consensus?->majority_pct,
                 'responded'      => $existing?->response,
-                'has_vote'       => (bool) $assignment,
-                'consent'        => $consentBlock,
+                'has_vote'       => true,
             ];
         }
 
@@ -448,22 +414,61 @@ class VoterController extends Controller
             ->with('status', 'MAQ response recorded.');
     }
 
-    // Phase 2/3 of the MAQ resolution. Phase 1 (firing the notice to
-    // non-aligned members) already happened in FireMaq -- the members with a
-    // round=4 goal_assignment on this question are exactly that non-aligned
-    // bloc. Full-pool denominator always stays the group's current 100%;
-    // it only ever shrinks through the cumulative exclusion trial below, and
-    // only once a shrink is actually realized via a stake-fill (left to
-    // StakeFillController, not forced here).
-    //
-    // Rebuilt 18 Oct 2026 per the owner's corrected spec (CLAUDE.md Still Open #23). Replaces
-    // the single-tier-only trial: exclusion is now a hypothetical, cumulative trial (lowest
-    // stake first, growing the sidelined set only as far as needed, never past the point where
-    // remaining active stake would drop below the group's pinned floor) -- AND, even once that
-    // math succeeds, nothing is actually excluded until every remaining (non-sidelined) active
-    // member has individually agreed to run this question on the diluted bar. See
-    // findMaqExclusionCandidate() for the trial-construction logic itself.
+    // Rebuilt 24 Nov 2026 -- restores the ORIGINAL MAQ design from the owner's uploaded
+    // pre-Claude-Code files (BATNA_Complete_Package "BATNA Engine — Rules" Rule 3,
+    // Consensus_Engine_Closeout_Complete's "MAQ Responses + Closeout" sheet), replacing the
+    // 18 Oct cumulative-stake-exclusion-plus-remaining-member-consent mechanism entirely (per
+    // the owner's explicit decision this round). MAQ is NOT a stake-exclusion trial. It is a
+    // simple, per-individual question: "will you accept being bound by the majority's
+    // decision, without changing your own vote?" YES keeps the member fully active, bound by
+    // the majority position (their own vote stays on record, unchanged -- see the Closeout
+    // file's own worked example: "Shareholder logic: vote against, remain bound"). NO moves
+    // them to the Reserve List for that question only. The question resolves the moment the
+    // combined (aligned + MAQ-YES) stake clears the group's pinned MAQ threshold; it does not
+    // require every single non-aligned member to respond first -- exactly as the original
+    // "Phase 1/2" framing intended (fires to the non-aligned bloc, resolves as responses land).
+    // findMaqExclusionCandidate()/otherQuestionsDevianceScore() below are retired, left in
+    // place as dead code per this project's own standing convention, not deleted.
     private function evaluateMaq(string $groupId, string $questionId): void
+    {
+        $group = DB::table('groups')->where('id', $groupId)->first();
+        $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
+
+        $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+
+        $nonAlignedIds = DB::table('goal_assignments')
+            ->where('group_id', $groupId)->where('question_id', $questionId)->where('round', 4)
+            ->pluck('member_id');
+        if ($nonAlignedIds->isEmpty()) return;
+
+        $nonAligned = $activeMembers->whereIn('id', $nonAlignedIds);
+        $aligned = $activeMembers->reject(fn($m) => $nonAlignedIds->contains($m->id));
+        $alignedStake = $aligned->sum('stake_pct');
+
+        $responses = DB::table('maq_responses')
+            ->where('group_id', $groupId)->where('question_id', $questionId)
+            ->whereIn('member_id', $nonAlignedIds)->get()->keyBy('member_id');
+
+        $yesStake = $nonAligned->filter(fn($m) => ($responses[$m->id]->response ?? null) === 'yes')->sum('stake_pct');
+        $noIds = $nonAligned->filter(fn($m) => ($responses[$m->id]->response ?? null) === 'no')->pluck('id');
+
+        $achievedPct = (($alignedStake + $yesStake) / $totalStake) * 100;
+        if ($achievedPct >= $threshold) {
+            // Majority governance accepted by enough of the non-aligned bloc. Anyone who
+            // explicitly said NO goes to Reserve List for this question; everyone who said
+            // YES (or hasn't responded yet) stays active, bound by the majority's position.
+            $this->reserveForQuestion($groupId, $questionId, $noIds);
+            $this->resolveConsensusViaMaq($groupId, $questionId, round($achievedPct, 2));
+            return;
+        }
+        // Not enough acceptance yet -- stays open, waiting on more responses. Nobody is moved
+        // and nothing is forced; matches the original design's "Reserve List = temporary hold,
+        // never a permanent exit" framing.
+    }
+
+    /** @deprecated 24 Nov 2026 -- retired MAQ mechanism, kept for reference only. */
+    private function evaluateMaqLegacyExclusionTrial(string $groupId, string $questionId): void
     {
         $group = DB::table('groups')->where('id', $groupId)->first();
         $threshold = (float) ($group->pinned_maq_threshold_pct ?? config('consensus.maq_threshold_pct', 75));
@@ -755,54 +760,40 @@ class VoterController extends Controller
 
     // ──────────────────────────────────────────────────────────────────────────
     // V13 — Valuation Q Screen
+    // Rebuilt 24 Nov 2026 -- restores the real runoff mechanism from the owner's uploaded
+    // Consensus_Engine_Closeout_Complete file ("Valuation Q — Round + Result"): round 1
+    // across every real VAL option; if no option clears 80% once everyone active has voted,
+    // a runoff opens between just the top two options; if the runoff itself ties/fails to
+    // clear 80%, the more objective option (the anchor, by this platform's own convention —
+    // SDCR is deliberately seeded as the anchor for exactly this reason) is adopted per the
+    // source file's own tie-break rule ("the more objective/less subjective option is
+    // adopted as the platform standard").
     // ──────────────────────────────────────────────────────────────────────────
+
+    private function valuationQuestion()
+    {
+        return DB::table('db_questions')->where('code', 'VAL')->where('basket', 'VAL')->first();
+    }
 
     public function valuationQ(string $groupId)
     {
         $member = $this->memberOrAdminView($groupId);
         $group  = $this->groupOrAbort($groupId);
+        $question = $this->valuationQuestion();
 
-        // Valuation options (from db_questions with a special Valuation question)
-        // The GOAL-V / valuation question lives as a separate question or option set
-        // We fetch all options that map to valuation scenarios
-        $valuationOptions = DB::table('options')
-            ->join('db_questions', 'options.question_id', '=', 'db_questions.id')
-            ->where('db_questions.code', 'VAL')
-            ->orderBy('options.sequence')
-            ->select('options.*')
-            ->get()
-            ->map(fn($o) => [
-                'id'          => $o->id,
-                'code'        => $o->code,
-                'display_name'=> $o->display_name,
-                'description' => $o->description,
-                'is_anchor'   => (bool)$o->is_anchor,
-            ]);
-
-        // Fallback: if no VAL question yet, show fixed options
-        if ($valuationOptions->isEmpty()) {
-            $valuationOptions = collect([
-                ['id' => 'val-a', 'code' => 'A', 'display_name' => 'Stamp Duty Circle Rate (SDCR)', 'description' => 'Use the official government circle rate as the property valuation basis.', 'is_anchor' => true],
-                ['id' => 'val-b', 'code' => 'B', 'display_name' => 'Market Comparable (CMA)', 'description' => 'Value based on recent comparable sales in the locality.', 'is_anchor' => false],
-                ['id' => 'val-c', 'code' => 'C', 'display_name' => 'Professional Valuation Report', 'description' => 'Certified valuation from an empanelled valuer.', 'is_anchor' => false],
-                ['id' => 'val-d', 'code' => 'D', 'display_name' => 'Agreed Increment Formula', 'description' => 'Agreed cost + annual appreciation percentage voted by group.', 'is_anchor' => false],
-            ]);
-        }
+        $round = $this->valuationCurrentRound($groupId);
+        $allOptions = $question ? $this->optionsFor($question->id) : collect();
+        $visibleOptions = $round === 2
+            ? $allOptions->filter(fn($o) => in_array($o['id'], $this->valuationRunoffPair($groupId)))->values()
+            : $allOptions;
 
         $existingVote = DB::table('valuation_votes')
-            ->where('group_id', $groupId)
-            ->where('member_id', $member->id)
-            ->where('is_current', true)
-            ->first();
+            ->where('group_id', $groupId)->where('member_id', $member->id)->where('round', $round)->where('is_current', true)->first();
 
-        // Current tally
         $tally = DB::table('valuation_votes')
-            ->where('group_id', $groupId)
-            ->where('is_current', true)
+            ->where('group_id', $groupId)->where('round', $round)->where('is_current', true)
             ->select('option_id', DB::raw('SUM(stake_weight) as total_weight'), DB::raw('COUNT(*) as votes'))
-            ->groupBy('option_id')
-            ->get();
-
+            ->groupBy('option_id')->get();
         $totalWeight = $tally->sum('total_weight');
 
         return Inertia::render('Groups/ValuationQ', [
@@ -812,7 +803,9 @@ class VoterController extends Controller
             'anonymousLabel'  => $member->anonymous_label,
             'stakeWeight'     => $member->stake_pct,
             'propertyCost'    => $group->property_cost,
-            'options'         => $valuationOptions,
+            'round'           => $round,
+            'isRunoff'        => $round === 2,
+            'options'         => $visibleOptions->values(),
             'existingVote'    => $existingVote ? [
                 'option_id'     => $existingVote->option_id,
                 'increment_pct' => $existingVote->increment_pct,
@@ -825,6 +818,22 @@ class VoterController extends Controller
         ]);
     }
 
+    // Round 2 (the runoff) opens automatically once round 1 has every active member's vote
+    // in and no option cleared 80% -- no separate "open the runoff" action needed.
+    private function valuationCurrentRound(string $groupId): int
+    {
+        $totalActive = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+        $round1Votes = DB::table('valuation_votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->count();
+        if ($round1Votes < $totalActive || $totalActive === 0) return 1;
+
+        $tally = DB::table('valuation_votes')
+            ->where('group_id', $groupId)->where('round', 1)->where('is_current', true)
+            ->select('option_id', DB::raw('SUM(stake_weight) as w'))->groupBy('option_id')->orderByDesc('w')->first();
+        $total = DB::table('valuation_votes')->where('group_id', $groupId)->where('round', 1)->where('is_current', true)->sum('stake_weight');
+        $topPct = ($tally && $total > 0) ? ($tally->w / $total) * 100 : 0;
+        return $topPct >= 80 ? 1 : 2;
+    }
+
     public function valuationQSubmit(Request $request, string $groupId)
     {
         $member = $this->memberOrAbort($groupId);
@@ -834,18 +843,18 @@ class VoterController extends Controller
             'increment_pct' => 'nullable|numeric|min:0|max:50',
         ]);
 
-        DB::transaction(function () use ($request, $groupId, $member) {
-            // Mark previous vote not current
+        $round = $this->valuationCurrentRound($groupId);
+
+        DB::transaction(function () use ($request, $groupId, $member, $round) {
             DB::table('valuation_votes')
-                ->where('group_id', $groupId)
-                ->where('member_id', $member->id)
+                ->where('group_id', $groupId)->where('member_id', $member->id)->where('round', $round)
                 ->update(['is_current' => false, 'updated_at' => now()]);
 
-            // Insert new vote
             DB::table('valuation_votes')->insert([
                 'id'           => Str::uuid()->toString(),
                 'group_id'     => $groupId,
                 'member_id'    => $member->id,
+                'round'        => $round,
                 'option_id'    => $request->option_id,
                 'increment_pct'=> $request->increment_pct,
                 'stake_weight' => $member->stake_pct,
@@ -855,54 +864,82 @@ class VoterController extends Controller
             ]);
 
             $this->recordVoteHistory(
-                $groupId,
-                $member->id,
-                'VAL',
-                null,
-                $this->optionCodeFor($request->option_id),
-                'valuation',
+                $groupId, $member->id, 'VAL', $round,
+                $this->optionCodeFor($request->option_id), 'valuation',
                 $this->optionCodeFor($request->option_id) ?? (string) $request->option_id
             );
 
-            // Check if 80% threshold reached — auto-resolve
+            $allActiveVoted = DB::table('valuation_votes')
+                ->where('group_id', $groupId)->where('round', $round)->where('is_current', true)
+                ->count() >= DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+            if (!$allActiveVoted) return;
+
             $tally = DB::table('valuation_votes')
-                ->where('group_id', $groupId)
-                ->where('is_current', true)
+                ->where('group_id', $groupId)->where('round', $round)->where('is_current', true)
                 ->select('option_id', DB::raw('SUM(stake_weight) as total_weight'))
-                ->groupBy('option_id')
-                ->orderByDesc('total_weight')
-                ->first();
+                ->groupBy('option_id')->orderByDesc('total_weight')->get();
+            $totalWeight = $tally->sum('total_weight');
+            if ($totalWeight <= 0) return;
 
-            $totalWeight = DB::table('valuation_votes')
-                ->where('group_id', $groupId)
-                ->where('is_current', true)
-                ->sum('stake_weight');
+            $top = $tally->first();
+            $topPct = ($top->total_weight / $totalWeight) * 100;
 
-            if ($tally && $totalWeight > 0) {
-                $pct = ($tally->total_weight / $totalWeight) * 100;
-                if ($pct >= 80) {
-                    // Record in accord_records
-                    $winOption = DB::table('options')->where('id', $tally->option_id)->first();
-                    DB::table('accord_records')->updateOrInsert(
-                        ['group_id' => $groupId],
-                        [
-                            'id'                    => Str::uuid()->toString(),
-                            'valuation_option_id'   => $tally->option_id,
-                            'valuation_increment_pct'=> $request->increment_pct,
-                            'updated_at'            => now(),
-                            'created_at'            => now(),
-                        ]
-                    );
-                }
+            if ($topPct >= 80) {
+                $this->adoptValuationOption($groupId, $top->option_id, $request->increment_pct);
+                return;
             }
+
+            if ($round === 1) {
+                // Restored runoff (Closeout file's "Valuation Q — Round + Result"): round 1
+                // failed to clear 80% with everyone voted -- open a 2nd round between just the
+                // top two options.
+                DB::table('groups')->where('id', $groupId)->update(['updated_at' => now()]);
+                return; // valuationCurrentRound() naturally advances to 2 once a round-2 vote lands
+            }
+
+            // Round 2 (runoff) also failed to clear 80% -- tie-break rule from the source
+            // file: adopt the more objective/less subjective option, which this platform
+            // seeds as the anchor option specifically so this tie-break is well-defined.
+            $anchorId = DB::table('options')->where('question_id', DB::table('db_questions')->where('code', 'VAL')->value('id'))->where('is_anchor', true)->value('id');
+            $winnerId = $tally->firstWhere('option_id', $anchorId)?->option_id ?? $top->option_id;
+            $this->adoptValuationOption($groupId, $winnerId, $request->increment_pct);
         });
 
         return redirect()->route('groups.show', $groupId)
             ->with('status', 'Valuation vote recorded.');
     }
 
+    private function valuationRunoffPair(string $groupId): array
+    {
+        return DB::table('valuation_votes')
+            ->where('group_id', $groupId)->where('round', 1)->where('is_current', true)
+            ->select('option_id', DB::raw('SUM(stake_weight) as w'))->groupBy('option_id')
+            ->orderByDesc('w')->limit(2)->pluck('option_id')->all();
+    }
+
+    private function adoptValuationOption(string $groupId, string $optionId, ?float $incrementPct): void
+    {
+        DB::table('accord_records')->updateOrInsert(
+            ['group_id' => $groupId],
+            ['id' => DB::table('accord_records')->where('group_id', $groupId)->value('id') ?? Str::uuid()->toString(),
+                'valuation_option_id' => $optionId, 'valuation_increment_pct' => $incrementPct,
+                'updated_at' => now(), 'created_at' => now()]
+        );
+        // Adopted -- open Purchase Vote (restored per owner's 24 Nov decision reversing the
+        // 14 Oct retirement). stake_reconciliation -> valuation -> purchase_vote.
+        DB::table('groups')->where('id', $groupId)->update(['status' => 'purchase_vote', 'updated_at' => now()]);
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // V14 — Purchase Vote Screen
+    // Rebuilt 24 Nov 2026 -- restored per the owner's explicit decision this round,
+    // reversing the 14 Oct retirement. Two real bugs fixed in the same pass (both already
+    // flagged, never fixed, in CLAUDE.md Still Open #3): (1) the tally was a flat headcount
+    // ratio (COUNT of GO votes / COUNT of active members), never weighted by stake at all --
+    // every other threshold in this engine is stake-weighted, this was the one inconsistent
+    // spot. (2) agreedTerms read 3 hardcoded db1/db2/db3_option_id columns -- the restored
+    // DB basket has 5 questions, not 3, so this now reads the generic charter_terms JSON
+    // GenerateAccordCard writes for every resolved DB question.
     // ──────────────────────────────────────────────────────────────────────────
 
     public function purchaseVote(string $groupId)
@@ -915,37 +952,18 @@ class VoterController extends Controller
             ->where('member_id', $member->id)
             ->first();
 
-        // Current tally
-        $goCount = DB::table('purchase_votes')
-            ->where('group_id', $groupId)
-            ->where('vote', 'go')
-            ->count();
+        $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+        $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+        $votes = DB::table('purchase_votes')->where('group_id', $groupId)->get()->keyBy('member_id');
 
-        $totalActive = DB::table('group_members')
-            ->where('group_id', $groupId)
-            ->where('status', 'active')
-            ->count();
+        $goStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'go')->sum('stake_pct');
+        $noStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'no')->sum('stake_pct');
+        $goPct = round(($goStake / $totalStake) * 100, 1);
+        $noPct = round(($noStake / $totalStake) * 100, 1);
 
-        $noPct = $totalActive > 0
-            ? round((DB::table('purchase_votes')->where('group_id', $groupId)->where('vote', 'no')->count() / $totalActive) * 100, 1)
-            : 0;
-        $goPct = $totalActive > 0
-            ? round(($goCount / $totalActive) * 100, 1)
-            : 0;
-
-        // Summary of agreed terms from accord_records
         $accord = DB::table('accord_records')->where('group_id', $groupId)->first();
-        $agreedTerms = [];
-        foreach (['db1_option_id', 'db2_option_id', 'db3_option_id'] as $col) {
-            if ($accord?->$col) {
-                $opt = DB::table('options')->where('id', $accord->$col)->first();
-                $q   = DB::table('db_questions')->whereIn('code', ['DB1','DB2','DB3'])->get()
-                    ->firstWhere('id', DB::table('options')->where('id', $accord->$col)->value('question_id'));
-                if ($opt && $q) {
-                    $agreedTerms[] = ['label' => $q->label, 'value' => $opt->display_name];
-                }
-            }
-        }
+        $agreedTerms = collect(json_decode($accord?->charter_terms ?? '[]', true))
+            ->map(fn($t) => ['label' => $t['label'], 'value' => $t['option_name']])->values()->all();
         if ($accord?->valuation_option_id) {
             $vo = DB::table('options')->where('id', $accord->valuation_option_id)->first();
             if ($vo) $agreedTerms[] = ['label' => 'Valuation Method', 'value' => $vo->display_name];
@@ -961,8 +979,6 @@ class VoterController extends Controller
             'propertyCostFmt'=> $group->property_cost ? '₹' . number_format($group->property_cost) : null,
             'agreedTerms'    => $agreedTerms,
             'existingVote'   => $existingVote ? $existingVote->vote : null,
-            'goCount'        => $goCount,
-            'totalActive'    => $totalActive,
             'goPct'          => $goPct,
             'noPct'          => $noPct,
             'threshold'      => 75,
@@ -1000,24 +1016,20 @@ class VoterController extends Controller
                 $request->vote
             );
 
-            // Check 75% GO threshold
-            $totalActive = DB::table('group_members')
-                ->where('group_id', $groupId)
-                ->where('status', 'active')
-                ->count();
+            // 24 Nov 2026 -- fixed, stake-weighted (CLAUDE.md Still Open #3's long-flagged
+            // bug: this was a flat headcount ratio, the one spot in the whole engine not
+            // weighted by stake).
+            $activeMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
+            $totalStake = $activeMembers->sum('stake_pct') ?: 1;
+            $votes = DB::table('purchase_votes')->where('group_id', $groupId)->get()->keyBy('member_id');
+            $goStake = $activeMembers->filter(fn($m) => ($votes[$m->id]->vote ?? null) === 'go')->sum('stake_pct');
+            $goPct = round(($goStake / $totalStake) * 100, 2);
 
-            $goCount = DB::table('purchase_votes')
-                ->where('group_id', $groupId)
-                ->where('vote', 'go')
-                ->count();
-
-            if ($totalActive > 0 && ($goCount / $totalActive) >= 0.75) {
-                $goPct = round(($goCount / $totalActive) * 100, 2);
-
+            if ($goPct >= 75) {
                 DB::table('accord_records')->updateOrInsert(
                     ['group_id' => $groupId],
                     [
-                        'id'                => Str::uuid()->toString(),
+                        'id'                => DB::table('accord_records')->where('group_id', $groupId)->value('id') ?? Str::uuid()->toString(),
                         'purchase_vote_pct' => $goPct,
                         'accord_reached_at' => now(),
                         'updated_at'        => now(),
@@ -1025,13 +1037,17 @@ class VoterController extends Controller
                     ]
                 );
 
+                // seller_discussion, not 'agreement' -- matches the Stage Flow table's own
+                // convention (agreement is a later stage, once the seller has actually been
+                // onboarded and terms negotiated in chat).
                 DB::table('groups')->where('id', $groupId)->update([
-                    'status'     => 'agreement',
+                    'status'     => 'seller_discussion',
                     'updated_at' => now(),
                 ]);
 
-                // Fire accord card generation
-                \App\Jobs\GenerateAccordCard::dispatch($groupId);
+                if (!DB::table('accord_records')->where('group_id', $groupId)->whereNotNull('pdf_generated_at')->exists()) {
+                    \App\Jobs\GenerateAccordCard::dispatch($groupId);
+                }
             }
         });
 
@@ -1054,9 +1070,16 @@ class VoterController extends Controller
             ->where('group_id', $groupId)
             ->first();
 
-        // Build agreed terms
-        $terms = [];
-        $qMap = ['db1_option_id' => 'DB1', 'db2_option_id' => 'DB2', 'db3_option_id' => 'DB3'];
+        // Build agreed terms. 24 Nov 2026 -- the restored 5-question DB basket's own terms
+        // are written to accord_records.charter_terms (richer: rationale + vote-basis), not
+        // the legacy db1/db2/db3_option_id columns, which only ever get written for groups
+        // still running the old 3-question set. Read both so neither kind of group shows an
+        // empty Accord Card.
+        $terms = collect(json_decode($accord?->charter_terms ?? '[]', true))
+            ->map(fn($t) => ['label' => $t['label'], 'value' => $t['option_name'], 'code' => $t['question_code'], 'rationale' => $t['rationale'] ?? null, 'vote_basis' => $t['vote_basis'] ?? null])
+            ->values()->all();
+
+        $qMap = ['db1_option_id' => 'DB1_LEGACY', 'db2_option_id' => 'DB2_LEGACY', 'db3_option_id' => 'DB3_LEGACY'];
         foreach ($qMap as $col => $code) {
             if ($accord?->$col) {
                 $opt = DB::table('options')->where('id', $accord->$col)->first();
@@ -1065,7 +1088,7 @@ class VoterController extends Controller
                     $terms[] = [
                         'label'  => $q->label,
                         'value'  => $opt->display_name,
-                        'code'   => $code,
+                        'code'   => $col,
                     ];
                 }
             }

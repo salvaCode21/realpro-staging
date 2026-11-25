@@ -35,6 +35,8 @@
         <div v-for="term in terms" :key="term.code" class="term-row">
           <div class="term-label">{{ term.label }}</div>
           <div class="term-val">{{ term.value }}</div>
+          <div v-if="term.rationale" class="term-rationale">{{ term.rationale }}</div>
+          <div v-if="term.vote_basis" class="term-vote-basis">{{ term.vote_basis }}</div>
         </div>
         <div v-if="!terms.length" class="no-terms">Terms being finalised...</div>
       </div>
@@ -224,6 +226,8 @@ function sign() {
 .term-label { font-size: 11px; color: #888; }
 .term-val { font-size: 12px; font-weight: 700; color: #00f5d4; text-align: right; max-width: 55%; }
 .no-terms { font-size: 12px; color: #555; text-align: center; padding: 10px; }
+.term-rationale { font-size: 11px; color: #888; line-height: 1.5; margin-top: 4px; }
+.term-vote-basis { font-size: 10px; color: #00f5d4; margin-top: 4px; }
 .admin-comment-text { font-size: 12px; color: #ccc; line-height: 1.5; }
 .sign-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .already-signed { font-size: 12px; color: #00f5d4; padding: 10px 0; }

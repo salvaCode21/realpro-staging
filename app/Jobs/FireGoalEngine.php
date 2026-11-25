@@ -8,41 +8,32 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Services\ConsensusEngineService;
 
 class FireGoalEngine implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public function __construct(public string $groupId, public int $round = 1) {}
+    // 24 Nov 2026 -- $basket added restoring the original 3-basket design (DB/MH/MI); defaults
+    // to DB so every existing call site keeps working unchanged.
+    public function __construct(public string $groupId, public int $round = 1, public string $basket = 'DB') {}
 
     public function handle(): void
     {
+        $engine = new ConsensusEngineService();
         $group = DB::table("groups")->where("id", $this->groupId)->first();
         $members = DB::table("group_members")->where("group_id", $this->groupId)->where("status","active")->get();
-        $questions = DB::table("db_questions")
-            ->whereNotIn("code", ["VAL", "PUR"])
-            ->where(function ($q) { $q->whereNull("group_id")->orWhere("group_id", $this->groupId); })
-            ->orderBy("sequence")->get();
+        $questions = $engine->questionsForBasket($this->groupId, $this->basket);
         $allOptions = DB::table("options")->get()->keyBy("id");
 
         foreach ($questions as $question) {
             $votes = DB::table("votes")->where("group_id",$this->groupId)->where("question_id",$question->id)->where("round",$this->round)->where("is_current",true)->get();
             if ($votes->isEmpty()) continue;
 
-            $weightedByOption = [];
-            foreach ($votes as $vote) {
-                $member = $members->firstWhere("id",$vote->member_id);
-                if (!$member) continue;
-                $weightedByOption[$vote->option_id] = ($weightedByOption[$vote->option_id] ?? 0) + $member->stake_pct;
-            }
-
-            $anchorOption = DB::table("options")->where("question_id",$question->id)->where("is_anchor",true)->first();
-            $anchorPct = $anchorOption ? ($weightedByOption[$anchorOption->id] ?? 0) : 0;
-            $gapPct = 100 - $anchorPct;
-
-            arsort($weightedByOption);
-            $majorityOptionId = array_key_first($weightedByOption);
-            $majorityPct = $weightedByOption[$majorityOptionId] ?? 0;
+            $t = $engine->tally($this->groupId, $question);
+            $cosine = $engine->cosineConcentration($t['non_anchor_voters']);
+            $driver = $engine->driverDecision($t);
+            $anchorOption = $t['anchor_option'];
 
             $groupVotesSummary = $votes->map(function($v) use ($members,$allOptions) {
                 $m = $members->firstWhere("id",$v->member_id);
@@ -59,14 +50,47 @@ class FireGoalEngine implements ShouldQueue
                 $voterDev = $voterOption->deviance_score ?? 0;
                 $voterUser = DB::table("users")->where("id",$member->user_id)->first();
 
-                // GOAL Priority: D > E > F > G > C > B > A
-                if ($question->code === "DB1" && $voterCode === "d") { $goalCode = "D"; }
-                elseif ($voterOption?->is_anchor) { $goalCode = "E"; }
-                elseif ($this->round >= 2 && $this->hasNegativeMovement($member->id,$question->id,$voterDev)) { $goalCode = "F"; }
-                elseif ($voterDev >= 2 && abs($voterDev - ($anchorOption?->deviance_score ?? 3)) <= 1) { $goalCode = "G"; }
-                elseif ($majorityPct < 40) { $goalCode = "C"; }
-                elseif ($voterDev < 0) { $goalCode = "B"; }
-                else { $goalCode = "A"; }
+                // 24 Nov 2026, restored from the original "SP-01 / Rule 4" hard rule (BATNA_
+                // Complete_Package): a 100% self-ownership vote fires an IMMEDIATE New Group
+                // offer at the KR stage itself, not after BATNA. Wired to the existing "Form
+                // Your own Group" flow rather than a parallel mechanism.
+                if ($question->basket === 'DB' && $question->label === 'Ownership Structure' && $voterCode === "d") {
+                    $goalCode = "D";
+                    $krText = DB::table("kr_texts")->where("goal_code","D")->where("is_active",true)->first();
+                    $personalised = "NEW GROUP OFFER — you voted 100% self-ownership on Ownership Structure.\n\n"
+                        ."(A) We can create a new group with you as the founding member — you hold 100% or invite co-buyers from your own network. Visit /form-group/new to start this.\n"
+                        ."(B) You remain in this group. The group's chosen structure ring-fences your share — your management rights stay proportional to your stake; other partners cannot override your decisions within your own ownership percentage.\n\n"
+                        ."Both run in parallel. Platform participation is never closed — you can dissolve a new group and rejoin this one at any time, stake permitting.";
+                    DB::table("goal_assignments")->updateOrInsert(
+                        ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>$this->round],
+                        ["id"=>Str::uuid()->toString(),"goal_code"=>$goalCode,"goal_label"=>"Self-Ownership — New Group Offer","kr_text_id"=>$krText?->id,"kr_text_final"=>$personalised,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
+                    );
+                    Log::info("GOAL-D (immediate New Group offer) assigned to {$member->anonymous_label} on {$question->code}");
+                    continue;
+                }
+
+                // GOAL Priority, restored combinable form: D is handled above (own branch).
+                // E absorbs A's "you're also with the majority" signal when they point to the
+                // same option (System Corrections #2/#7 -- majority is only "meaningful" at
+                // ≥40% weighted, below that it's a plurality and GOAL-C applies instead).
+                $goalCode = null;
+                $combinedNote = null;
+                if ($voterOption?->is_anchor) {
+                    $goalCode = "E";
+                    if ($t['majority_is_anchor'] && $t['majority_pct'] >= 40) {
+                        $combinedNote = "You are also with the majority of this group ({$t['majority_pct']}%). Your position is both the most popular AND the most efficient choice. Staying here grows consensus fastest.";
+                    }
+                } elseif ($this->round >= 2 && $this->hasNegativeMovement($member->id,$question->id,$voterDev)) {
+                    $goalCode = "F";
+                } elseif ($voterDev >= 2 && abs($voterDev - ($anchorOption?->deviance_score ?? 3)) <= 1) {
+                    $goalCode = "G";
+                } elseif ($t['majority_pct'] < 40) {
+                    $goalCode = "C";
+                } elseif ($voterDev < 0) {
+                    $goalCode = "B";
+                } else {
+                    $goalCode = "A";
+                }
 
                 $krText = DB::table("kr_texts")->where("goal_code",$goalCode)->where("is_active",true)->first();
                 if (!$krText) { Log::warning("No KR text for GOAL-$goalCode"); continue; }
@@ -76,36 +100,37 @@ class FireGoalEngine implements ShouldQueue
 
                 $personalised = str_replace(
                     ["[VOTER_NAME]","[STAKE_PCT]","[STAKE_INR]","[PROPERTY_COST]","[ANCHOR_OPTION]","[VOTER_OPTION]","[GROUP_VOTES]","[GAP_PCT]","[CONSENSUS_PCT]","[UPSIDE_INR]","[COMBINED_STAKE_PCT]"],
-                    [$voterUser->name ?? $member->anonymous_label, $member->stake_pct."%", "₹".number_format($stakeInr), "₹".number_format($group->property_cost ?? 0), $anchorOption?->display_name ?? "", $voterOption?->display_name ?? "", $groupVotesSummary, $gapPct."%", $anchorPct."%", "₹".number_format($upsideInr), $majorityPct."%"],
+                    [$voterUser->name ?? $member->anonymous_label, $member->stake_pct."%", "₹".number_format($stakeInr), "₹".number_format($group->property_cost ?? 0), $anchorOption?->display_name ?? "", $voterOption?->display_name ?? "", $groupVotesSummary, round(100-$t['anchor_pct'],2)."%", $t['anchor_pct']."%", "₹".number_format($upsideInr), $t['majority_pct']."%"],
                     $krText->template_text
                 );
 
-                // Fixed 14 Oct 2026 -- goal_assignments has no personalised_text/
-                // moved_after columns (confirmed against migration
-                // 2026_09_02_135218; real columns: kr_text_final,
-                // voter_moved_after), and goal_label is NOT NULL with no
-                // default, never supplied. Every one of these inserts would
-                // have thrown a real "column does not exist" / NOT NULL
-                // violation the first time a real group's votes reached
-                // this job -- caught by actually running it against
-                // Postgres, not by reading the code.
+                // Restored sequencing: negative-deviance voters get a concern query FIRST,
+                // then the persuasive vector-attack content -- never persuasion alone (V15
+                // "R1 Logic/IF/Tag", System Corrections #2).
+                if ($voterDev < 0) {
+                    $personalised = "CONCERN QUERY — before anything else: what is your specific concern with the group's position on {$question->label}?\n\n" . $personalised;
+                }
+                if ($combinedNote) {
+                    $personalised .= "\n\n" . $combinedNote;
+                }
+                if ($cosine['label'] && count($t['non_anchor_voters']) > 1) {
+                    $personalised .= "\n\n[Engine note — not shown to other voters: {$cosine['label']}, driver={$driver['driver']}]";
+                }
+
                 DB::table("goal_assignments")->updateOrInsert(
                     ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>$this->round],
                     ["id"=>Str::uuid()->toString(),"goal_code"=>$goalCode,"goal_label"=>$krText->title,"kr_text_id"=>$krText->id,"kr_text_final"=>$personalised,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
                 );
 
-                Log::info("GOAL-$goalCode assigned to {$member->anonymous_label} on {$question->code}");
+                Log::info("GOAL-$goalCode assigned to {$member->anonymous_label} on {$question->code} [driver={$driver['driver']}]");
             }
         }
 
-        DB::table("groups")->where("id",$this->groupId)->update(["status"=>"goal_fired","updated_at"=>now()]);
-        // Nothing previously dispatched this for round 1 at all (confirmed
-        // 13 Oct 2026 -- zero ::dispatch( call sites anywhere) -- KR texts
-        // sat permanently un-sent. FireBatna/FireMaq already do the same
-        // dispatch for their own rounds (3/4); this generalises it to
-        // whichever round FireGoalEngine itself just fired for.
+        if ($this->basket === 'DB') {
+            DB::table("groups")->where("id",$this->groupId)->update(["status"=>"goal_fired","updated_at"=>now()]);
+        }
         SendKrTexts::dispatch($this->groupId, $this->round);
-        Log::info("GOAL Engine complete for group {$this->groupId}");
+        Log::info("GOAL Engine complete for group {$this->groupId} [{$this->basket}]");
     }
 
     private function hasNegativeMovement(string $memberId, string $questionId, int $currentDev): bool

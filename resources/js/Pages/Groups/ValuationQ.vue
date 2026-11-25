@@ -11,6 +11,11 @@
 
       <div v-if="$page.props.flash?.status" class="flash">✓ {{ $page.props.flash.status }}</div>
 
+      <div v-if="isRunoff" class="runoff-banner">
+        ⚡ RUNOFF ROUND — no option cleared 80% in round 1. Choose between just these two options.
+        If this round also ties, the more objective option is adopted automatically.
+      </div>
+
       <div class="context-card">
         <div class="context-row">
           <div class="context-item">
@@ -100,6 +105,8 @@ const props = defineProps({
   options: Array,
   existingVote: Object,
   tally: Array,
+  round: Number,
+  isRunoff: Boolean,
 })
 
 const selected = ref(props.existingVote?.option_id ?? null)
@@ -131,6 +138,7 @@ function submit() {
 .title em { font-style: normal; color: #00f5d4; }
 .badge { font-size: 10px; font-weight: 700; color: #00f5d4; background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.2); border-radius: 6px; padding: 3px 8px; }
 .flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
+.runoff-banner { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #f59e0b; margin-bottom: 14px; line-height: 1.5; }
 .context-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .context-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
 .context-label { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 3px; }
