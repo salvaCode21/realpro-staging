@@ -4177,3 +4177,146 @@ after each pass; nothing committed until the owner's own explicit review and go-
   and the 18 Oct footer build) — each was re-checked against the real git log and the live
   server before being corrected in place, rather than left to accumulate further. Same
   stale-note discipline as items 17/18/43.
+
+---
+
+## Deadline-Driven Consensus Closure Chain (KR2/BATNA/MAQ) — built 25 Nov 2026
+
+Closes the gap this session's own design discussion surfaced: before this build, a group could
+sit indefinitely at any point past the 48hr window with zero further automatic action — BATNA
+and MAQ both required a human admin to manually click a button, with no deadline on either, and
+a MAQ shortfall simply stayed open forever. Built from the owner's own stage-by-stage
+specification, agreed across several design-only rounds before any code was written:
+
+**The chain**: 48hr window closes → **3-day wait** → **KR2** (a genuinely separate, real GOAL-
+engine round, not the window's own round-2 revision it had been conflated with before) → **3-day
+KR2 response window** → **3-day wait** → **BATNA** → **5-day BATNA response window** → **MAQ**
+(fires immediately, no further wait). Any single active member may pull KR2 or BATNA forward
+early via a "Request Now" tab, skipping the wait; every activation notifies the whole group
+in-chat ("an effort via X is being tried to attempt consensus") and is logged to a new
+`consensus_timeline_events` audit table, matching this app's existing `vote_history` convention.
+
+**MAQ failure, the owner's own framing**: at the response deadline, anyone who hasn't accepted
+majority governance (an explicit "no," or simply never responding) is read as rigid — but only
+forcibly moved to Reserve List if the remaining stake would still clear the existing
+`min_consensus_bloc_pct` floor (reused from the original MAQ design, not reinvented), so a small
+rigid bloc can never dictate to a majority by being reserved past that point. If removing the
+rigid bloc resolves the question, the group proceeds normally into stake reconciliation — the
+existing Share Increase mechanism is what closes the resulting gap, same as any other stake
+shortfall in this app. If the rigid bloc is too large to reserve at all, that's the genuine
+stall: the group enters `consensus_stalled`, and a transparent "consensus is not succeeding"
+notice — naming exactly where each DB question stands — goes out to **active and reserve-listed
+members alike** (not just the active pool), re-firing every 7 days for as long as the group
+stays stuck, never sent once and forgotten.
+
+**Concept (i)/(ii)** — the proactive sub-coalition self-fund invitation discussed and agreed this
+session: once ≥40% of the property's stake has been tendered, every recompute also checks
+whether any mutually-aligned bloc holds ≥60% combined stake — the full set (Concept i), or after
+hypothetically dropping one unresolved DB question, one active member, or both together (Concept
+ii) — and fires a notification + logged `concept_trigger_events` row for every qualifying hit.
+Deliberately **not deduplicated** — a repeated hit on a later recompute is its own distinct
+logged/notified event every time, per the owner's own explicit instruction ("That shall be
+another event offer. We shall send that also with event detailing.").
+
+**New config** (`config/consensus.php`, same admin-editable convention as `maq_threshold_pct`):
+`kr2_wait_days`/`kr2_response_days` (3/3), `batna_wait_days`/`batna_response_days` (3/5),
+`maq_response_hours` (72 — no explicit number was ever given for MAQ's own response period,
+defaults to the owner's own stated general fallback rule), `stall_notice_interval_days` (7),
+`concept_min_tendered_pct`/`concept_aligned_pct` (40/60).
+
+**New tables** (migration `2026_11_25_000001`): `consensus_timeline_events`,
+`concept_trigger_events`, plus `groups.stage_entered_at` (stamped every real stage transition,
+never read from `updated_at`, which churns for unrelated reasons) and 3 new `groups.status`
+values (`kr2_pending`, `batna_pending`, `consensus_stalled`).
+
+**4 new scheduled jobs** (`CheckKr2Window`, `CheckBatnaWindow`, `CheckMaqWindow`,
+`CheckConsensusStall`), registered in `bootstrap/app.php` the same way `Check48hrWindow` already
+is — needs nothing beyond the existing EC2 cron entry once deployed.
+
+### Follow-up integration pass, same day — real bugs found, KR2/BATNA/MAQ firing cut into the new build
+
+A deliberately adversarial second pass, checked by the owner's own repeated, pointed questioning
+rather than left at the first "looks consistent" pass — found real bugs the first pass missed,
+consistent with this project's own standing discipline (see items 17/18/43's "never gloss over a
+correction" precedent):
+
+- **A genuine data-destruction bug**: KR2's own GOAL firing and BATNA's own firing both wrote to
+  `goal_assignments` keyed at `round=3` — the same `(group,member,question,round)` row. Since
+  BATNA always fires after KR2 in the real chain, BATNA's own write silently overwrote and
+  destroyed KR2's stored message every time. Moved BATNA to `round=2` (confirmed free by
+  grepping every `goal_assignments.round` reference in the app).
+- `VoterController::batna()`'s own "member's current position" read was still hardcoded to the
+  OLD `votes.round=2` (the window revision) — a member who revised during KR2's own round=3
+  response window had that revision silently ignored. Fixed to read the real latest current
+  vote, same definition `ConsensusEngineService::tally()` already uses everywhere else.
+- The live, per-response MAQ resolution path (`VoterController::evaluateMaq()`) had no
+  `min_consensus_bloc_pct` floor check at all, unlike the new deadline-forced path — added the
+  same floor to both, so there's one rule, not two.
+- KR2's response-window countdown was computed from the member's own page-load time instead of
+  the real `stage_entered_at`, showing a fresh, wrong countdown on every visit. Anchored to the
+  real deadline.
+- **4 independent status-label maps** (`DashboardController::statusLabel()`, `GroupHome.vue`,
+  `Admin/Dashboard.vue`, `Admin/GroupDetail.vue` — the last two byte-for-byte identical copies of
+  each other) were all missing the 3 new statuses, found by grep, not assumed. `GroupHome.vue`'s
+  own progress stepper was worse than cosmetic: its fallback silently **reset the display back
+  to "Setup"** for any status it didn't recognize, which a group sitting in a mid-chain state
+  would have hit every time. All 4 fixed; the stepper's fallback now finds the furthest real
+  stage actually reached instead of resetting.
+- Admin's manual KR2/BATNA/MAQ trigger buttons fired unconditionally from ANY group status,
+  completely bypassing the new timed sequencing — gated to the exact same precondition the
+  automatic clock and member early-request already require, verified live both directions
+  (blocked when out of sequence, fires correctly when the state is legitimate).
+- The 18 Oct MAQ exclusion-consent route (`POST /groups/{id}/maq/{questionId}/consent`,
+  `VoterController::maqConsentSubmit()`) was still fully live and reachable despite its own
+  neighbouring comment already claiming the mechanism was retired — `maq()`'s own display had
+  stopped populating the `consent` key that `Groups/Maq.vue`'s "BACK-CONSENT NEEDED" block
+  depends on, so the UI was inert, but the backend route would still execute the full legacy
+  trial computation and write real rows to `maq_exclusion_consents` if hit directly. Parked for
+  real: the route stays registered (same convention as everything else retired in this app), the
+  handler now refuses every call. Verified live: a direct call writes zero rows.
+- `FireBatna`'s own `SendKrTexts::dispatch()` call was left reading the old round after the
+  round-2/3 fix above, meaning BATNA's own messages would never have been marked dispatched at
+  all; its "bundle prior GOAL messages" query also included its own round, which would have
+  bundled a member's own prior BATNA message into itself on any re-fire. Both fixed.
+- **A stale-timestamp bug in `StakeFillController`'s own stall-recovery fix** (added the same
+  day): it flipped status to `'maq'` without restamping `stage_entered_at` before re-checking
+  resolution — if the fill didn't fully resolve things, the group would sit at `'maq'` with a
+  days-old timestamp, and `CheckMaqWindow`'s very next run would treat the response window as
+  already expired and immediately re-run forced reservation a second time. Fixed by removing the
+  unnecessary intermediate status flip entirely (simpler and more correct than restamping).
+- **A real, pre-existing production-crash bug** (from the 24 Nov restoration, not introduced by
+  this build, but exposed by this build's own much more frequent recompute):
+  `group_consensus.mass_position` is `varchar(60)`, but `driverDecision()`'s own `MAJORITY_PUSH`
+  message ("Majority leads anchor by X% — social proof of majority is the primary lever") is
+  ~83 characters — any real group whose majority diverges from anchor by more than 30 points
+  would have crashed on recompute. Reproduced live, widened to 160 via migration
+  `2026_11_25_000002`.
+
+**Architecture change, per the owner's own explicit instruction** ("copy or cut that into new
+build since you are using... park the old"): `ConsensusTimelineService::fireKr2GoalEngine()`/
+`fireBatnaDialogue()`/`fireMaqNotice()` now contain the full, literal content cut from
+`FireGoalEngine`/`FireBatna`/`FireMaq`'s own `handle()` methods, rather than dispatching those
+job classes — KR2's own copy is hardcoded to `round=3`/`basket='DB'` since it's never anything
+else. `FireBatna.php` and `FireMaq.php` are now **parked**: confirmed by grep to have no
+remaining caller anywhere in the app, kept in place only as reference, same "never delete"
+convention as every other retired mechanism in this project. `FireGoalEngine.php` itself is
+unchanged in behaviour and still serves KR1 (`round=1`, via `AllMembersVoted`→
+`TriggerGoalEngine`) and MH/MI's own `round=1` firing — neither of which is part of this build,
+so neither was touched or duplicated.
+
+**Verified live** (disposable Postgres 16, created and torn down repeatedly across this build
+and every fix in the follow-up pass): 5 distinct scenarios, each re-run after every subsequent
+fix — the full chain end to end (window close → kr2_pending → KR2 → batna_pending → BATNA → MAQ
+→ reserved → resolved), a genuine stall where the rigid bloc exceeds the floor (nobody reserved,
+stall notice fires, re-fires correctly after 7 days and not before), the Concept (i)/(ii) engine
+(exact worked stake numbers, non-deduplicated event logging confirmed by firing it twice),
+`VoterController::batna()`'s display directly exercised through the real controller (confirmed a
+KR2 revision correctly overrides a stale KR1 position), and the stale-timestamp stall-recovery
+fix (confirmed `CheckMaqWindow` correctly ignores a `consensus_stalled` group it has no business
+touching). `npm run build` clean after every round. `php -l` clean on every touched file.
+
+**Committed and pushed** (`65075b9`, then the full integration-fix/cut-to-new-build follow-up as
+`6304484`) — **not yet deployed to EC2**. Both new migrations (`2026_11_25_000001`,
+`2026_11_25_000002`) need `php artisan migrate` there; the deploy's own cache-clear/queue-worker
+restart would then pick up the 4 new scheduled jobs (no new crontab entry needed, same
+`schedule:run`-every-minute entry already covers them).
