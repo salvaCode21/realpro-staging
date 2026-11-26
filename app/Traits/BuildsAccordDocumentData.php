@@ -43,6 +43,19 @@ trait BuildsAccordDocumentData
             }
         }
 
+        // 26 Nov 2026 -- the restored (24 Nov) DB basket has 5 questions, not 3, and
+        // GenerateAccordCard now writes their resolved terms to charter_terms (JSON), not the
+        // legacy db1/db2/db3_option_id columns above (which it only still populates for
+        // pre-restoration groups still on the old DB1_LEGACY/DB2_LEGACY/DB3_LEGACY codes). This
+        // trait's $terms never read charter_terms at all -- confirmed real: every group that
+        // resolves AFTER the restoration got a legal PDF with zero deal-breaker terms shown,
+        // while the live Accord Card web page (VoterController::accordCard()/purchaseVote(),
+        // which already reads charter_terms) displayed them correctly. Same ['label','value']
+        // shape those two call sites already use, so the blade views need no change.
+        foreach (collect(json_decode($accord?->charter_terms ?? '[]', true)) as $t) {
+            $terms[] = ['label' => $t['label'] ?? '', 'code' => $t['question_code'] ?? '', 'value' => $t['option_name'] ?? ''];
+        }
+
         $allResolvedTerms = $accord?->all_resolved_terms ? json_decode($accord->all_resolved_terms, true) : [];
 
         return [
