@@ -116,10 +116,8 @@ class FaqController extends Controller
         $blocks = DB::table('faq_answer_blocks')
             ->where('faq_question_id', $questionId)
             ->orderBy('position')
-            ->get();
-        $total = $blocks->count();
-        $page = max(1, min($page, max(1, $total)));
-        $current = $blocks->firstWhere('position', $page);
+            ->get()
+            ->keyBy('position');
 
         // Owner's own landing-page link table, taken completely literally (22 Oct 2026,
         // "Step 3 to 5 to 6 as literally written, do it"): the why-invest "Technological
@@ -129,24 +127,54 @@ class FaqController extends Controller
         // Step 8, and not a "back to field" tab). Scoped to this one question's id only --
         // every other FAQ question keeps the normal sequential pagination.
         $isSevenSteps = str_starts_with(trim($question->question), 'How Does WeGrowTogetherr Work: Seven Steps To Co-Invest');
-        $nextPage = $page + 1;
-        $isLast = $page >= $total;
-        $backTarget = 'field';
-        if ($isSevenSteps) {
-            if ($page === 3) { $nextPage = 5; $isLast = false; }
-            elseif ($page === 5) { $nextPage = 6; $isLast = false; }
-            elseif ($page === 6) { $isLast = true; $backTarget = 'home'; }
+        $nextPositionAfter = fn($pos) => $isSevenSteps
+            ? (match ($pos) { 3 => 5, 5 => 6, 6 => null, default => $pos + 1 })
+            : $pos + 1;
+
+        // 28 Nov 2026 -- owner's instruction: "more" should no longer navigate to a new page at
+        // all -- the additional text should appear BELOW what's already shown, as a growing,
+        // foldable stack (standard accordion +/- per block), not a page swap. `page` keeps its
+        // old meaning (the raw block position currently being asked for -- preserves every
+        // existing deep link, including the why-invest cards' own ?page=N links), but the
+        // response now carries EVERY block from position 1 up through that one, so the frontend
+        // can render them all at once instead of replacing the single visible block each click.
+        $revealed = [];
+        $pos = 1;
+        while (isset($blocks[$pos])) {
+            $revealed[] = $pos;
+            if ($pos >= $page) break;
+            $next = $nextPositionAfter($pos);
+            if ($next === null || !isset($blocks[$next])) break;
+            $pos = $next;
         }
+        $lastRevealed = end($revealed) ?: 1;
+
+        // Full reachable sequence length (not the raw block count) -- for Seven Steps this is
+        // 5 (1,2,3,5,6), never the real 8, since positions 4/7/8 are never actually reachable
+        // through this question's own navigation.
+        $sequenceLength = 0;
+        $walkPos = 1;
+        while (isset($blocks[$walkPos])) {
+            $sequenceLength++;
+            $next = $nextPositionAfter($walkPos);
+            if ($next === null || !isset($blocks[$next])) break;
+            $walkPos = $next;
+        }
+
+        $isLast = $isSevenSteps ? ($lastRevealed === 6) : !isset($blocks[$nextPositionAfter($lastRevealed)]);
+        $nextPage = $isLast ? null : $nextPositionAfter($lastRevealed);
+        $backTarget = ($isSevenSteps && $lastRevealed === 6) ? 'home' : 'field';
 
         return Inertia::render('Faq/Question', [
             'fieldSlug' => $fieldSlug,
             'fieldName' => $fieldName,
             'questionId' => $question->id,
             'question' => $question->question,
-            'page' => $page,
+            'page' => $lastRevealed,
             'nextPage' => $nextPage,
-            'totalPages' => $total,
-            'body' => $current->body ?? '',
+            'totalPages' => $sequenceLength,
+            'revealedCount' => count($revealed),
+            'blocks' => collect($revealed)->map(fn($p) => ['position' => $p, 'body' => $blocks[$p]->body ?? ''])->values(),
             'isLast' => $isLast,
             'backTarget' => $backTarget,
             'wi' => $wi,

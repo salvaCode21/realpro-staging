@@ -13,10 +13,20 @@
       </div>
 
       <div class="content-card">
-        <p class="body">{{ body }}</p>
+        <!-- 28 Nov 2026 -- owner's instruction: "more" no longer swaps to a new page. Every
+             block revealed so far stacks below the one before it, each with its own standard
+             +/- fold/unfold (collapsed state is purely local/client-side, no server round
+             trip) -- only "...more..." (still a real Inertia request, since later blocks
+             haven't been fetched yet) grows the stack. -->
+        <div v-for="(blk, i) in blocks" :key="blk.position" class="block-row">
+          <div class="block-head" @click="toggle(i)">
+            <span class="fold-toggle">{{ collapsed[i] ? '+' : '−' }}</span>
+          </div>
+          <p v-show="!collapsed[i]" class="body">{{ blk.body }}</p>
+        </div>
 
         <div class="page-dots" v-if="totalPages > 1">
-          <span v-for="p in totalPages" :key="p" :class="['dot', { active: p === page }]"></span>
+          <span v-for="p in totalPages" :key="p" :class="['dot', { active: p <= revealedCount }]"></span>
         </div>
 
         <div class="nav-row">
@@ -45,17 +55,30 @@
 
 <script setup>
 import { router } from '@inertiajs/vue3'
+import { ref, watch } from 'vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const props = defineProps({
   fieldSlug: String, fieldName: String, questionId: String, question: String,
-  page: Number, nextPage: { type: Number, default: null }, totalPages: Number, body: String,
+  page: Number, nextPage: { type: Number, default: null }, totalPages: Number,
+  blocks: { type: Array, default: () => [] }, revealedCount: { type: Number, default: 1 },
   isLast: Boolean, backTarget: { type: String, default: 'field' },
   wi: { type: String, default: null }, wiLabel: { type: String, default: null },
 })
 
+// Per-block fold state -- purely local, never sent to the server. Extended (never reset) as
+// more blocks are revealed, so folding an earlier block stays folded while "...more..." grows
+// the stack below it.
+const collapsed = ref(props.blocks.map(() => false))
+watch(() => props.blocks.length, (len) => {
+  while (collapsed.value.length < len) collapsed.value.push(false)
+})
+function toggle(i) { collapsed.value[i] = !collapsed.value[i] }
+
 function goPage(p) {
-  router.visit(`/faq/${props.fieldSlug}/${props.questionId}?page=${p}` + (props.wi ? `&wi=${props.wi}` : ''))
+  // preserveScroll -- the whole point of this change is that revealed text stays in place and
+  // grows below it, not a jarring jump back to the top of a "new" page.
+  router.visit(`/faq/${props.fieldSlug}/${props.questionId}?page=${p}` + (props.wi ? `&wi=${props.wi}` : ''), { preserveScroll: true })
 }
 </script>
 
@@ -71,6 +94,11 @@ function goPage(p) {
 .content-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 22px; max-width: 680px; }
 /* item 6, 23 Oct 2026: FAQ body copy made larger/easier to read */
 .body { font-size: 15.5px; color: #ddd; line-height: 1.85; white-space: pre-line; margin: 0; }
+.block-row { margin-bottom: 8px; }
+.block-row + .block-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid #1e1e1e; }
+.block-head { display: flex; justify-content: flex-end; cursor: pointer; }
+.fold-toggle { width: 22px; height: 22px; border-radius: 6px; background: #1a1a1a; border: 1px solid #2a2a2a; color: #00f5d4; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.fold-toggle:hover { background: #222; }
 .page-dots { display: flex; gap: 5px; margin-top: 20px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: #333; }
 .dot.active { background: #00f5d4; }
