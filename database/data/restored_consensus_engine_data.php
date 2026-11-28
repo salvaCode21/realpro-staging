@@ -113,14 +113,37 @@ return [
         ],
     ],
 
-    // DB6 (Early Exit Mechanism) is NOT listed here -- it is inserted by a separate migration
-    // (2026_11_27_000006_restore_early_exit_mechanism_as_db6.php), not this data file, since
-    // this file was already consumed once by migration 2026_11_24_000001 at the time DB6 was
-    // found to be missing. See that migration's own doc-comment for the full story: the
-    // original pre-restoration DB2 ("Early Exit Mechanism" -- ROFR-to-group vs open-market vs
-    // no-penalty channel options) was dropped when this file's DB2 slot was reassigned to
-    // "Ownership Structure", and ExitTermsResolver.php/GroupExitController.php were left
-    // silently reading the wrong question for months. Restored as DB6, the next free code.
+    [
+        // 28 Nov 2026 -- added here, not just left to the separate migration
+        // (2026_11_27_000006_restore_early_exit_mechanism_as_db6.php) that creates the real
+        // db_questions/options rows. KrTextsSeeder::run() deletes and regenerates EVERY
+        // kr_texts row purely from this file -- DB6 being absent from here meant any reseed
+        // (e.g. a disposable test DB rebuilt with `db:seed`) silently wiped the kr_texts rows a
+        // one-off migration had inserted directly, even though db_questions/options for DB6
+        // were untouched. Found live: a full 4-member KR2 firing produced goal_assignments for
+        // DB1-5 but zero for DB6, on every member, despite real votes/tally/anchor all correct
+        // -- traced to selectKrText('E', db6_question_id, 'b') returning null because the
+        // kr_texts table held zero rows for DB6's question_id at all. Content/dev scores below
+        // are the exact same real option set from that migration's own doc-comment (itself
+        // sourced from Consensus_Engine_v2_SingleAnchor.xlsx's "Vote Matrix + Dev Scores" sheet,
+        // rows 18-25) -- not re-invented, just made a permanent part of the one generator this
+        // app's own design already says is the single source of truth.
+        'code' => 'DB6', 'basket' => 'DB', 'label' => 'Early Exit Mechanism', 'threshold' => 100,
+        'question_text' => 'If a member wishes to voluntarily exit their stake before the agreed hold period ends — not due to financial distress — how should the sale be channeled?',
+        'anchor_code' => 'b',
+        'options' => [
+            ['code' => 'b', 'name' => 'Open market + Platform + all platforms (pre-agreed valuation mechanism)', 'dev' => 3,
+                'desc' => 'No ROFR sequencing — the stake lists on the open market, the Platform, and all other platforms simultaneously, at a valuation mechanism the group agreed upfront.'],
+            ['code' => 'a', 'name' => 'ROFR to group members first, then Platform (rate per Consensus Agreement)', 'dev' => 2,
+                'desc' => "Existing group members get a right-of-first-refusal window at the group's own agreed rate before the stake goes to the Platform-wide listing."],
+            ['code' => 'd', 'name' => 'Platform + group members simultaneously — no penalty provision', 'dev' => 2,
+                'desc' => 'Group members and the Platform listing see the stake at the same time, with no ROFR priority for either — no penalty provision applies.'],
+            ['code' => 'c', 'name' => 'Open for sale — no penalty/reduction mechanism', 'dev' => -2,
+                'desc' => "Open listing with no penalty or rate reduction for exiting early — DB3 (Distress Exit Mechanism)'s own penalty rules never apply under this channel."],
+            ['code' => 'e', 'name' => 'Unrestricted market — no group rate or penalty at all', 'dev' => -3,
+                'desc' => 'Fully open market — no group-specific rate and no penalty of any kind.'],
+        ],
+    ],
 
     // ───────────────────────── MH BASKET — 70% threshold ─────────────────────────
     [

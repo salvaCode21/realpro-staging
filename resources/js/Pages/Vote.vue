@@ -18,7 +18,8 @@
            since WhatsApp was never wired up. Same banner pattern as the Final Proposition
            above, labeled by stage. -->
       <div v-for="gm in goalMessages" :key="gm.question_code + gm.stage" class="final-prop-banner">
-        <strong>{{ gm.stage }} Guidance:</strong> {{ gm.text }}
+        <strong>{{ gm.stage }} Guidance ({{ gm.question_code }} — GOAL-{{ gm.goal_code }}{{ gm.goal_label ? ': ' + gm.goal_label : '' }}):</strong>
+        <div style="margin-top: 6px; white-space: pre-line">{{ gm.text }}</div>
       </div>
 
       <!-- Question progress -->

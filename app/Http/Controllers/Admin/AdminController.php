@@ -62,7 +62,16 @@ class AdminController extends Controller
                 $q   = DB::table('db_questions')->where('id',$v->question_id)->first();
                 return ['question_code'=>$q?->code,'option_code'=>$opt?->code,'option_name'=>$opt?->display_name,'deviance'=>$v->deviance_score,'round'=>$v->round,'is_anchor'=>(bool)($opt?->is_anchor)];
             });
-            return ['id'=>$m->id,'label'=>$m->anonymous_label,'stake_pct'=>$m->stake_pct,'status'=>$m->status,'user_name'=>$user?->name,'user_phone'=>$user?->phone,'votes'=>$votes,'maq_response'=>$m->maq_response ?? null];
+            // 28 Nov 2026 -- owner's own report: "KR if sent do not show what case KR sent."
+            // Admin had zero visibility into which GOAL case (A-G/MAQ) fired for a member on
+            // any question, on this page or anywhere else -- goal_assignments was never
+            // queried here at all. Rounds: 1=KR1, 3=KR2, 2=BATNA (new chain), 4=MAQ.
+            $goals = DB::table('goal_assignments')->where('group_id',$id)->where('member_id',$m->id)->orderByDesc('fired_at')->get()->map(function($ga) {
+                $q = DB::table('db_questions')->where('id',$ga->question_id)->first();
+                $stageLabel = match ((int) $ga->round) { 1 => 'KR1', 2 => 'BATNA', 3 => 'KR2', 4 => 'MAQ', 5 => 'Final', default => "R{$ga->round}" };
+                return ['question_code'=>$q?->code,'stage'=>$stageLabel,'goal_code'=>$ga->goal_code,'goal_label'=>$ga->goal_label,'fired_at'=>$ga->fired_at,'dispatched'=>(bool)$ga->dispatched];
+            });
+            return ['id'=>$m->id,'label'=>$m->anonymous_label,'stake_pct'=>$m->stake_pct,'status'=>$m->status,'user_name'=>$user?->name,'user_phone'=>$user?->phone,'votes'=>$votes,'goals'=>$goals,'maq_response'=>$m->maq_response ?? null];
         });
         // Group-scoped (14 Oct 2026) — see VoteController::show() for why.
         $questions = DB::table('db_questions')

@@ -93,6 +93,17 @@
           </div>
         </div>
 
+        <div class="section-label" style="margin-top:16px">GOALS SENT — WHICH CASE FIRED, PER MEMBER</div>
+        <div v-for="m in members" :key="m.id + '-goals'" class="member-vote-row">
+          <div class="mv-label">{{ m.label }}</div>
+          <div class="mv-votes">
+            <span v-for="(g, gi) in m.goals" :key="gi" :class="['mv-chip', { anchor: g.goal_code === 'E' }]">
+              {{ g.question_code }} ({{ g.stage }}): GOAL-{{ g.goal_code }}{{ g.goal_label ? ' — ' + g.goal_label : '' }}
+            </span>
+            <span v-if="!m.goals || !m.goals.length" class="mv-pending">No GOAL fired yet for this member</span>
+          </div>
+        </div>
+
         <div class="action-block">
           <div class="section-label">SEND KR TEXT</div>
           <select v-model="krForm.member_id" class="select-input">

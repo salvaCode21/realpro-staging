@@ -44,10 +44,38 @@ class KrTextsSeeder extends Seeder
             $live = $liveQuestions[$def['code']] ?? null;
             if (!$live) continue; // group-scoped/ad-hoc questions never appear in this global seed
 
-            $anchor = collect($def['options'])->firstWhere('code', $def['anchor_code']);
-            if (!$anchor) continue;
+            $texts = array_merge($texts, self::rowsFor($def, $live));
+        }
 
-            $nonAnchor = collect($def['options'])->reject(fn($o) => $o['code'] === $def['anchor_code']);
+        // GOAL-V (Valuation) -- unrelated to the DB/MH/MI restoration, already correctly
+        // generic/content-accurate; kept as-is rather than touched without reason.
+        if ($val = $liveQuestions['VAL'] ?? null) {
+            $texts[] = self::row('V', $val->id, null, 'GOAL-V -- Valuation Question Guidance',
+                "VALUATION QUESTION -- GOAL GUIDANCE\n[VOTER_NAME], the group is deciding how the property will be valued when any member exits or the group sells.\n\n"
+                ."Current group VAL consensus: [CONSENSUS_PCT] | Threshold: 80%\n\nGroup votes: [GROUP_VOTES]\n\n"
+                ."At your [STAKE_PCT] stake ([STAKE_INR]), the valuation method directly determines how much you receive if you exit.\n\n"
+                ."Key consideration: a pre-agreed method avoids disputes at the worst possible time -- when someone needs to exit urgently.");
+        }
+
+        DB::table('kr_texts')->insert($texts);
+        if ($this->command) $this->command->info('KR Texts seeded: ' . count($texts));
+    }
+
+    /**
+     * 28 Nov 2026 -- extracted so a migration that needs to seed ONE question's worth of
+     * kr_texts (e.g. restoring DB6 directly in a migrate-only production deploy, where
+     * db:seed is never run) uses the exact same generation logic as a full reseed, rather than
+     * a hand-written, driftable copy. Pure function: takes one question definition + its live
+     * db_questions row, returns the row-data array (no DB write).
+     */
+    public static function rowsFor(array $def, object $live): array
+    {
+        $texts = [];
+
+        $anchor = collect($def['options'])->firstWhere('code', $def['anchor_code']);
+        if (!$anchor) return [];
+
+        $nonAnchor = collect($def['options'])->reject(fn($o) => $o['code'] === $def['anchor_code']);
 
             // GOAL-D's own candidate: a non-anchor option at deviance -3 whose name reads as a
             // genuine "go it alone" self-ownership choice (confirmed real only on DB2's 'd') --
@@ -69,27 +97,27 @@ class KrTextsSeeder extends Seeder
             $threshold = $def['threshold'];
 
             // GOAL-E: reachable for every question (the voter is always either on or off anchor).
-            $texts[] = $this->row('E', $live->id, null, "GOAL-E -- Reinforce At Anchor -- {$def['code']}",
+            $texts[] = self::row('E', $live->id, null, "GOAL-E -- Reinforce At Anchor -- {$def['code']}",
                 "REINFORCE -- {$label}\n[VOTER_NAME], your position on {$label} is at the group anchor: {$anchor['name']}.\n\n"
                 ."{$anchor['desc']}\n\nAt your [STAKE_PCT] stake ([STAKE_INR]), this remains the strongest basis for group consensus.\n\n"
                 ."Current group {$label} consensus: [CONSENSUS_PCT] | Gap to {$threshold}%: [GAP_PCT]\n\nNo change required on {$label}.");
 
             if ($hasNearAnchor) {
-                $texts[] = $this->row('G', $live->id, null, "GOAL-G -- Near-Anchor Invitation -- {$def['code']}",
+                $texts[] = self::row('G', $live->id, null, "GOAL-G -- Near-Anchor Invitation -- {$def['code']}",
                     "NEAR-ANCHOR -- ONE STEP INVITATION -- {$label}\n[VOTER_NAME], your current choice ([VOTER_OPTION]) is one step from the group anchor on {$label}: {$anchor['name']}.\n\n"
                     ."{$anchor['desc']}\n\nAt your [STAKE_PCT] stake ([STAKE_INR]), moving to {$anchor['name']} closes the {$label} gap significantly.\n\n"
                     ."Current group {$label} consensus: [CONSENSUS_PCT] | Gap: [GAP_PCT]\n\nINVITE: {$anchor['name']} is one step away.");
             }
 
             if ($hasMidPositive) {
-                $texts[] = $this->row('A', $live->id, null, "GOAL-A -- Move to Anchor -- {$def['code']}",
+                $texts[] = self::row('A', $live->id, null, "GOAL-A -- Move to Anchor -- {$def['code']}",
                     "MOVE TO ANCHOR -- {$label}\n[VOTER_NAME], the group anchor for {$label} is {$anchor['name']}.\n\n"
                     ."{$anchor['desc']}\n\nCurrent group position: [GROUP_VOTES]\nWeighted consensus: [CONSENSUS_PCT] | Gap to {$threshold}%: [GAP_PCT]\n\n"
                     ."At your [STAKE_PCT] stake ([STAKE_INR]), moving to the anchor closes this gap.\n\nINVITE: Review {$anchor['name']} as your next position on {$label}.");
             }
 
             if ($hasNegative) {
-                $texts[] = $this->row('B', $live->id, null, "GOAL-B -- Advise Inefficiency -- {$def['code']}",
+                $texts[] = self::row('B', $live->id, null, "GOAL-B -- Advise Inefficiency -- {$def['code']}",
                     "ADVISE INEFFICIENCY -- {$label}\n[VOTER_NAME], your current choice ([VOTER_OPTION]) on {$label} is the group's furthest position from the anchor.\n\n"
                     ."The group anchor, {$anchor['name']}, is the designated reference because: {$anchor['desc']}\n\n"
                     ."At your [STAKE_PCT] stake ([STAKE_INR]), staying on this position widens the gap the whole group must close.\n\n"
@@ -98,7 +126,7 @@ class KrTextsSeeder extends Seeder
 
             // GOAL-C is a group-level (scattered-votes) condition, reachable regardless of which
             // specific non-anchor option the voter holds -- written once, general, per question.
-            $texts[] = $this->row('C', $live->id, null, "GOAL-C -- Convergence Needed -- {$def['code']}",
+            $texts[] = self::row('C', $live->id, null, "GOAL-C -- Convergence Needed -- {$def['code']}",
                 "CONVERGENCE NEEDED -- {$label}\n[VOTER_NAME], the group's votes on {$label} are currently scattered:\n[GROUP_VOTES]\n\n"
                 ."Weighted consensus: [CONSENSUS_PCT] | Gap to {$threshold}%: [GAP_PCT]\n\nWith no clear majority yet, the group anchor remains {$anchor['name']}:\n\n"
                 ."{$anchor['desc']}\n\nAt your [STAKE_PCT] stake ([STAKE_INR]), review {$anchor['name']} as your next position on {$label}.");
@@ -106,28 +134,16 @@ class KrTextsSeeder extends Seeder
             // GOAL-F only ever fires from the DB basket's own KR2 pass (round>=2 check) --
             // confirmed dead for MH/MI, which never re-run the A-G chain after round 1.
             if ($def['basket'] === 'DB') {
-                $texts[] = $this->row('F', $live->id, null, "GOAL-F -- Negative Movement -- {$def['code']}",
+                $texts[] = self::row('F', $live->id, null, "GOAL-F -- Negative Movement -- {$def['code']}",
                     "NEGATIVE MOVEMENT ALERT -- {$label}\n[VOTER_NAME], your latest vote on {$label} has moved AWAY from the group anchor compared to your earlier position.\n\n"
                     ."This widens the gap to consensus. Current group {$label} consensus: [CONSENSUS_PCT]\n\n"
                     ."The anchor remains {$anchor['name']}: {$anchor['desc']}");
             }
-        }
 
-        // GOAL-V (Valuation) -- unrelated to the DB/MH/MI restoration, already correctly
-        // generic/content-accurate; kept as-is rather than touched without reason.
-        if ($val = $liveQuestions['VAL'] ?? null) {
-            $texts[] = $this->row('V', $val->id, null, 'GOAL-V -- Valuation Question Guidance',
-                "VALUATION QUESTION -- GOAL GUIDANCE\n[VOTER_NAME], the group is deciding how the property will be valued when any member exits or the group sells.\n\n"
-                ."Current group VAL consensus: [CONSENSUS_PCT] | Threshold: 80%\n\nGroup votes: [GROUP_VOTES]\n\n"
-                ."At your [STAKE_PCT] stake ([STAKE_INR]), the valuation method directly determines how much you receive if you exit.\n\n"
-                ."Key consideration: a pre-agreed method avoids disputes at the worst possible time -- when someone needs to exit urgently.");
-        }
-
-        DB::table('kr_texts')->insert($texts);
-        if ($this->command) $this->command->info('KR Texts seeded: ' . count($texts));
+        return $texts;
     }
 
-    private function row(string $goalCode, string $questionId, ?string $optionCode, string $title, string $text): array
+    public static function row(string $goalCode, string $questionId, ?string $optionCode, string $title, string $text): array
     {
         return [
             'id' => Str::uuid()->toString(),

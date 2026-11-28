@@ -263,16 +263,22 @@
           </div>
         </div>
 
-        <!-- Want to Invest -- reuses the real property_interests flow -->
+        <!-- Want to Invest -- reuses the real property_interests flow.
+             28 Nov 2026 -- owner's own production report: "interest submitted. does not
+             allow to edit." A pending interest was shown as a plain, un-editable line with
+             no way to change the requested %. Fixed: a pending interest now shows the same
+             editable input, pre-filled, with an "Update Interest" button; only an approved
+             interest (already seated in a real group) stays genuinely locked. -->
         <div v-if="showInterestForm" class="box">
-          <div v-if="property.existing_interest" class="hint">
-            You already have {{ property.existing_interest.status }} interest of {{ property.existing_interest.requested_stake_pct }}% on this property.
+          <div v-if="property.existing_interest?.status === 'approved'" class="hint">
+            You are already a member of this property's group ({{ property.existing_interest.requested_stake_pct }}%).
           </div>
           <template v-else>
-            <div class="box-label">Express Interest — stake %</div>
+            <div class="box-label">{{ property.existing_interest ? 'Update Your Interest — stake %' : 'Express Interest — stake %' }}</div>
+            <div v-if="property.existing_interest" class="hint">Currently pending at {{ property.existing_interest.requested_stake_pct }}% — change below and resubmit.</div>
             <input v-model="interestPct" type="number" min="0.01" max="100" step="0.01" class="input" placeholder="Requested stake %" />
             <div v-if="$page.props.errors?.requested_stake_pct" class="form-error">{{ $page.props.errors.requested_stake_pct }}</div>
-            <button class="btn-primary" @click="submitInterest" :disabled="!interestPct || interestBusy">{{ interestBusy ? 'Submitting…' : 'Submit Interest' }}</button>
+            <button class="btn-primary" @click="submitInterest" :disabled="!interestPct || interestBusy">{{ interestBusy ? 'Submitting…' : (property.existing_interest ? 'Update Interest' : 'Submit Interest') }}</button>
           </template>
         </div>
 
@@ -382,7 +388,7 @@ function pickTab(key) { tab.value = key }
 
 // Want to Invest -- real property_interests flow (PropertyInterestController::store)
 const showInterestForm = ref(false)
-const interestPct = ref('')
+const interestPct = ref(props.property.existing_interest?.status === 'pending' ? props.property.existing_interest.requested_stake_pct : '')
 const interestBusy = ref(false)
 function submitInterest() {
   interestBusy.value = true

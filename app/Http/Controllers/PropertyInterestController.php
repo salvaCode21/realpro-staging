@@ -28,15 +28,27 @@ class PropertyInterestController extends Controller
             ->whereIn('status', ['pending', 'approved'])
             ->first();
 
-        if ($existing) {
+        // 28 Nov 2026 -- CRITICAL, owner's own production report: "interest submitted. does
+        // not allow to edit." Confirmed real: this method's own comment above always claimed
+        // resubmitting updates the existing request, but the actual code just rejected any
+        // resubmission outright with a validation error -- no edit path ever existed. An
+        // ALREADY-APPROVED interest (the member is already seated in a real group) still
+        // correctly cannot be changed here; only a still-pending one can.
+        if ($existing && $existing->status === 'approved') {
             return back()->withErrors([
-                'requested_stake_pct' => $existing->status === 'approved'
-                    ? 'You are already a member of this property\'s group.'
-                    : 'You already have a pending interest request for this property.',
+                'requested_stake_pct' => 'You are already a member of this property\'s group.',
             ]);
         }
 
-        DB::transaction(function () use ($propertyId, $user, $request) {
+        DB::transaction(function () use ($propertyId, $user, $request, $existing) {
+            if ($existing) {
+                DB::table('property_interests')->where('id', $existing->id)->update([
+                    'requested_stake_pct' => $request->requested_stake_pct,
+                    'updated_at'          => now(),
+                ]);
+                return;
+            }
+
             DB::table('property_interests')->insert([
                 'id'                  => Str::uuid()->toString(),
                 'property_id'         => $propertyId,
@@ -54,6 +66,6 @@ class PropertyInterestController extends Controller
         // Properties/Show.vue's own self-submit, but would have yanked Discover.vue's swipe
         // flow away to a different page mid-session once it started calling this same action.
         // back() correctly returns to whichever screen actually submitted.
-        return back()->with('status', 'Interest submitted — awaiting admin approval.');
+        return back()->with('status', $existing ? 'Interest updated — still awaiting admin approval.' : 'Interest submitted — awaiting admin approval.');
     }
 }

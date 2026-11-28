@@ -84,6 +84,15 @@ return new class extends Migration
 
         $questions = require __DIR__ . '/../data/restored_consensus_engine_data.php';
         foreach ($questions as $q) {
+            // 28 Nov 2026 -- DB6 (Early Exit Mechanism) was added to this same data file so
+            // KrTextsSeeder::rowsFor() can generate its kr_texts generically (see that file's
+            // own doc-comment). It must NOT be created here too: DB6 already has its own
+            // dedicated db_questions/options creation migration
+            // (2026_11_27_000006_restore_early_exit_mechanism_as_db6.php), which runs later and
+            // would otherwise collide with this unconditional insert on the unique `code`
+            // constraint -- confirmed live (a fresh install duplicate-key-violated here the
+            // moment DB6 was added to the array, before this guard was added).
+            if ($q['code'] === 'DB6') continue;
             $qid = Str::uuid()->toString();
             DB::table('db_questions')->insert([
                 'id' => $qid,

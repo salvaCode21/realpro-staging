@@ -76,7 +76,7 @@ class VoteController extends Controller
         $finalPropositions = $member ? DB::table('goal_assignments')
             ->where('group_id', $groupId)->where('member_id', $member->id)->where('round', 5)
             ->whereIn('question_id', $questions->pluck('id'))
-            ->get()->map(fn($ga) => ['question_code' => $ga->question_id, 'text' => $ga->kr_text_final])->values()
+            ->get()->map(fn($ga) => ['question_code' => $questions->firstWhere('id', $ga->question_id)['code'] ?? $ga->question_id, 'text' => $ga->kr_text_final])->values()
             : [];
 
         // 26 Nov 2026 -- KR1 (round=1) and KR2 (round=3) GOAL messages were computed and
@@ -95,9 +95,18 @@ class VoteController extends Controller
                 ->whereIn('round', [1, 3])
                 ->whereIn('question_id', $questions->pluck('id'))
                 ->get();
+            // 28 Nov 2026 -- owner's own report: "KR if sent do not show what case KR sent."
+            // The full message text always did show, but which GOAL case (A-G) fired was
+            // buried in that prose, never a separate labeled field -- fixed to surface
+            // goal_code explicitly. question_code was also, separately, a real mislabel
+            // (holding the question's UUID, not its real code like "DB1") -- harmless where
+            // it was only ever used as a Vue :key, but corrected since it's a real bug.
+            $questionsByIdForGoals = $questions->keyBy('id');
             foreach ($goalRows as $ga) {
                 $goalMessages[] = [
-                    'question_code' => $ga->question_id,
+                    'question_code' => $questionsByIdForGoals[$ga->question_id]['code'] ?? $ga->question_id,
+                    'goal_code' => $ga->goal_code,
+                    'goal_label' => $ga->goal_label,
                     'stage' => $ga->round === 1 ? 'KR1' : 'KR2',
                     'text' => $ga->kr_text_final,
                 ];
