@@ -66,8 +66,23 @@ class PolisController extends Controller
         if (!$member && !$user->is_admin) abort(403);
 
         // Generate positions from votes
+        // 26 Nov 2026 -- was hardcoded to codes 'DB1'/'DB2' specifically. Post-24-Nov-
+        // restoration, DB1 is "Financial Commitment" and DB2 is "Ownership Structure" --
+        // different concepts than whatever this was originally plotting (the axis labels
+        // below, "Exit Period Preference"/"Decision Threshold", match neither the old nor
+        // the new DB1/DB2 content -- this screen's axis labeling was already disconnected
+        // from its own plotted questions before the restoration, confirmed by reading both).
+        // Fixed on two fronts: (1) query is now group-scoped + dynamic by sequence, same
+        // pattern as show() just above, instead of a hardcoded, now-meaningless code list;
+        // (2) axis labels are now built from whichever 2 questions are actually plotted,
+        // never a disconnected placeholder string.
         $members = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->get();
-        $questions = DB::table('db_questions')->whereIn('code', ['DB1', 'DB2'])->orderBy('sequence')->get();
+        $questions = DB::table('db_questions')
+            ->where('basket', 'DB')
+            ->where(function ($q) use ($groupId) {
+                $q->whereNull('group_id')->orWhere('group_id', $groupId);
+            })
+            ->orderBy('sequence')->limit(2)->get();
 
         $dots = [];
         $colors = ['#00f5d4', '#00f5d4', '#00f5d4', '#f59e0b', '#7c3aed'];
@@ -115,15 +130,27 @@ class PolisController extends Controller
             ];
         }
 
+        $axisLabel = function ($question) {
+            if (!$question) return ['label' => '', 'high' => '', 'low' => ''];
+            $options = DB::table('options')->where('question_id', $question->id)->orderBy('deviance_score')->get();
+            return [
+                'label' => $question->label,
+                'high'  => $options->last()->display_name ?? '',
+                'low'   => $options->first()->display_name ?? '',
+            ];
+        };
+        $xAxis = $axisLabel($questions[0] ?? null);
+        $yAxis = $axisLabel($questions[1] ?? null);
+
         return Inertia::render('PositionMap', [
             'groupId'         => $groupId,
             'memberPositions' => $dots,
-            'xLabel'          => 'Exit Period Preference',
-            'yLabel'          => 'Decision Threshold',
-            'xHighLabel'      => 'Long',
-            'xLowLabel'       => 'Short',
-            'yHighLabel'      => 'Strict',
-            'yLowLabel'       => 'Open',
+            'xLabel'          => $xAxis['label'],
+            'yLabel'          => $yAxis['label'],
+            'xHighLabel'      => $xAxis['high'],
+            'xLowLabel'       => $xAxis['low'],
+            'yHighLabel'      => $yAxis['high'],
+            'yLowLabel'       => $yAxis['low'],
         ]);
     }
 

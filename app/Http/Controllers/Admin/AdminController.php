@@ -79,7 +79,108 @@ class AdminController extends Controller
         });
         $krTexts = DB::table('kr_texts')->orderBy('goal_code')->get(['id','goal_code','title','template_text','send_count','move_count','admin_notes']);
         $propertyLinks = DB::table('property_links')->whereNull('group_id')->orWhere('group_id',$id)->get();
-        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null]);
+
+        // 27 Nov 2026 -- owner's correction on the xlsx audit (Files 1's "Buyer Profile" /
+        // "Consensus Dashboard" sheets): generic, live-computed admin dashboards, not hardcoded
+        // per-group content. buyerProfile uses the shared ConsensusEngineService method so this
+        // page and any future caller can never disagree on the numbers.
+        $engine = new \App\Services\ConsensusEngineService();
+        $buyerProfile = $engine->buyerAlignmentProfile($id);
+        $activeMembers = DB::table('group_members')->where('group_id', $id)->where('status', 'active')->get();
+        $consensusDashboard = collect(\App\Services\ConsensusEngineService::BASKETS)
+            ->flatMap(fn($basket) => $engine->questionsForBasket($id, $basket))
+            ->map(function ($question) use ($engine, $id, $activeMembers) {
+                $tally = $engine->tally($id, $question);
+                $votedMemberIds = DB::table('votes')->where('group_id', $id)->where('question_id', $question->id)
+                    ->where('is_current', true)->pluck('member_id')->all();
+                $nonRespondentLabels = $activeMembers->whereNotIn('id', $votedMemberIds)->pluck('anonymous_label')->all();
+                $pivot = $engine->pivotStatus($tally);
+                $status = $engine->consensusStatus($tally, $question);
+                return [
+                    'code' => $question->code,
+                    'label' => $question->label,
+                    'basket' => $question->basket,
+                    'anchor_pct' => $tally['anchor_pct'],
+                    'majority_pct' => $tally['majority_pct'],
+                    'threshold' => $question->consensus_threshold,
+                    'status' => $status,
+                    'kr_level' => $engine->krLevel($status),
+                    'pivot_type' => $pivot['type'],
+                    'pivot_basis' => $pivot['basis'],
+                    'blocking_buyers' => implode(', ', array_column($tally['non_anchor_voters'], 'label')),
+                    'action' => $engine->recommendedAction($tally, $question, $activeMembers->count(), $nonRespondentLabels),
+                ];
+            })->values();
+        $statusSummary = $engine->statusSummary($id);
+
+        // 27 Nov 2026 -- File 2's "Reserve List Template" sheet, admin half: the only piece
+        // that was ever missing was giving admin a real action to reinstate a ready member --
+        // the member's own live view (VoterController::reserveList()) already existed.
+        $reserveListMembers = DB::table('group_members')->where('group_id', $id)->where('status', 'reserve_list')->get()
+            ->map(function ($m) use ($id) {
+                $wlq = json_decode($m->waiting_list_questions ?? '[]', true);
+                $items = collect($wlq)->map(function ($qid) use ($id) {
+                    $q = DB::table('db_questions')->where('id', $qid)->first();
+                    if (!$q) return null;
+                    $anchor = DB::table('options')->where('question_id', $qid)->where('is_anchor', true)->first();
+                    return ['question_id' => $qid, 'question_code' => $q->code, 'question_label' => $q->label,
+                        'anchor_option_id' => $anchor?->id, 'anchor_option_name' => $anchor?->display_name];
+                })->filter()->values();
+                return ['member_id' => $m->id, 'label' => $m->anonymous_label, 'stake_pct' => $m->stake_pct, 'items' => $items];
+            })->filter(fn($r) => $r['items']->isNotEmpty())->values();
+
+        // 27 Nov 2026 -- File 2's "BATNA Status -- Current Group" sheet, Column J ("Reserve
+        // List Risk"): owner's own framing is that this forecast is real-time information for
+        // admin to act on, not just a post-mortem -- so it's computed live whenever the group is
+        // in 'maq' (the only stage with a real forced-reservation deadline to forecast against),
+        // via the exact same shared method CheckMaqWindow itself calls at the deadline.
+        $reserveListRiskForecast = $group->status === 'maq' ? $engine->reserveListRiskForecast($id) : [];
+
+        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null,'buyer_profile'=>$buyerProfile,'consensus_dashboard'=>$consensusDashboard,'status_summary'=>$statusSummary,'reserve_list_members'=>$reserveListMembers,'reserve_list_risk_forecast'=>$reserveListRiskForecast]);
+    }
+
+    /**
+     * 27 Nov 2026 -- File 2's "Reserve List Template" sheet, the one real missing piece: the
+     * member's own live "I'm ready to rejoin" signal already happens informally in group chat
+     * (the sheet's own "no additional paperwork needed" framing) -- what never existed was any
+     * action, member- or admin-facing, that actually moved a reserve_list row back to active,
+     * updated their vote, and recalculated consensus. Admin-driven here (matching the sheet's
+     * own "Admin updates your vote" step), defaulting the option to the question's own current
+     * anchor (what a member "agreeing with the current majority/anchor" means), but accepting
+     * any valid option_id so admin can record exactly what the member actually agreed to.
+     */
+    public function reinstateFromReserveList(Request $request, $groupId)
+    {
+        $this->requireAdmin();
+        $request->validate(['member_id' => 'required|uuid', 'question_id' => 'required|uuid', 'option_id' => 'required|uuid']);
+
+        $member = DB::table('group_members')->where('id', $request->member_id)->where('group_id', $groupId)->first();
+        if (!$member || $member->status !== 'reserve_list') abort(422, 'Member is not on the Reserve List.');
+
+        $option = DB::table('options')->where('id', $request->option_id)->where('question_id', $request->question_id)->first();
+        if (!$option) abort(422, 'Option does not belong to this question.');
+
+        DB::transaction(function () use ($request, $groupId, $member, $option) {
+            $maxRound = (int) DB::table('votes')->where('group_id', $groupId)->where('member_id', $member->id)
+                ->where('question_id', $request->question_id)->max('round');
+            DB::table('votes')->where('group_id', $groupId)->where('member_id', $member->id)
+                ->where('question_id', $request->question_id)->update(['is_current' => false, 'updated_at' => now()]);
+            DB::table('votes')->insert([
+                'id' => Str::uuid()->toString(), 'group_id' => $groupId, 'member_id' => $member->id,
+                'question_id' => $request->question_id, 'option_id' => $option->id, 'round' => $maxRound + 1,
+                'is_current' => true, 'deviance_score' => $option->deviance_score, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->recordVoteHistory($groupId, $member->id, null, $maxRound + 1, $option->code, 'reserve_list_rejoin', $option->code);
+
+            $wlq = array_values(array_diff(json_decode($member->waiting_list_questions ?? '[]', true), [$request->question_id]));
+            $update = ['waiting_list_questions' => json_encode($wlq), 'updated_at' => now()];
+            if (empty($wlq)) $update['status'] = 'active';
+            DB::table('group_members')->where('id', $member->id)->update($update);
+        });
+
+        \App\Jobs\RecalculateConsensus::dispatch($groupId, 1, 'DB');
+
+        return back()->with('status', "{$member->anonymous_label} reinstated on this question and consensus recalculated.");
     }
 
     public function createGroup()
@@ -557,8 +658,12 @@ class AdminController extends Controller
     public function triggerLlp($id)
     {
         $this->requireAdmin();
+        // 26 Nov 2026 -- was "LLP-SPV formation triggered" unconditionally. DB2 (Ownership
+        // Structure, post-24-Nov-restoration) can resolve to several real options (LLP, "Any
+        // other", Individual, Co-ownership, 100% self-ownership), not only LLP-SPV -- that
+        // name is leftover from the pre-restoration question this status was written against.
         DB::table('groups')->where('id',$id)->update(['status'=>'llp_formation','updated_at'=>now()]);
-        return back()->with('status','LLP-SPV formation triggered');
+        return back()->with('status','Entity formation triggered');
     }
 
     public function activatePayment($id)

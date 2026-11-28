@@ -79,12 +79,42 @@ class VoteController extends Controller
             ->get()->map(fn($ga) => ['question_code' => $ga->question_id, 'text' => $ga->kr_text_final])->values()
             : [];
 
+        // 26 Nov 2026 -- KR1 (round=1) and KR2 (round=3) GOAL messages were computed and
+        // stored but never shown to the member anywhere: the intended channel
+        // (goal_assignments.dispatch_channel, default 'whatsapp') was never actually wired
+        // up (SendKrTexts.php's own "WhatsApp API dispatch goes here when connected" was
+        // never built), and no in-app screen read these two rounds the way BATNA/MAQ's own
+        // dedicated pages already do. Surfaced here on the same vote page, same banner
+        // pattern as the round=5 Final Proposition above, labeled by stage so a member can
+        // tell a KR1 message from a KR2 one. Marked dispatched_at here -- the in-app view is
+        // now the real delivery event, since no external channel exists.
+        $goalMessages = [];
+        if ($member) {
+            $goalRows = DB::table('goal_assignments')
+                ->where('group_id', $groupId)->where('member_id', $member->id)
+                ->whereIn('round', [1, 3])
+                ->whereIn('question_id', $questions->pluck('id'))
+                ->get();
+            foreach ($goalRows as $ga) {
+                $goalMessages[] = [
+                    'question_code' => $ga->question_id,
+                    'stage' => $ga->round === 1 ? 'KR1' : 'KR2',
+                    'text' => $ga->kr_text_final,
+                ];
+            }
+            DB::table('goal_assignments')
+                ->whereIn('id', $goalRows->pluck('id'))
+                ->where('dispatched', false)
+                ->update(['dispatched' => true, 'dispatched_at' => now(), 'updated_at' => now()]);
+        }
+
         return Inertia::render('Vote', [
             'groupId'  => $groupId,
             'basket'   => $basket,
             'memberId' => $member->id ?? null,
             'questions' => $questions,
             'finalPropositions' => $finalPropositions,
+            'goalMessages' => $goalMessages,
         ]);
     }
 

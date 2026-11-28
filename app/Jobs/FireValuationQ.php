@@ -20,11 +20,20 @@ class FireValuationQ implements ShouldQueue
         // status, set to 'resolved'). Same bug class already found and
         // fixed in GenerateAccordCard.php on 12 Oct -- this job had it too,
         // just never dispatched before now so it never surfaced.
-        $db2Id = DB::table("db_questions")->where("code","DB2")->value("id");
-        $db3Id = DB::table("db_questions")->where("code","DB3")->value("id");
-        $db2Resolved = DB::table("group_consensus")->where("group_id",$this->groupId)->where("question_id",$db2Id)->where("status","resolved")->exists();
-        $db3Resolved = DB::table("group_consensus")->where("group_id",$this->groupId)->where("question_id",$db3Id)->where("status","resolved")->exists();
-        if (!$db2Resolved || !$db3Resolved) { Log::warning("DB2/DB3 not resolved for group {$this->groupId}"); return; }
+        //
+        // Fixed again 27 Nov 2026 -- the check above still only ever looked at DB2/DB3, stale
+        // since the 24 Nov restoration made the real DB basket 5 questions (DB1-DB5). Every
+        // caller that pre-checks (StakeFillController) already uses the generic all-5 check, but
+        // AdminController::triggerValuation() (the admin manual-trigger route) does NOT pre-check
+        // at all -- it relies entirely on this job's own internal gate. With the stale DB2/DB3-
+        // only check, a group with DB2+DB3 resolved but DB1/DB4/DB5 still open would have been
+        // incorrectly allowed into the Valuation stage, skipping 1-3 still-unresolved deal-
+        // breaker questions. Fixed to the same canonical, generic check StakeFillController now
+        // delegates to -- one source of truth, not two that can silently drift apart again.
+        if (!(new \App\Services\ConsensusEngineService())->allQuestionsResolved($this->groupId, 'DB')) {
+            Log::warning("Not every DB question is resolved yet for group {$this->groupId} -- Valuation Q not fired");
+            return;
+        }
         DB::table("groups")->where("id",$this->groupId)->update(["status"=>"valuation","updated_at"=>now()]);
         Log::info("Valuation Q triggered for group {$this->groupId}");
     }

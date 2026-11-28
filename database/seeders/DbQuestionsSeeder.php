@@ -6,9 +6,22 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+// 26 Nov 2026 -- retired. Seeded the old 3-question scheme (DB1=Ownership Structure anchor
+// 'c', DB2=Early Exit Mechanism, DB3=Distress Exit Mechanism) directly into db_questions,
+// which has a UNIQUE constraint on `code` -- running this against a database that has already
+// been through the 24 Nov 2026 restoration (migration 2026_11_24_000001, which inserts the
+// real 5-question DB basket directly, not via a seeder) would crash on a duplicate-key
+// violation; run first on a brand-new database, it would seed the wrong scheme entirely with
+// nothing in this session's build ever applying. The real question catalog now comes from
+// that migration -- nothing new needs seeding here.
 class DbQuestionsSeeder extends Seeder
 {
     public function run(): void
+    {
+        if ($this->command) $this->command->info('DbQuestionsSeeder retired -- the real DB basket is seeded by migration 2026_11_24_000001_restore_original_consensus_engine.php, not this seeder.');
+    }
+
+    private function unused_legacyRun(): void
     {
         $questions = [
             [

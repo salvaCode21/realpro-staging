@@ -37,7 +37,10 @@ trait ComputesNextAction
             'purchase_vote' => ['label' => 'Cast Purchase Vote →', 'url' => "/groups/{$groupId}/purchase-vote", 'btn' => true],
             'seller_discussion' => ['label' => 'Deal Negotiation — Open Group Chat →', 'url' => "/groups/{$groupId}/chat", 'btn' => true],
             'communications'=> ['label' => 'Group Communications in progress', 'url' => null, 'btn' => false],
-            'llp_formation' => ['label' => 'LLP-SPV Formation in progress', 'url' => null, 'btn' => false],
+            // 26 Nov 2026 -- was "LLP-SPV Formation in progress", leftover wording from the
+            // pre-restoration question this status was written against -- see
+            // AdminController::triggerLlp()'s own matching fix.
+            'llp_formation' => ['label' => 'Entity Formation in progress', 'url' => null, 'btn' => false],
             'agreement'     => ['label' => 'Agreement and Payment →', 'url' => null, 'btn' => false],
             'complete'      => ['label' => 'View Accord Card →', 'url' => "/groups/{$groupId}/accord", 'btn' => true],
             default         => ['label' => 'Next step coming soon', 'url' => null, 'btn' => false],

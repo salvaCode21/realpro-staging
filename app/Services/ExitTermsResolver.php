@@ -5,8 +5,22 @@ namespace App\Services;
 // "Exit Your Investment" -- 26 Oct 2026, penalty direction CORRECTED 26 Oct 2026.
 //
 // Derives the applicable sale channel + net-proceeds terms for a member exiting their stake,
-// from the group's own resolved DB2 (Early Exit Mechanism) and DB3 (Distress Exit Mechanism)
+// from the group's own resolved DB6 (Early Exit Mechanism) and DB3 (Distress Exit Mechanism)
 // answers.
+//
+// CORRECTED AGAIN 27 Nov 2026 -- this file's channel question was built against question code
+// "DB2" on 26 Oct 2026, back when DB2 really was "Early Exit Mechanism" (the pre-restoration
+// 3-question set). The 24 Nov 2026 restoration replaced DB1-3 wholesale with a different,
+// later-authoritative 5-question basket in which DB2 now means "Ownership Structure" -- and no
+// code in the restored basket carried the channel-governing question forward at all. Confirmed
+// real by re-reading group_consensus for DB2 after the restoration: it returns an Ownership-
+// Structure option code ('i'/'ii'/'x'/'ix'/'vii'/'d'), which this file's old DB2_CHANNELS map
+// (keyed 'a'-'e') would never match -- silently returning "Unknown DB2 option" and, worse,
+// $priceGoverned=false for every real case, meaning DB3's penalty was always skipped regardless
+// of the group's real channel answer. Owner's direct decision: restore the channel question as
+// a genuine 6th DB-basket item (migration 2026_11_27_000006) rather than drop the channel axis.
+// The real option content below (letters, deviance scores, anchor) is unchanged from the
+// original 26 Oct 2026 build -- only the question code it's read against moved, DB2 -> DB6.
 //
 // CORRECTION, owner's own words, final and definitive after two earlier wrong readings in this
 // same build: "if there is a penalty because of triggering sale... that amount is set off
@@ -27,7 +41,7 @@ namespace App\Services;
 // to that final framing specifically, not to a literal re-reading of the xlsx text, which the
 // owner's correction explicitly overrides for this mechanism.
 //
-// Real DB2 (Early Exit Mechanism) options, anchor = (b) -- governs the sale CHANNEL/sequence,
+// Real DB6 (Early Exit Mechanism) options, anchor = (b) -- governs the sale CHANNEL/sequence,
 // never the price:
 //   a) ROFR to group members first, then Platform. Rate "per Consensus Agreement" -- DB3's
 //      resolved net-proceeds rule governs.
@@ -53,7 +67,7 @@ namespace App\Services;
 //      so no computed penalty/multiplier either.
 class ExitTermsResolver
 {
-    private const DB2_CHANNELS = [
+    private const CHANNELS = [
         'a' => 'ROFR to group members first, then Platform (rate per Consensus Agreement)',
         'b' => 'Open market + Platform + all platforms (pre-agreed valuation mechanism)',
         'c' => 'Open for sale -- no penalty/reduction mechanism (DB3 is moot)',
@@ -93,23 +107,24 @@ class ExitTermsResolver
     private const NO_PENALTY_LABEL = 'No penalty -- you net the full agreed value for your stake.';
 
     /**
-     * Resolve the channel + net-proceeds rule for a given DB2/DB3 combination.
-     * Pure function of the two codes -- covers all 25 real combinations, not just one example.
+     * Resolve the channel + net-proceeds rule for a given DB6 (channel)/DB3 (penalty)
+     * combination. Pure function of the two codes -- covers all 25 real combinations, not just
+     * one example.
      */
-    public function resolve(string $db2Code, string $db3Code): array
+    public function resolve(string $channelCode, string $db3Code): array
     {
-        $channelLabel = self::DB2_CHANNELS[$db2Code] ?? 'Unknown DB2 option';
-        $priceGoverned = in_array($db2Code, ['a', 'b'], true);
+        $channelLabel = self::CHANNELS[$channelCode] ?? 'Unknown channel option';
+        $priceGoverned = in_array($channelCode, ['a', 'b'], true);
 
         if (!$priceGoverned) {
             return [
-                'db2_option_code' => $db2Code,
+                'channel_option_code' => $channelCode,
                 'db3_option_code' => $db3Code,
                 'channel_label' => $channelLabel,
                 'price_governed_by_db3' => false,
                 'buyer_price_label' => self::BUYER_PRICE_LABEL,
                 'seller_net_rule' => 'no_penalty',
-                'seller_net_label' => self::NO_PENALTY_LABEL." DB2({$db2Code})'s own channel explicitly rules out any penalty provision.",
+                'seller_net_label' => self::NO_PENALTY_LABEL." Channel({$channelCode})'s own terms explicitly rule out any penalty provision.",
                 'seller_net_multiplier' => 1.0,
             ];
         }
@@ -117,7 +132,7 @@ class ExitTermsResolver
         $rule = self::DB3_RULES[$db3Code] ?? ['rule' => 'unknown', 'seller_net_multiplier' => null, 'seller_net_label' => 'Unknown DB3 option'];
 
         return [
-            'db2_option_code' => $db2Code,
+            'channel_option_code' => $channelCode,
             'db3_option_code' => $db3Code,
             'channel_label' => $channelLabel,
             'price_governed_by_db3' => true,
@@ -132,9 +147,9 @@ class ExitTermsResolver
     public function fullMatrix(): array
     {
         $matrix = [];
-        foreach (array_keys(self::DB2_CHANNELS) as $db2) {
+        foreach (array_keys(self::CHANNELS) as $channel) {
             foreach (array_keys(self::DB3_RULES) as $db3) {
-                $matrix["{$db2}x{$db3}"] = $this->resolve($db2, $db3);
+                $matrix["{$channel}x{$db3}"] = $this->resolve($channel, $db3);
             }
         }
         return $matrix;

@@ -53,7 +53,7 @@
 <table>
   <tr><th>Member</th><td>{{ $exitingLabel }} ({{ $exitingName }})</td></tr>
   <tr><th>Stake Exited</th><td>{{ $exit->stake_pct }}%</td></tr>
-  <tr><th>Exit Channel (DB2)</th><td>{{ $exit->channel_label }}</td></tr>
+  <tr><th>Exit Channel (DB6)</th><td>{{ $exit->channel_label }}</td></tr>
   <tr><th>Net-Proceeds Rule (DB3)</th><td>{{ $exit->seller_net_label }}</td></tr>
   <tr><th>Agreed Value (100% of this stake)</th><td>{{ $exit->agreed_value_inr !== null ? '₹' . number_format($exit->agreed_value_inr, 2) : '-' }}</td></tr>
   <tr><th>Exiting Member Nets</th><td>{{ $exit->seller_net_inr !== null ? '₹' . number_format($exit->seller_net_inr, 2) : '-' }}</td></tr>

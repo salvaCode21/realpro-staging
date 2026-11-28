@@ -20,7 +20,20 @@ class ImportKrData extends Command
     protected $signature = "import:kr-data";
     protected $description = "Import KR questions options and GOAL texts from xlsx directly into PostgreSQL";
 
+    // 26 Nov 2026 -- retired. This command deleted and rebuilt the ENTIRE db_questions/
+    // options/kr_texts/option_values/option_value_map/votes catalog from the old 3-question
+    // scheme (DB1=Ownership Structure, DB2=Early Exit Mechanism, DB3=Distress Exit Mechanism).
+    // The 24 Nov 2026 restoration replaced that catalog with the real, verified-live 5-question
+    // DB basket -- running this command today would have silently wiped it and every group's
+    // votes with it, putting the old scheme back. Fully superseded by database/data/
+    // restored_consensus_engine_data.php + KrTextsSeeder.php -- nothing new needs building here.
     public function handle()
+    {
+        $this->error("This import is retired -- the question/option/KR-text catalog is now seeded by the 24 Nov 2026 restoration (database/data/restored_consensus_engine_data.php), not this xlsx. Running it would have deleted the live 5-question catalog and every group's votes with it.");
+        return 1;
+    }
+
+    private function unused_legacyImport()
     {
         $file = storage_path("data-files/Full_KR2_GOAL_Engine_Complete.xlsx");
         if (!file_exists($file)) { $this->error("File not found: $file"); return 1; }

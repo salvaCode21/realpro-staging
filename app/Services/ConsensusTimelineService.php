@@ -144,6 +144,18 @@ class ConsensusTimelineService
             $driver = $engine->driverDecision($t);
             $anchorOption = $t['anchor_option'];
 
+            // 27 Nov 2026 -- mirrors FireGoalEngine.php's own fix, same rationale, status-driven.
+            $status = $engine->consensusStatus($t, $question);
+            if ($status === 'INDETERMINATE') {
+                $this->notifyGroup($groupId, $engine->clarificationNeededMessage($question, $anchorOption));
+            } elseif ($status === 'DEAL-BLOCKED') {
+                $this->notifyGroup($groupId, $engine->dealBreakerAlertMessage($question, $anchorOption));
+            } elseif ($status === 'DIVERGENT') {
+                $this->notifyGroup($groupId, $engine->divergenceAlertMessage($question, $t, $anchorOption));
+            } elseif ($status === 'KR ACTIVE') {
+                $this->notifyGroup($groupId, $engine->factualComparisonNoticeMessage($question, $anchorOption));
+            }
+
             $groupVotesSummary = $votes->map(function ($v) use ($members, $allOptions) {
                 $m = $members->firstWhere("id", $v->member_id);
                 $opt = $allOptions[$v->option_id] ?? null;
@@ -161,11 +173,8 @@ class ConsensusTimelineService
 
                 if ($question->basket === 'DB' && $question->label === 'Ownership Structure' && $voterCode === "d") {
                     $goalCode = "D";
-                    $krText = DB::table("kr_texts")->where("goal_code", "D")->where("is_active", true)->first();
-                    $personalised = "NEW GROUP OFFER — you voted 100% self-ownership on Ownership Structure.\n\n"
-                        . "(A) We can create a new group with you as the founding member — you hold 100% or invite co-buyers from your own network. Visit /form-group/new to start this.\n"
-                        . "(B) You remain in this group. The group's chosen structure ring-fences your share — your management rights stay proportional to your stake; other partners cannot override your decisions within your own ownership percentage.\n\n"
-                        . "Both run in parallel. Platform participation is never closed — you can dissolve a new group and rejoin this one at any time, stake permitting.";
+                    $krText = $engine->selectKrText("D", $question->id, $voterCode);
+                    $personalised = $engine->selfOwnershipNewGroupMessage();
                     DB::table("goal_assignments")->updateOrInsert(
                         ["group_id" => $groupId, "member_id" => $member->id, "question_id" => $question->id, "round" => $round],
                         ["id" => Str::uuid()->toString(), "goal_code" => $goalCode, "goal_label" => "Self-Ownership — New Group Offer", "kr_text_id" => $krText?->id, "kr_text_final" => $personalised, "dispatched" => false, "voter_moved_after" => null, "created_at" => now(), "updated_at" => now()]
@@ -179,7 +188,7 @@ class ConsensusTimelineService
                 if ($voterOption?->is_anchor) {
                     $goalCode = "E";
                     if ($t['majority_is_anchor'] && $t['majority_pct'] >= 40) {
-                        $combinedNote = "You are also with the majority of this group ({$t['majority_pct']}%). Your position is both the most popular AND the most efficient choice. Staying here grows consensus fastest.";
+                        $combinedNote = "You are also with the majority of this group ({$t['majority_pct']}%). Your position is both the most popular AND the most efficient choice. Staying here grows consensus fastest — every other voter moving to anchor joins your position, not a different one.";
                     }
                 } elseif ($this->kr2HasNegativeMovement($groupId, $member->id, $question->id, $voterDev, $round)) {
                     $goalCode = "F";
@@ -193,7 +202,7 @@ class ConsensusTimelineService
                     $goalCode = "A";
                 }
 
-                $krText = DB::table("kr_texts")->where("goal_code", $goalCode)->where("is_active", true)->first();
+                $krText = $engine->selectKrText($goalCode, $question->id, $voterCode);
                 if (!$krText) { Log::warning("No KR text for GOAL-$goalCode [KR2]"); continue; }
 
                 $stakeInr = ($member->stake_pct / 100) * ($group->property_cost ?? 0);
@@ -210,6 +219,28 @@ class ConsensusTimelineService
                 }
                 if ($combinedNote) {
                     $personalised .= "\n\n" . $combinedNote;
+                }
+                // 27 Nov 2026 -- System Corrections #3/#4, mirrored from FireGoalEngine.php so
+                // KR2 carries the same GOAL-B comparison / GOAL-V valuation-resolution content
+                // KR1 does. GOAL-B now delegates to the universal comparisonTable() generator
+                // (owner's own correction on the xlsx audit) instead of a one-sided paragraph.
+                if ($goalCode === "B" && $voterOption && $anchorOption) {
+                    $personalised .= "\n\n" . $engine->comparisonTable($voterOption, $anchorOption);
+                    $personalised .= $question->basket === 'DB'
+                        ? "\n\nIf you maintain this position after this KR, a DB-block notification will be issued to all buyers."
+                        : "\n\nNote: if you maintain this position and anchor stake stays below {$question->consensus_threshold}%, stake rebalancing or pool expansion review will be triggered.";
+                }
+                // 27 Nov 2026 -- same fix as FireGoalEngine.php's own KR1 copy: was gated to
+                // goalCode E/F only, confirmed too narrow by File 8's audit. Fires on the
+                // concern text itself now, regardless of goalCode.
+                $mentionsValuation = fn($s) => $s && str_contains(mb_strtolower($s), 'valuation');
+                if ($mentionsValuation($memberVote->concern_text ?? null) || $mentionsValuation($anchorOption?->description)) {
+                    $personalised .= "\n\nGOAL-V RESOLUTION — Valuation Concern Addressed\n\n"
+                        . "Valuation complexity is a real concern. Here is how the platform resolves it:\n"
+                        . "(1) Agreed Upfront Formula: Stamp Duty Circle Rate + annual appreciation % (e.g. 8% per year held) = simple, verifiable, public data.\n"
+                        . "(2) Obligation Continuity: Exit seller continues paying maintenance obligations until valuation is finalised — protects remaining members from cost burden.\n"
+                        . "(3) Platform as Reference: Platform records each year's agreed valuation benchmark. No ad-hoc negotiation at time of exit.\n\n"
+                        . "This resolves the concern without changing the anchor option.";
                 }
                 if ($cosine['label'] && count($t['non_anchor_voters']) > 1) {
                     $personalised .= "\n\n[Engine note — not shown to other voters: {$cosine['label']}, driver={$driver['driver']}]";
@@ -245,6 +276,7 @@ class ConsensusTimelineService
         $engine = new ConsensusEngineService();
         $members = DB::table("group_members")->where("group_id", $groupId)->where("status", "active")->get();
         $questions = $engine->questionsForBasket($groupId, 'DB');
+        $tieBroadcastSent = [];
         foreach ($members as $member) {
             foreach ($questions as $question) {
                 $kr1Vote = DB::table("votes")->where("group_id", $groupId)->where("member_id", $member->id)->where("question_id", $question->id)->where("round", 1)->where("is_current", true)->first();
@@ -252,9 +284,40 @@ class ConsensusTimelineService
 
                 $latestVote = DB::table("votes")->where("group_id", $groupId)->where("member_id", $member->id)->where("question_id", $question->id)->where("is_current", true)->orderByDesc("round")->first();
                 $currentOption = DB::table("options")->where("id", $latestVote->option_id)->first();
-                if ($currentOption?->is_anchor) continue;
+                $voterCode = $currentOption->code ?? "";
 
                 $t = $engine->tally($groupId, $question);
+
+                // 27 Nov 2026 -- Rule 1-E's tie-break broadcast, once per question per firing
+                // (not once per member) -- the loop here is member-outer/question-inner, so a
+                // local seen-set is used rather than restructuring the whole method.
+                if ($engine->driverDecision($t)['driver'] === 'TIE_BROADCAST' && empty($tieBroadcastSent[$question->id])) {
+                    $this->notifyGroup($groupId, $engine->tieBreakBroadcastMessage($question, $t));
+                    $tieBroadcastSent[$question->id] = true;
+                }
+
+                // 27 Nov 2026 -- SP-01: a self-ownership voter gets the New Group reinforcement
+                // at BATNA too (File 2's own V3 BATNA package shows this exact content), not a
+                // generic "move to anchor" push that makes no sense for their actual position.
+                if ($question->basket === 'DB' && $question->label === 'Ownership Structure' && $voterCode === 'd') {
+                    DB::table("goal_assignments")->updateOrInsert(
+                        ["group_id" => $groupId, "member_id" => $member->id, "question_id" => $question->id, "round" => 2],
+                        ["id" => Str::uuid()->toString(), "goal_code" => "BATNA", "goal_label" => "BATNA — Self-Ownership Reinforcement", "kr_text_id" => null, "kr_text_final" => "BATNA — FINAL DIALOGUE on {$question->label}\n\n" . $engine->selfOwnershipNewGroupMessage(), "batna_target" => null, "batna_target_option_id" => null, "dispatched" => false, "voter_moved_after" => null, "created_at" => now(), "updated_at" => now()]
+                    );
+                    continue;
+                }
+
+                // 27 Nov 2026 -- an anchor-aligned voter is no longer silently skipped: File 2's
+                // own V1-V5 BATNA packages always send a brief explicit "hold position" line
+                // even to voters who need no change, rather than nothing at all.
+                if ($currentOption?->is_anchor) {
+                    DB::table("goal_assignments")->updateOrInsert(
+                        ["group_id" => $groupId, "member_id" => $member->id, "question_id" => $question->id, "round" => 2],
+                        ["id" => Str::uuid()->toString(), "goal_code" => "BATNA", "goal_label" => "BATNA — Hold Position", "kr_text_id" => null, "kr_text_final" => "BATNA — FINAL DIALOGUE on {$question->label}\n\nYour current position ({$currentOption->display_name}) is at the anchor/target. No change needed. Please hold through the BATNA round.", "batna_target" => 'anchor', "batna_target_option_id" => $currentOption->id, "dispatched" => false, "voter_moved_after" => null, "created_at" => now(), "updated_at" => now()]
+                    );
+                    continue;
+                }
+
                 $target = $engine->batnaTarget($t);
                 $targetOption = $target === 'anchor'
                     ? $t['anchor_option']
@@ -265,12 +328,38 @@ class ConsensusTimelineService
                     ->whereIn('round', [1, 3])->pluck('kr_text_final');
                 $bundle = $priorGoals->filter()->unique()->implode("\n\n---\n\n");
 
+                // 27 Nov 2026 -- owner's correction, "BATNA Engine — Rules" Row 8 (Rule 1-C):
+                // when BATNA targets anchor but the real majority sits at a DIFFERENT option
+                // (gap<=30 but majority_is_anchor is false), the message must explicitly
+                // acknowledge that majority and explain why anchor is still the target -- not
+                // just state the anchor target as if no majority existed elsewhere. Applied
+                // whenever target='anchor' and !majority_is_anchor, regardless of gap size
+                // (Row 7's own worked example also has majority at a different, non-anchor
+                // option -- nothing there forbids mentioning it too, so this is a safe superset
+                // of both rows, not an invented split between their two gap sizes).
+                $majorityAck = ($target === 'anchor' && !$t['majority_is_anchor'] && $t['majority_option_id'])
+                    ? "\n\nNote: the current majority ({$t['majority_pct']}% weighted) is at a DIFFERENT option, not the anchor. The anchor remains the recommended target because it is the group's efficiency standard, not because it already has the most votes — moving to anchor is still the fastest real path to full consensus."
+                    : "";
+
+                // 27 Nov 2026 -- Rule 5's "explanatory notes" requirement, built generically:
+                // reuses the exact same options.comparison_points data GOAL-B's comparisonTable()
+                // already reads, so wherever that content exists (DB1-3 so far) BATNA's own
+                // "explanatory notes" section is never a separate, second content source to keep
+                // in sync -- one populated field, read by both GOAL-B and BATNA.
+                $explanatoryNotes = $targetOption ? "\n\n--- Explanatory notes ---\n\n" . $engine->comparisonTable($currentOption, $targetOption) : "";
+
                 $batnaText = "BATNA — FINAL DIALOGUE on {$question->label}\n\n"
                     . "Your current position: {$currentOption->display_name}\n"
                     . ($target === 'anchor'
-                        ? "Group anchor: {$targetOption?->display_name}\n\nThe group's position is close enough to the anchor that moving there is still the clearest path to consensus."
+                        ? "Group anchor: {$targetOption?->display_name}\n\nThe group's position is close enough to the anchor that moving there is still the clearest path to consensus." . $majorityAck
                         : "Group's real direction: {$targetOption?->display_name} ({$t['majority_pct']}% weighted)\n\nThe group's actual direction has moved past the original anchor option. Rather than ask you to move to a position the group itself has moved away from, this asks whether you can accept the group's real direction instead.")
-                    . "\n\nIMPORTANT — PLEASE READ BEFORE YOUR BATNA RESPONSE: this is the final consensus dialogue round before the group moves to decision. If you do not move your vote toward the target above, you will be placed on the Reserve List for this question. This is never a permanent exit — you may rejoin at any time by confirming agreement with the current consensus."
+                    . $explanatoryNotes
+                    // 27 Nov 2026 -- this warning is verbatim from the owner's real source file
+                    // (BATNA_Complete_Package_2.xlsx, "BATNA Engine — Rules" sheet, Rule 6 --
+                    // marked there as "exact language", not a paraphrase). The previous version
+                    // was a short paraphrase that dropped the 3 specific consequences, the
+                    // "not a penalty" framing, and the closing instruction -- replaced in full.
+                    . "\n\nIMPORTANT — PLEASE READ BEFORE YOUR BATNA RESPONSE:\n\nThis is the final consensus dialogue round before the group moves to decision.\n\nIf you do not move your vote toward the group's majority/anchor position in this BATNA round, you will be placed on the Reserve List of Buyers. This means:\n→ You will not participate in the property purchase decision with this group\n→ The remaining group members will proceed to finalise consensus and buy\n→ You can rejoin from the Reserve List at any time if you agree with the group's current position\n\nThis is not a penalty — it is a recognition that the group must move forward. Your position is saved and you are always welcome to return.\n\nPlease review the full BATNA package above carefully. The platform has provided all available information and all applicable KR guidance. Your response to this round determines your participation."
                     . ($bundle ? "\n\n--- Prior guidance you received on this question ---\n\n{$bundle}" : "");
 
                 DB::table("goal_assignments")->updateOrInsert(
@@ -306,7 +395,14 @@ class ConsensusTimelineService
                 if (!$batnaResponse) continue;
                 if ($batnaResponse->response === "yes") continue;
 
-                if ($question->code === "DB1" && $batnaResponse->option_id) {
+                // 27 Nov 2026 -- was hardcoded to question->code === "DB1". Confirmed against the
+                // owner's real source files: self-ownership (option 'd') belongs to whichever
+                // question carries the label 'Ownership Structure' -- that's DB2 now, not DB1
+                // (DB1 is 'Financial Commitment' post-restoration and has no option 'd' at all),
+                // so this exclusion had never fired since the restoration. Matched by label, same
+                // self-correcting pattern already used for the GOAL-D check itself
+                // (FireGoalEngine.php/this file's own fireKr2GoalEngine()), not by code.
+                if ($question->label === "Ownership Structure" && $batnaResponse->option_id) {
                     $optCode = DB::table("options")->where("id", $batnaResponse->option_id)->value("code");
                     if ($optCode === "d") continue;
                 }

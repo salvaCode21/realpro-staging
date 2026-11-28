@@ -39,25 +39,49 @@ return [
                 'desc' => 'LLP is the most operationally efficient and legally clean structure for co-buy in India 2024-25, offering liability protection, pass-through taxation, and ease of exit. Source: MCA filings data, Knight Frank India 2025.'],
             ['code' => 'ii', 'name' => 'LLP-SPV — willing', 'dev' => 2,
                 'desc' => 'LLP-SPV: functionally equivalent to LLP with SPV separation — near-anchor.'],
-            ['code' => 'x', 'name' => 'Any other', 'dev' => 1,
+            // 27 Nov 2026 -- marked indeterminate (not merely non-anchor): a vote for this
+            // option is an ambiguous "unspecified" answer, not a genuine competing position --
+            // see ConsensusEngineService::tally()'s has_indeterminate_vote flag.
+            ['code' => 'x', 'name' => 'Any other', 'dev' => 1, 'indeterminate' => true,
                 'desc' => 'Unspecified — platform requests clarification.'],
             ['code' => 'ix', 'name' => 'Individual', 'dev' => 0,
                 'desc' => 'Individual title: parallel deeds — complex exit and succession.'],
             ['code' => 'vii', 'name' => 'Co-ownership', 'dev' => -2,
                 'desc' => 'Co-ownership is a description, not a registered structure.'],
-            ['code' => 'd', 'name' => '100% self-ownership', 'dev' => -3,
+            // 27 Nov 2026 -- dev corrected -3 -> +4, per the owner's real source file
+            // (Consensus_Engine_v2_SingleAnchor.xlsx's own "Vote Matrix + Dev Scores" sheet,
+            // where self-ownership scores +4 -- ABOVE the anchor's own +3, not negative. This
+            // option never triggers the normal GOAL-A..G deviance chain at all (GOAL-D's own
+            // code-based check short-circuits it first), so this value only affects how a
+            // self-ownership voter's stake is classified in the GROUP-LEVEL cosine/driver math
+            // used to persuade the OTHER members -- +4 correctly reads them as a decisive,
+            // not-negotiating position, not as ordinary dissent.
+            ['code' => 'd', 'name' => '100% self-ownership', 'dev' => 4,
                 'desc' => 'Full individual ownership — triggers an immediate New Group pathway offer rather than persuasion.'],
         ],
     ],
     [
-        'code' => 'DB3', 'basket' => 'DB', 'label' => 'Exit Mechanism', 'threshold' => 100,
-        'question_text' => 'Will you positively comply with the group\'s right-of-first-refusal exit agreement?',
-        'anchor_code' => 'i',
+        // 27 Nov 2026 -- DB3 replaced back to its real "Distress Exit Mechanism" definition
+        // (owner's direct instruction), per Consensus_Engine_v2_SingleAnchor.xlsx's own
+        // "Vote Matrix + Dev Scores" sheet (option text/dev scores) cross-checked against
+        // ExitTermsResolver.php's own already-built DB3_RULES penalty semantics (which this
+        // app had coded months ago but never had matching live question data for, since the
+        // 24-Nov restoration's own "Exit Mechanism" yes/no DB3 didn't carry any penalty
+        // concept at all). The two sources agree exactly on what each option means.
+        'code' => 'DB3', 'basket' => 'DB', 'label' => 'Distress Exit Mechanism', 'threshold' => 100,
+        'question_text' => 'What happens if a member faces financial distress and must exit urgently before the agreed hold period?',
+        'anchor_code' => 'b',
         'options' => [
-            ['code' => 'i', 'name' => 'Yes — will positively comply with consensus agreement', 'dev' => 3,
-                'desc' => 'Right-of-first-refusal (ROFR) clause is standard and legally enforceable in co-ownership agreements. Absence of ROFR agreement is a structural deal-breaker. Source: Model Co-ownership Agreement templates, India 2024.'],
-            ['code' => 'ii', 'name' => 'No', 'dev' => -3,
-                'desc' => 'ROFR rejection — allows exit to unknown third party, creating group risk.'],
+            ['code' => 'b', 'name' => 'Purchase rate to group AND platform (both at cost)', 'dev' => 3,
+                'desc' => 'Uniform cost-price exit to both the group and the platform — no penalty, maximum group protection against an unknown buyer entering at distress pricing.'],
+            ['code' => 'a', 'name' => 'Purchase rate to group; quoted rate on platform', 'dev' => 2,
+                'desc' => 'No penalty to the group, but the platform-side rate is separately quoted rather than fixed at cost.'],
+            ['code' => 'e', 'name' => 'Distress seller quotes own rate — all channels', 'dev' => -1,
+                'desc' => 'Free market — the exiting member sets their own rate with no fixed formula; removes cost-price protection for the group.'],
+            ['code' => 'c', 'name' => '10% penalty to group; market rate on platform', 'dev' => -3,
+                'desc' => 'A 10% penalty deducted from the exiting member\'s own net proceeds — the buyer still pays the full agreed value in full.'],
+            ['code' => 'd', 'name' => '5% penalty to group; market rate on platform', 'dev' => -3,
+                'desc' => 'A 5% penalty deducted from the exiting member\'s own net proceeds — the buyer still pays the full agreed value in full.'],
         ],
     ],
     [
@@ -88,6 +112,15 @@ return [
                 'desc' => '2yr: triggers STCGT, captures less of the appreciation cycle.'],
         ],
     ],
+
+    // DB6 (Early Exit Mechanism) is NOT listed here -- it is inserted by a separate migration
+    // (2026_11_27_000006_restore_early_exit_mechanism_as_db6.php), not this data file, since
+    // this file was already consumed once by migration 2026_11_24_000001 at the time DB6 was
+    // found to be missing. See that migration's own doc-comment for the full story: the
+    // original pre-restoration DB2 ("Early Exit Mechanism" -- ROFR-to-group vs open-market vs
+    // no-penalty channel options) was dropped when this file's DB2 slot was reassigned to
+    // "Ownership Structure", and ExitTermsResolver.php/GroupExitController.php were left
+    // silently reading the wrong question for months. Restored as DB6, the next free code.
 
     // ───────────────────────── MH BASKET — 70% threshold ─────────────────────────
     [

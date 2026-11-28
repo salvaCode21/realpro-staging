@@ -41,6 +41,22 @@ class FireGoalEngine implements ShouldQueue
             $driver = $engine->driverDecision($t);
             $anchorOption = $t['anchor_option'];
 
+            // 27 Nov 2026 -- owner's correction, re-derived exhaustively from every row of File
+            // 1's own "1 — Vote Matrix"/"3 — Pivot & KR Engine" sheets (not a sample case): one
+            // group-wide broadcast per firing, chosen by ConsensusEngineService::consensusStatus(),
+            // separate from each individual voter's own ordinary GOAL message below (unchanged).
+            $status = $engine->consensusStatus($t, $question);
+            $timeline = new \App\Services\ConsensusTimelineService();
+            if ($status === 'INDETERMINATE') {
+                $timeline->notifyGroup($this->groupId, $engine->clarificationNeededMessage($question, $anchorOption));
+            } elseif ($status === 'DEAL-BLOCKED') {
+                $timeline->notifyGroup($this->groupId, $engine->dealBreakerAlertMessage($question, $anchorOption));
+            } elseif ($status === 'DIVERGENT') {
+                $timeline->notifyGroup($this->groupId, $engine->divergenceAlertMessage($question, $t, $anchorOption));
+            } elseif ($status === 'KR ACTIVE') {
+                $timeline->notifyGroup($this->groupId, $engine->factualComparisonNoticeMessage($question, $anchorOption));
+            }
+
             $groupVotesSummary = $votes->map(function($v) use ($members,$allOptions) {
                 $m = $members->firstWhere("id",$v->member_id);
                 $opt = $allOptions[$v->option_id] ?? null;
@@ -62,11 +78,10 @@ class FireGoalEngine implements ShouldQueue
                 // Your own Group" flow rather than a parallel mechanism.
                 if ($question->basket === 'DB' && $question->label === 'Ownership Structure' && $voterCode === "d") {
                     $goalCode = "D";
-                    $krText = DB::table("kr_texts")->where("goal_code","D")->where("is_active",true)->first();
-                    $personalised = "NEW GROUP OFFER — you voted 100% self-ownership on Ownership Structure.\n\n"
-                        ."(A) We can create a new group with you as the founding member — you hold 100% or invite co-buyers from your own network. Visit /form-group/new to start this.\n"
-                        ."(B) You remain in this group. The group's chosen structure ring-fences your share — your management rights stay proportional to your stake; other partners cannot override your decisions within your own ownership percentage.\n\n"
-                        ."Both run in parallel. Platform participation is never closed — you can dissolve a new group and rejoin this one at any time, stake permitting.";
+                    $krText = $engine->selectKrText("D", $question->id, $voterCode);
+                    // 27 Nov 2026 -- File 2's own real 3-way SP-01 pathway (A/B/C), not the
+                    // earlier 2-way version; shared with ConsensusTimelineService's KR2/BATNA.
+                    $personalised = $engine->selfOwnershipNewGroupMessage();
                     DB::table("goal_assignments")->updateOrInsert(
                         ["group_id"=>$this->groupId,"member_id"=>$member->id,"question_id"=>$question->id,"round"=>$this->round],
                         ["id"=>Str::uuid()->toString(),"goal_code"=>$goalCode,"goal_label"=>"Self-Ownership — New Group Offer","kr_text_id"=>$krText?->id,"kr_text_final"=>$personalised,"dispatched"=>false,"voter_moved_after"=>null,"created_at"=>now(),"updated_at"=>now()]
@@ -84,7 +99,7 @@ class FireGoalEngine implements ShouldQueue
                 if ($voterOption?->is_anchor) {
                     $goalCode = "E";
                     if ($t['majority_is_anchor'] && $t['majority_pct'] >= 40) {
-                        $combinedNote = "You are also with the majority of this group ({$t['majority_pct']}%). Your position is both the most popular AND the most efficient choice. Staying here grows consensus fastest.";
+                        $combinedNote = "You are also with the majority of this group ({$t['majority_pct']}%). Your position is both the most popular AND the most efficient choice. Staying here grows consensus fastest — every other voter moving to anchor joins your position, not a different one.";
                     }
                 } elseif ($this->round >= 2 && $this->hasNegativeMovement($member->id,$question->id,$voterDev)) {
                     $goalCode = "F";
@@ -98,7 +113,10 @@ class FireGoalEngine implements ShouldQueue
                     $goalCode = "A";
                 }
 
-                $krText = DB::table("kr_texts")->where("goal_code",$goalCode)->where("is_active",true)->first();
+                // 26 Nov 2026 -- was a bare goal_code lookup, ignoring the real per-question/
+                // per-option targeting the seed data actually carries. See
+                // ConsensusEngineService::selectKrText()'s own doc comment for the fix.
+                $krText = $engine->selectKrText($goalCode, $question->id, $voterCode);
                 if (!$krText) { Log::warning("No KR text for GOAL-$goalCode"); continue; }
 
                 $stakeInr = ($member->stake_pct / 100) * ($group->property_cost ?? 0);
@@ -119,6 +137,43 @@ class FireGoalEngine implements ShouldQueue
                 if ($combinedNote) {
                     $personalised .= "\n\n" . $combinedNote;
                 }
+                // 27 Nov 2026 -- System Corrections #3 (Cell E7), corrected per the owner's own
+                // review of the xlsx audit: this must be universal, data-driven code that
+                // generates a real itemised comparison for ANY question/option, not a one-sided
+                // paragraph. Delegates to ConsensusEngineService::comparisonTable(), which pairs
+                // each side's own options.comparison_points by dimension when populated, falling
+                // back to the plain whole-description comparison otherwise.
+                if ($goalCode === "B" && $voterOption && $anchorOption) {
+                    $personalised .= "\n\n" . $engine->comparisonTable($voterOption, $anchorOption);
+                    // 27 Nov 2026 -- the real trailing sentence File 1 attaches to every
+                    // individual non-anchor-voter message, basket-specific: DB's own M-column
+                    // text ends "If maintained after KR, DB-block notification issued to all
+                    // buyers"; MH/MI's own KR-L2 cells end with the stake-rebalancing warning.
+                    $personalised .= $question->basket === 'DB'
+                        ? "\n\nIf you maintain this position after this KR, a DB-block notification will be issued to all buyers."
+                        : "\n\nNote: if you maintain this position and anchor stake stays below {$question->consensus_threshold}%, stake rebalancing or pool expansion review will be triggered.";
+                }
+
+                // 27 Nov 2026 -- System Corrections #4: GOAL-V resolution text, keyed on the
+                // voter's own stated concern mentioning valuation, or the anchor option's own
+                // description doing so. Was gated to goalCode E/F only -- a faithful but overly
+                // narrow transcription of the one worked correction-row example, which happened
+                // to involve an E/F voter. Confirmed wrong by File 8's own audit: 3 independent
+                // real scenarios in that file (V2/V3 on DB3, V3/V4 on the restored DB6) raise a
+                // genuine valuation concern while landing on GOAL-B/C/G under the live priority
+                // chain -- the concern is orthogonal to which GOAL a voter's deviance/movement
+                // puts them in, so the gate is removed; this now fires whenever the concern
+                // text itself calls for it, regardless of goalCode.
+                $mentionsValuation = fn($s) => $s && str_contains(mb_strtolower($s), 'valuation');
+                if ($mentionsValuation($memberVote->concern_text ?? null) || $mentionsValuation($anchorOption?->description)) {
+                    $personalised .= "\n\nGOAL-V RESOLUTION — Valuation Concern Addressed\n\n"
+                        ."Valuation complexity is a real concern. Here is how the platform resolves it:\n"
+                        ."(1) Agreed Upfront Formula: Stamp Duty Circle Rate + annual appreciation % (e.g. 8% per year held) = simple, verifiable, public data.\n"
+                        ."(2) Obligation Continuity: Exit seller continues paying maintenance obligations until valuation is finalised — protects remaining members from cost burden.\n"
+                        ."(3) Platform as Reference: Platform records each year's agreed valuation benchmark. No ad-hoc negotiation at time of exit.\n\n"
+                        ."This resolves the concern without changing the anchor option.";
+                }
+
                 if ($cosine['label'] && count($t['non_anchor_voters']) > 1) {
                     $personalised .= "\n\n[Engine note — not shown to other voters: {$cosine['label']}, driver={$driver['driver']}]";
                 }

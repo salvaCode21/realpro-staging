@@ -41,4 +41,15 @@ return [
     // the combined-stake bar a mutually-aligned bloc must clear to qualify for the invitation.
     'concept_min_tendered_pct' => (float) env('CONCEPT_MIN_TENDERED_PCT', 40),
     'concept_aligned_pct' => (float) env('CONCEPT_ALIGNED_PCT', 60),
+
+    // 27 Nov 2026 -- Rule 2 ("Low Voting Scenario"), BATNA_Complete_Package_2.xlsx's own
+    // "BATNA Engine — Rules" sheet: BATNA should not fire on a group that hasn't filled its
+    // stake yet -- broadcast for more members/stake instead, and re-check. low_voting_
+    // threshold_pct is the group total_stake_allocated floor below which this gate applies;
+    // low_voting_gap_pct is the "remaining gap between top two options" ceiling (only worth
+    // waiting on if a question is actually close); low_voting_rebroadcast_days matches the
+    // file's own stated "15 days of no movement" cadence before re-broadcasting/re-checking.
+    'low_voting_threshold_pct' => (float) env('LOW_VOTING_THRESHOLD_PCT', 65),
+    'low_voting_gap_pct' => (float) env('LOW_VOTING_GAP_PCT', 20),
+    'low_voting_rebroadcast_days' => (int) env('LOW_VOTING_REBROADCAST_DAYS', 15),
 ];

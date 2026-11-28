@@ -261,15 +261,15 @@
           <div class="si-desc">Congratulation → Additional share offer (48hr) → Counteroffer broadcast (10 recipients, 3-day window). Remarks get 24hr SLA. Terms fixed.</div>
         </div>
         <div class="action-block">
-          <button class="btn-stage" @click="postAction('trigger-llp')">→ Proceed to LLP-SPV Formation</button>
+          <button class="btn-stage" @click="postAction('trigger-llp')">→ Proceed to Entity Formation</button>
         </div>
       </div>
 
       <!-- ── TAB: LLP ── -->
       <div v-if="activeTab === 'llp'" class="tab-content">
         <div class="stage-info">
-          <div class="si-title">Stage 8 — LLP-SPV Formation</div>
-          <div class="si-desc">Documentation checklist dispatched. Valuation formula in LLP agreement. LLP Act 2008. SPV for this property only.</div>
+          <div class="si-title">Stage 8 — Entity Formation</div>
+          <div class="si-desc">Documentation checklist dispatched. Entity type and agreement terms follow whichever Ownership Structure option the group actually resolved on (DB2) — not fixed to any one specific structure.</div>
         </div>
         <div class="action-block">
           <button class="btn-stage" @click="postAction('activate-payment')">→ Activate Payment Node (D1)</button>
@@ -284,6 +284,75 @@
         </div>
         <div class="action-block">
           <button class="btn-action" @click="postAction('complete')">★ Mark Group Complete</button>
+        </div>
+      </div>
+
+      <!-- ── TAB: Dashboard (Buyer Profile + Consensus Dashboard, generic/live-computed) ── -->
+      <div v-if="activeTab === 'dashboard'" class="tab-content">
+        <div class="stage-info">
+          <div class="si-title">Buyer Profile — Admin View Only</div>
+          <div class="si-desc">Per-member anchor-alignment % across every open DB/MH/MI question. Not shown to buyers, not advice. Computed live, never cached.</div>
+        </div>
+        <div v-for="bp in buyer_profile" :key="bp.member_id" class="member-vote-row">
+          <div class="mv-label">{{ bp.label }} ({{ bp.stake_pct }}%)</div>
+          <div class="mv-votes">
+            <span v-if="bp.alignment_pct === null" class="mv-pending">No votes yet</span>
+            <span v-else :class="['mv-chip', { anchor: !bp.divergence_alert, regressed: bp.divergence_alert }]">
+              Aligned on anchor for {{ bp.alignment_pct }}% of {{ bp.questions_voted }} question(s)
+            </span>
+            <span v-if="bp.divergence_alert" class="mv-pending">
+              ⚑ Divergence Alert — review compatibility; consider stake rebalancing or pool expansion
+            </span>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top: 24px">CONSENSUS DASHBOARD — ALL QUESTIONS, ACTION NEEDED</div>
+        <div v-if="status_summary" class="mv-votes" style="margin-bottom: 12px">
+          <span v-for="(count, key) in status_summary" :key="key" class="mv-chip">{{ key }}: {{ count }}</span>
+        </div>
+        <div v-for="cd in consensus_dashboard" :key="cd.code" class="member-vote-row">
+          <div class="mv-label">{{ cd.code }} — {{ cd.label }}</div>
+          <div class="mv-votes">
+            <span :class="['mv-chip', { anchor: cd.status === 'RESOLVED', regressed: cd.status === 'DEAL-BLOCKED' || cd.status === 'INDETERMINATE' }]">
+              {{ cd.status }} ({{ cd.kr_level || '—' }}) — Anchor {{ cd.anchor_pct }}% / Threshold {{ cd.threshold }}%
+            </span>
+            <span class="mv-chip">{{ cd.pivot_type }} — {{ cd.pivot_basis }}</span>
+            <span v-if="cd.blocking_buyers" class="mv-pending">Blocking/Outlier: {{ cd.blocking_buyers }}</span>
+            <span class="mv-pending">{{ cd.action }}</span>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top: 24px">RESERVE LIST RISK — FORECAST, NOT YET DECIDED</div>
+        <div class="si-desc" style="margin-bottom: 12px">
+          Live preview of exactly what the MAQ deadline would do right now, if nothing changes before it hits. Real-time information to act on — reach out to a named member directly before this becomes final. Only shown while the group is at the MAQ stage.
+        </div>
+        <div v-if="group.status !== 'maq'" class="mv-pending">Not applicable — this group is not currently in the MAQ response window.</div>
+        <div v-else-if="!reserve_list_risk_forecast || !reserve_list_risk_forecast.length" class="mv-pending">No question currently has a rigid (non-accepting) bloc to forecast.</div>
+        <div v-for="f in reserve_list_risk_forecast" :key="f.question_id" class="member-vote-row">
+          <div class="mv-label">{{ f.question_code }} — {{ f.question_label }}</div>
+          <div class="mv-votes">
+            <span :class="['mv-chip', { regressed: f.status === 'blocked_by_floor', anchor: f.status === 'would_reserve' }]">
+              {{ f.status === 'blocked_by_floor' ? 'WOULD STALL — floor breached' : 'WOULD RESERVE at deadline' }}
+            </span>
+            <span class="mv-chip">Rigid stake: {{ f.rigid_stake }}% — Remaining if reserved: {{ f.remaining_pct }}% (floor {{ f.min_bloc_pct }}%)</span>
+            <span v-if="f.status === 'would_reserve'" class="mv-chip">Would resolve at {{ f.achieved_pct_if_resolved }}%</span>
+          </div>
+          <div v-if="f.rigid_members.length" class="mv-votes">
+            <span v-for="rm in f.rigid_members" :key="rm.id" class="mv-pending">At risk: {{ rm.label }} ({{ rm.stake_pct }}%)</span>
+          </div>
+        </div>
+
+        <div class="section-label" style="margin-top: 24px">RESERVE LIST — REJOIN READY MEMBERS</div>
+        <div v-if="!reserve_list_members || !reserve_list_members.length" class="mv-pending">No one is on the Reserve List right now.</div>
+        <div v-for="rl in reserve_list_members" :key="rl.member_id" class="member-vote-row">
+          <div class="mv-label">{{ rl.label }} ({{ rl.stake_pct }}%)</div>
+          <div v-for="item in rl.items" :key="item.question_id" class="mv-votes">
+            <span class="mv-chip">{{ item.question_code }} — {{ item.question_label }}</span>
+            <span class="mv-chip">Current anchor: {{ item.anchor_option_name }}</span>
+            <button class="btn-stage" @click="reinstate(rl.member_id, item.question_id, item.anchor_option_id)">
+              Reinstate — agree with current anchor
+            </button>
+          </div>
         </div>
       </div>
 
@@ -303,6 +372,11 @@ const props = defineProps({
   kr_texts: Array,
   property_links: Array,
   accord_record: Object,
+  buyer_profile: { type: Array, default: () => [] },
+  consensus_dashboard: { type: Array, default: () => [] },
+  status_summary: { type: Object, default: null },
+  reserve_list_members: { type: Array, default: () => [] },
+  reserve_list_risk_forecast: { type: Array, default: () => [] },
 })
 
 const activeTab = ref('setup')
@@ -319,6 +393,7 @@ const tabs = [
   { id:'comms',    label:'Comms' },
   { id:'llp',      label:'LLP' },
   { id:'payment',  label:'Payment' },
+  { id:'dashboard',label:'Dashboard' },
 ]
 
 const krForm = ref({ member_id:'', question_id:'', kr_text_id:'' })
@@ -333,6 +408,10 @@ function sendKr() {
 
 function recordMaq(memberId, response) {
   router.post(`/admin/groups/${props.group.id}/maq-response`, { member_id: memberId, question_id: null, response }, { preserveScroll: true })
+}
+
+function reinstate(memberId, questionId, optionId) {
+  router.post(`/admin/groups/${props.group.id}/reserve-list/reinstate`, { member_id: memberId, question_id: questionId, option_id: optionId }, { preserveScroll: true })
 }
 
 function stageLabel(s) {

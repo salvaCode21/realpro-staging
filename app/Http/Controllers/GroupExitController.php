@@ -68,7 +68,8 @@ class GroupExitController extends Controller
         abort(403);
     }
 
-    // Reads the group's current resolved DB2/DB3 answers straight from group_consensus --
+    // Reads the group's current resolved DB6 (Early Exit Mechanism channel)/DB3 (Distress Exit
+    // Mechanism penalty) answers straight from group_consensus --
     // the same authoritative per-question resolution point GenerateAccordCard itself reads
     // from (not accord_records, which may not exist yet if the group hasn't fully closed its
     // stake gap even though its DB terms are already resolved).
@@ -128,11 +129,13 @@ class GroupExitController extends Controller
         $group = DB::table('groups')->where('id', $groupId)->first();
         if (!$group) abort(404);
 
-        $db2 = $this->resolvedDbOption($groupId, 'DB2');
+        // 27 Nov 2026 -- was reading 'DB2'. The channel-governing question (DB2's real pre-
+        // restoration identity) was restored as DB6; see ExitTermsResolver's own doc-comment.
+        $channel = $this->resolvedDbOption($groupId, 'DB6');
         $db3 = $this->resolvedDbOption($groupId, 'DB3');
-        $bothResolved = $db2 && $db3;
+        $bothResolved = $channel && $db3;
 
-        $terms = $bothResolved ? app(ExitTermsResolver::class)->resolve($db2, $db3) : null;
+        $terms = $bothResolved ? app(ExitTermsResolver::class)->resolve($channel, $db3) : null;
         $myAgreedValueInr = ($member->id && $bothResolved) ? $this->agreedValueInr($member, $group) : null;
         $mySellerNetInr = ($myAgreedValueInr !== null && $terms && $terms['seller_net_multiplier'] !== null)
             ? round($myAgreedValueInr * $terms['seller_net_multiplier'], 2) : null;
@@ -194,7 +197,7 @@ class GroupExitController extends Controller
             'group_id' => $groupId,
             'group_name' => $group->name,
             'my_stake_pct' => $member->stake_pct,
-            'db2_resolved' => $db2,
+            'channel_resolved' => $channel,
             'db3_resolved' => $db3,
             'both_resolved' => $bothResolved,
             'terms' => $terms,
@@ -314,12 +317,12 @@ class GroupExitController extends Controller
         if ($already) abort(422, 'You already have an exit request in progress for this group.');
 
         $group = DB::table('groups')->where('id', $groupId)->first();
-        $db2 = $this->resolvedDbOption($groupId, 'DB2');
+        $channel = $this->resolvedDbOption($groupId, 'DB6');
         $db3 = $this->resolvedDbOption($groupId, 'DB3');
 
         $exitId = Str::uuid()->toString();
 
-        if (!$db2 || !$db3) {
+        if (!$channel || !$db3) {
             // The group never actually agreed a real exit protocol -- no matrix to run.
             // Per the build directive: route the share into the existing Restructure Your
             // Asset flow instead (a fresh listing for this member's own stake fraction,
@@ -337,12 +340,12 @@ class GroupExitController extends Controller
             ]);
 
             return redirect()->route('restructure.stage1.show')->with('status',
-                "This group never resolved a real DB2/DB3 exit protocol, so there's no agreed channel or price to run. ".
+                "This group never resolved a real DB6/DB3 exit protocol, so there's no agreed channel or price to run. ".
                 "Your {$member->stake_pct}% has been routed here -- list it via Restructure Your Asset to find new co-owners."
             );
         }
 
-        $terms = app(ExitTermsResolver::class)->resolve($db2, $db3);
+        $terms = app(ExitTermsResolver::class)->resolve($channel, $db3);
         $agreedValueInr = $this->agreedValueInr($member, $group);
         $buyerPaysInr = $agreedValueInr; // the owner's own correction: always the full agreed value, unchanged
         $sellerNetInr = ($agreedValueInr !== null && $terms['seller_net_multiplier'] !== null)
@@ -363,7 +366,7 @@ class GroupExitController extends Controller
                 'exiting_member_id' => $member->id,
                 'exiting_user_id' => $member->user_id,
                 'stake_pct' => $member->stake_pct,
-                'db2_option_code' => $terms['db2_option_code'],
+                'channel_option_code' => $terms['channel_option_code'],
                 'db3_option_code' => $terms['db3_option_code'],
                 'channel_label' => $terms['channel_label'],
                 'seller_net_rule' => $terms['seller_net_rule'],

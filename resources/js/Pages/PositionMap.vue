@@ -111,12 +111,12 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 const props = defineProps({
   groupId: String,
   memberPositions: { type: Array, default: () => [] },
-  xLabel: { type: String, default: 'Exit Period Preference' },
-  yLabel: { type: String, default: 'Decision Threshold' },
-  xHighLabel: { type: String, default: 'Long' },
-  xLowLabel: { type: String, default: 'Short' },
-  yHighLabel: { type: String, default: 'Strict' },
-  yLowLabel: { type: String, default: 'Open' },
+  xLabel: { type: String, default: '' },
+  yLabel: { type: String, default: '' },
+  xHighLabel: { type: String, default: '' },
+  xLowLabel: { type: String, default: '' },
+  yHighLabel: { type: String, default: '' },
+  yLowLabel: { type: String, default: '' },
 })
 
 // Generate member dots — use real positions if available, else demo

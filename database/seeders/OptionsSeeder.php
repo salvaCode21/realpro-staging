@@ -6,9 +6,20 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+// 26 Nov 2026 -- retired, same reason as DbQuestionsSeeder.php: seeds the old option sets
+// (DB1's 8-option 'a'-'h' scheme, DB2/DB3's old 5-option channel/penalty schemes) against
+// question ids this seeder looks up fresh each run -- against the real, restored 5-question
+// catalog those ids now belong to DIFFERENT questions with DIFFERENT real option codes, so
+// this would attach old-scheme options to the wrong live questions entirely, not just fail
+// cleanly. The real options are seeded by migration 2026_11_24_000001 directly.
 class OptionsSeeder extends Seeder
 {
     public function run(): void
+    {
+        if ($this->command) $this->command->info('OptionsSeeder retired -- real options are seeded by migration 2026_11_24_000001_restore_original_consensus_engine.php, not this seeder.');
+    }
+
+    private function unused_legacyRun(): void
     {
         $questions = DB::table('db_questions')->get()->keyBy('code');
 

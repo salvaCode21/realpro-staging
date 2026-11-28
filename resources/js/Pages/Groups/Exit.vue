@@ -11,15 +11,15 @@
 
       <template v-if="!both_resolved">
         <div class="warn-box">
-          This group hasn't both resolved DB2 (Early Exit Mechanism) and DB3 (Distress Exit
-          Mechanism) yet — there's no agreed channel or price to run an exit against. Requesting
-          to exit now routes your stake into <strong>Restructure Your Asset</strong> instead, to
-          find new co-owners directly.
+          This group hasn't resolved both the questions that govern exit yet — there's no
+          agreed channel or price to run an exit against. Requesting to exit now routes your
+          stake into <strong>Restructure Your Asset</strong> instead, to find new co-owners
+          directly.
         </div>
       </template>
       <template v-else>
         <div class="terms-box">
-          <div class="term-row"><span>DB2 resolved:</span> <strong>({{ db2_resolved }})</strong></div>
+          <div class="term-row"><span>DB6 Exit Channel resolved:</span> <strong>({{ channel_resolved }})</strong></div>
           <div class="term-row"><span>DB3 resolved:</span> <strong>({{ db3_resolved }})</strong></div>
           <div class="term-row"><span>Channel:</span> {{ terms.channel_label }}</div>
           <div class="price-split">
@@ -143,7 +143,7 @@ const props = defineProps({
   group_id: String,
   group_name: String,
   my_stake_pct: [String, Number],
-  db2_resolved: String,
+  channel_resolved: String,
   db3_resolved: String,
   both_resolved: Boolean,
   terms: Object,

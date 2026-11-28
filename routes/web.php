@@ -307,6 +307,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     // Stage 0→1 — Permit
     Route::post('/groups/{id}/permit', [AdminController::class, 'permitGroup'])->name('admin.group.permit');
 
+    // 27 Nov 2026 -- the real Reserve List rejoin workflow (File 2's "Reserve List Template"
+    // sheet: member signals readiness -> admin updates vote -> stake reinstated -> consensus
+    // recalculated), previously confirmed missing end to end.
+    Route::post('/groups/{id}/reserve-list/reinstate', [AdminController::class, 'reinstateFromReserveList'])->name('admin.group.reserve-list.reinstate');
+
     // Stage 1A — Pol.is
     Route::post('/groups/{id}/trigger-polis', [AdminController::class, 'triggerPolis'])->name('admin.trigger.polis');
 

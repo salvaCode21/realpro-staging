@@ -14,6 +14,13 @@
         {{ fp.text }}
       </div>
 
+      <!-- 26 Nov 2026 -- KR1/KR2 guidance messages: the only real delivery path for these,
+           since WhatsApp was never wired up. Same banner pattern as the Final Proposition
+           above, labeled by stage. -->
+      <div v-for="gm in goalMessages" :key="gm.question_code + gm.stage" class="final-prop-banner">
+        <strong>{{ gm.stage }} Guidance:</strong> {{ gm.text }}
+      </div>
+
       <!-- Question progress -->
       <div class="q-progress">
         <div v-for="(q, i) in questions" :key="i"
@@ -105,6 +112,7 @@ const props = defineProps({
   questions: Array,
   memberId: String,
   finalPropositions: { type: Array, default: () => [] },
+  goalMessages: { type: Array, default: () => [] },
 })
 
 const basketLabel = computed(() => ({ DB: 'KR1', MH: 'Must-Have', MI: 'Lifecycle' }[props.basket] || props.basket))

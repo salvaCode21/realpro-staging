@@ -123,15 +123,11 @@ class StakeFillController extends Controller
 
     // 24 Nov 2026 -- scoped to the DB basket specifically (the deal-breaker set). MH/MI run as
     // their own parallel governance tracks and don't gate this transition.
+    // 27 Nov 2026 -- delegates to ConsensusEngineService::allQuestionsResolved(), the single
+    // canonical copy of this check (FireValuationQ had its own separate, stale DB2/DB3-only
+    // copy -- fixed to call the same shared method so the two can never drift apart again).
     private function allQuestionsResolved(string $groupId): bool
     {
-        $questionIds = DB::table('db_questions')
-            ->where('basket', 'DB')->where('is_active', true)
-            ->where(function ($q) use ($groupId) { $q->whereNull('group_id')->orWhere('group_id', $groupId); })
-            ->pluck('id');
-        if ($questionIds->isEmpty()) return false;
-
-        $resolvedCount = DB::table('group_consensus')->where('group_id', $groupId)->whereIn('question_id', $questionIds)->where('status', 'resolved')->count();
-        return $resolvedCount === $questionIds->count();
+        return (new \App\Services\ConsensusEngineService())->allQuestionsResolved($groupId, 'DB');
     }
 }

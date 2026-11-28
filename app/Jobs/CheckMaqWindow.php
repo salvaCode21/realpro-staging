@@ -31,6 +31,11 @@ use App\Services\ConsensusTimelineService;
 // the pre-existing min_consensus_bloc_pct floor (from the original MAQ design) already guards
 // against. Reusing it here: reservation only proceeds if the remaining (non-rigid) stake would
 // still be >= that floor; otherwise this is the genuine failure case and nobody is moved.
+//
+// 27 Nov 2026 -- the per-question math below (who's rigid, remaining %, floor check, achieved %)
+// moved into ConsensusEngineService::maqRigidForecast(), shared with the admin-facing "Reserve
+// List Risk" live forecast (reserveListRiskForecast()) so the preview admin sees before the
+// deadline can never diverge from what this job actually does once the deadline hits.
 class CheckMaqWindow implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -46,44 +51,25 @@ class CheckMaqWindow implements ShouldQueue
             $elapsedHours = now()->diffInHours(\Carbon\Carbon::parse($group->stage_entered_at), true);
             if ($elapsedHours < $responseHours) continue;
 
-            $minBlocPct = (float) ($group->pinned_min_consensus_bloc_pct ?? config('consensus.min_consensus_bloc_pct', 50));
-            $activeMembers = DB::table('group_members')->where('group_id', $group->id)->where('status', 'active')->get();
-            $totalStake = $activeMembers->sum('stake_pct') ?: 1;
-
             $questions = $engine->questionsForBasket($group->id, 'DB')
                 ->reject(fn($q) => DB::table('group_consensus')->where('group_id', $group->id)->where('question_id', $q->id)->where('status', 'resolved')->exists());
 
             $anyStalled = false;
             foreach ($questions as $question) {
-                $nonAlignedIds = DB::table('goal_assignments')
-                    ->where('group_id', $group->id)->where('question_id', $question->id)->where('round', 4)
-                    ->pluck('member_id');
-                if ($nonAlignedIds->isEmpty()) continue; // MAQ never fired for this question
+                $forecast = $engine->maqRigidForecast($group->id, $question->id);
+                if (!$forecast || $forecast['status'] === 'all_accepted') continue; // MAQ never fired, or already resolved via the live path
 
-                $nonAligned = $activeMembers->whereIn('id', $nonAlignedIds);
-                $aligned = $activeMembers->reject(fn($m) => $nonAlignedIds->contains($m->id));
-                $alignedStake = $aligned->sum('stake_pct');
-
-                $yesIds = DB::table('maq_responses')
-                    ->where('group_id', $group->id)->where('question_id', $question->id)->where('response', 'yes')
-                    ->whereIn('member_id', $nonAlignedIds)->pluck('member_id');
-                $yesStake = $nonAligned->whereIn('id', $yesIds)->sum('stake_pct');
-                $rigidIds = $nonAlignedIds->diff($yesIds);
-                if ($rigidIds->isEmpty()) continue; // everyone already said yes -- the live path would already have resolved this
-
-                $rigidStake = $nonAligned->whereIn('id', $rigidIds)->sum('stake_pct');
-                $remainingPct = round((($totalStake - $rigidStake) / $totalStake) * 100, 2);
-
-                if ($remainingPct < $minBlocPct) {
+                if ($forecast['blocked_by_floor']) {
                     // Forcibly reserving this bloc would leave too little of the group's real
                     // stake remaining (a minority would be dictating to a majority) -- this is
                     // the genuine failure case. Nobody is moved on this question.
                     $anyStalled = true;
-                    Log::info("MAQ deadline passed on {$question->code} for group {$group->id} -- rigid bloc too large to reserve (remaining {$remainingPct}% < floor {$minBlocPct}%), not resolved");
+                    Log::info("MAQ deadline passed on {$question->code} for group {$group->id} -- rigid bloc too large to reserve (remaining {$forecast['remaining_pct']}% < floor {$forecast['min_bloc_pct']}%), not resolved");
                     continue;
                 }
 
-                $achievedPct = round((($alignedStake + $yesStake) / $totalStake) * 100, 2);
+                $rigidIds = collect($forecast['rigid_members'])->pluck('id');
+                $achievedPct = $forecast['achieved_pct_if_resolved'];
                 $engine->reserveForQuestion($group->id, $question->id, $rigidIds);
                 $engine->resolveConsensusViaMaq($group->id, $question->id, $achievedPct);
                 $timeline->logEvent($group->id, 'maq_failed_reserved', $question->id, ['rigid_member_ids' => $rigidIds->values()->all(), 'achieved_pct' => $achievedPct]);

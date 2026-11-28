@@ -17,9 +17,11 @@ use Illuminate\Support\Facades\DB;
 // marked archived, its members' status flips to 'exited' (an existing, real enum value -- no
 // schema change needed there), so nothing live treats this group as current.
 //
-// A "legacy group" is identified objectively, not by a date cutoff: any group with at least
-// one vote against a db_questions row whose code ends in "_LEGACY" (the 24 Nov migration's own
-// marker for the questions it deactivated).
+// A "legacy group" is identified objectively, not by a date cutoff or a specific naming
+// pattern: any group with at least one vote against a global (non-group-scoped) db_questions
+// row that is no longer active. This generalizes the original 24 Nov "_LEGACY" marker so a
+// later content revert (e.g. 27 Nov 2026's DB3 -> "DB3_OLD2") is caught by the same
+// command automatically, without needing a new, differently-named reset tool each time.
 class ResetLegacyConsensusGroups extends Command
 {
     use RecordsVoteHistory;
@@ -33,7 +35,8 @@ class ResetLegacyConsensusGroups extends Command
 
         $groupIds = DB::table('votes')
             ->join('db_questions', 'db_questions.id', '=', 'votes.question_id')
-            ->where('db_questions.code', 'like', '%_LEGACY')
+            ->where('db_questions.is_active', false)
+            ->whereNull('db_questions.group_id')
             ->distinct()
             ->pluck('votes.group_id');
 

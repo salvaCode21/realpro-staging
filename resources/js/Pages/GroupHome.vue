@@ -96,7 +96,7 @@
         </button>
         <!-- Exit Your Investment, 26 Oct 2026 -- un-inerts GrowthStory.vue's Exit card. Shown
              on any group a member actually belongs to, since exiting requires knowing which
-             group; GroupExitController itself works out whether DB2/DB3 are resolved enough
+             group; GroupExitController itself works out whether DB6/DB3 are resolved enough
              to run the real matrix, or whether this has to route to Restructure instead. -->
         <button class="btn-outline" style="margin-top:10px" @click="router.visit(`/groups/${group.id}/exit`)">
           Request to Exit →

@@ -6,9 +6,22 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+// 26 Nov 2026 -- retired, same reason as DbQuestionsSeeder.php/OptionsSeeder.php: maps
+// option_values onto the old scheme's option codes (DB1 'a'-'h', DB2/DB3's old 5-option
+// sets), looked up against the LIVE db_questions/options tables -- against the real,
+// restored catalog those lookups resolve to the wrong questions' options entirely, and the
+// $opt() helper's ->first()->id access on a non-match would throw rather than seed anything
+// useful. No replacement mapping exists yet for the restored 5-question set -- PolisController
+// ::getSharedValues() already degrades safely to an empty list with none present, confirmed
+// live this session, so leaving this unseeded is honest, not broken.
 class OptionValueMapSeeder extends Seeder
 {
     public function run(): void
+    {
+        if ($this->command) $this->command->info('OptionValueMapSeeder retired -- no option_values mapping exists yet for the restored 5-question DB basket.');
+    }
+
+    private function unused_legacyRun(): void
     {
         $questions = DB::table('db_questions')->get()->keyBy('code');
         $options = DB::table('options')->get();
