@@ -303,6 +303,7 @@ class VoterController extends Controller
                 ] : null,
                 'majority_pct'   => $consensus?->majority_pct,
                 'responded'      => $existing?->response,
+                'comment'        => $existing?->comment,
                 'has_vote'       => true,
             ];
         }
@@ -392,6 +393,9 @@ class VoterController extends Controller
             'responses'              => 'required|array',
             'responses.*.question_id'=> 'required|uuid',
             'responses.*.response'   => 'required|in:yes,no',
+            // 28 Nov 2026 -- owner's own instruction: an optional write-in box per MAQ vote,
+            // surfaced on the admin dashboard, never required from the member.
+            'responses.*.comment'    => 'nullable|string|max:2000',
         ]);
 
         foreach ($request->responses as $r) {
@@ -405,6 +409,7 @@ class VoterController extends Controller
                     [
                         'id'        => Str::uuid()->toString(),
                         'response'  => $r['response'],
+                        'comment'   => $r['comment'] ?? null,
                         'created_at'=> now(),
                         'updated_at'=> now(),
                     ]

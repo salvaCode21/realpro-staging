@@ -136,7 +136,28 @@ class AdminController extends Controller
         // via the exact same shared method CheckMaqWindow itself calls at the deadline.
         $reserveListRiskForecast = $group->status === 'maq' ? $engine->reserveListRiskForecast($id) : [];
 
-        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null,'buyer_profile'=>$buyerProfile,'consensus_dashboard'=>$consensusDashboard,'status_summary'=>$statusSummary,'reserve_list_members'=>$reserveListMembers,'reserve_list_risk_forecast'=>$reserveListRiskForecast]);
+        // 28 Nov 2026 -- owner's own instruction: an optional write-in box per MAQ vote,
+        // captured and shown on this exact dashboard.
+        $maqComments = DB::table('maq_responses')
+            ->where('group_id', $id)->whereNotNull('comment')->where('comment', '!=', '')
+            ->orderByDesc('updated_at')->get()
+            ->map(function ($r) {
+                $m = DB::table('group_members')->where('id', $r->member_id)->first();
+                $q = DB::table('db_questions')->where('id', $r->question_id)->first();
+                return ['member_label' => $m?->anonymous_label, 'question_code' => $q?->code,
+                    'question_label' => $q?->label, 'response' => $r->response, 'comment' => $r->comment,
+                    'updated_at' => $r->updated_at];
+            });
+
+        // 28 Nov 2026 -- owner's own spec: a real round-to-round member vote/stake movement
+        // matrix, color-coded by deviance. One per question that has ever had a real vote.
+        $voteMatrices = collect(\App\Services\ConsensusEngineService::BASKETS)
+            ->flatMap(fn ($basket) => $engine->questionsForBasket($id, $basket))
+            ->map(fn ($q) => ['question_id' => $q->id, 'question_code' => $q->code, 'question_label' => $q->label, 'matrix' => $engine->memberVoteMatrix($id, $q->id)])
+            ->filter(fn ($m) => !empty($m['matrix']['rows']))
+            ->values();
+
+        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null,'buyer_profile'=>$buyerProfile,'consensus_dashboard'=>$consensusDashboard,'status_summary'=>$statusSummary,'reserve_list_members'=>$reserveListMembers,'reserve_list_risk_forecast'=>$reserveListRiskForecast,'maq_comments'=>$maqComments,'vote_matrices'=>$voteMatrices]);
     }
 
     /**

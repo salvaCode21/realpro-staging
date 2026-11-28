@@ -322,6 +322,44 @@
           </div>
         </div>
 
+        <div class="section-label" style="margin-top: 24px">MEMBER VOTE &amp; STAKE MOVEMENT — ROUND BY ROUND</div>
+        <div class="si-desc" style="margin-bottom: 12px">
+          Sea blue = at anchor. Green, darker with distance = positive deviance. Red, darker with distance = negative deviance. Grey = neutral/indeterminate. Each cell also shows the member's own stake % at that round, so a stake change (fill-in, exit absorption, etc.) between rounds is visible too.
+        </div>
+        <div v-if="!vote_matrices || !vote_matrices.length" class="mv-pending">No votes recorded yet for any question.</div>
+        <div v-for="vm in vote_matrices" :key="vm.question_id" style="margin-bottom: 20px">
+          <div class="mv-label" style="margin-bottom: 6px">{{ vm.question_code }} — {{ vm.question_label }}</div>
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th v-for="r in vm.matrix.rounds" :key="r">Round {{ r }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in vm.matrix.rows" :key="row.member_id">
+                <td class="matrix-member">{{ row.label }} <span class="matrix-stake">({{ row.current_stake_pct }}% now)</span></td>
+                <td v-for="r in vm.matrix.rounds" :key="r">
+                  <div v-if="row.cells[String(r)]" class="matrix-cell" :style="{ background: row.cells[String(r)].color }">
+                    <div class="matrix-cell-opt">{{ row.cells[String(r)].option_code }}</div>
+                    <div class="matrix-cell-stake">{{ row.cells[String(r)].stake_pct_at_round }}%</div>
+                  </div>
+                  <div v-else class="matrix-cell matrix-cell-empty">—</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-label" style="margin-top: 24px">MAQ RESPONSE NOTES — MEMBER-WRITTEN, OPTIONAL</div>
+        <div v-if="!maq_comments || !maq_comments.length" class="mv-pending">No member has written a note with their MAQ response yet.</div>
+        <div v-for="(mc, idx) in maq_comments" :key="idx" class="member-vote-row">
+          <div class="mv-label">{{ mc.member_label }} — {{ mc.question_code }} ({{ mc.response === 'yes' ? 'Accepted' : 'Reserve List' }})</div>
+          <div class="mv-votes">
+            <span class="mv-pending">{{ mc.comment }}</span>
+          </div>
+        </div>
+
         <div class="section-label" style="margin-top: 24px">RESERVE LIST RISK — FORECAST, NOT YET DECIDED</div>
         <div class="si-desc" style="margin-bottom: 12px">
           Live preview of exactly what the MAQ deadline would do right now, if nothing changes before it hits. Real-time information to act on — reach out to a named member directly before this becomes final. Only shown while the group is at the MAQ stage.
@@ -377,6 +415,8 @@ const props = defineProps({
   status_summary: { type: Object, default: null },
   reserve_list_members: { type: Array, default: () => [] },
   reserve_list_risk_forecast: { type: Array, default: () => [] },
+  maq_comments: { type: Array, default: () => [] },
+  vote_matrices: { type: Array, default: () => [] },
 })
 
 const activeTab = ref('setup')
@@ -486,4 +526,13 @@ function formatINR(n) { return new Intl.NumberFormat('en-IN',{maximumFractionDig
 .si-desc { font-size:12px; color:#aaa; line-height:1.6; }
 .select-input { width:100%; background:#111; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px; outline:none; }
 .select-input:focus { border-color:#00f5d4; }
+.matrix-table { width:100%; border-collapse:collapse; font-size:11px; }
+.matrix-table th { text-align:left; color:#888; font-weight:700; padding:6px 8px; border-bottom:1px solid #1e1e1e; white-space:nowrap; }
+.matrix-table td { padding:4px 6px; border-bottom:1px solid #161616; }
+.matrix-member { color:#fff; font-weight:700; white-space:nowrap; }
+.matrix-stake { color:#666; font-weight:400; font-size:10px; }
+.matrix-cell { border-radius:6px; padding:4px 8px; text-align:center; min-width:52px; }
+.matrix-cell-opt { color:#0a0a0a; font-weight:900; font-size:11px; }
+.matrix-cell-stake { color:#0a0a0a; font-size:9px; opacity:.85; }
+.matrix-cell-empty { background:#161616; color:#444; }
 </style>

@@ -439,6 +439,120 @@ class ConsensusEngineService
     }
 
     /**
+     * 28 Nov 2026 -- owner's own spec, built from File 5's own request for a real round-to-
+     * round movement matrix. One row per active-or-ever-voted member, one column per round
+     * this question has actually seen a vote at, each cell carrying the member's option/
+     * deviance for that round PLUS their own stake_pct as it stood at that round's own
+     * timestamp (reconstructed from vote_history -- stake_pct itself is only ever stored as
+     * the member's CURRENT value, never a per-round snapshot, so a stake change via
+     * StakeFillController/an Exit absorption/a Form-Your-own-Group pledge all show up here
+     * correctly as a change between columns, not just in the member's current row).
+     *
+     * Color is a pure function of deviance relative to this question's own anchor: anchor =
+     * sea blue; positive deviance scales from a light to a deep green as it climbs toward the
+     * highest positive deviance this app's real data ever uses (+4, DB2's self-ownership
+     * option); negative deviance scales from light to deep red toward the lowest real value
+     * (-3). A dev=0 non-anchor option (a genuinely neutral/indeterminate answer) gets a plain
+     * neutral grey -- it is neither a positive nor a negative position.
+     */
+    public function memberVoteMatrix(string $groupId, string $questionId): array
+    {
+        $question = DB::table('db_questions')->where('id', $questionId)->first();
+        if (!$question) return ['rounds' => [], 'rows' => []];
+
+        $votes = DB::table('votes')->where('group_id', $groupId)->where('question_id', $questionId)
+            ->orderBy('round')->get();
+        $rounds = $votes->pluck('round')->unique()->sort()->values()->all();
+
+        $memberIds = $votes->pluck('member_id')->unique();
+        $members = DB::table('group_members')->whereIn('id', $memberIds)->orderBy('joined_at')->get();
+
+        $rows = [];
+        foreach ($members as $member) {
+            $cells = [];
+            foreach ($rounds as $round) {
+                $v = $votes->first(fn ($x) => $x->member_id === $member->id && $x->round === $round);
+                if (!$v) { $cells[(string) $round] = null; continue; }
+                $option = DB::table('options')->where('id', $v->option_id)->first();
+                $dev = $option->deviance_score ?? 0;
+                $cells[(string) $round] = [
+                    'option_code' => $option?->code,
+                    'option_name' => $option?->display_name,
+                    'deviance_score' => $dev,
+                    'is_anchor' => (bool) ($option?->is_anchor),
+                    'color' => $this->deviationColor($dev, (bool) ($option?->is_anchor)),
+                    'stake_pct_at_round' => $this->stakePctAtTime($groupId, $member->id, $v->created_at),
+                ];
+            }
+            $rows[] = [
+                'member_id' => $member->id,
+                'label' => $member->anonymous_label,
+                'current_stake_pct' => $member->stake_pct,
+                'cells' => $cells,
+            ];
+        }
+
+        return ['rounds' => $rounds, 'rows' => $rows];
+    }
+
+    /** Sea blue for the anchor; green scaling toward +4, red scaling toward -3, grey at 0. */
+    private function deviationColor(int $dev, bool $isAnchor): string
+    {
+        if ($isAnchor) return '#2E86C1';
+        if ($dev === 0) return '#6B7280';
+        if ($dev > 0) {
+            $intensity = min(abs($dev) / 4, 1.0);
+            return $this->hslToHex(140, 55, round(75 - $intensity * 45));
+        }
+        $intensity = min(abs($dev) / 3, 1.0);
+        return $this->hslToHex(0, 65, round(75 - $intensity * 45));
+    }
+
+    private function hslToHex(int $h, int $s, int $l): string
+    {
+        $s /= 100; $l /= 100;
+        $c = (1 - abs(2 * $l - 1)) * $s;
+        $x = $c * (1 - abs(fmod($h / 60, 2) - 1));
+        $m = $l - $c / 2;
+        [$r, $g, $b] = match (true) {
+            $h < 60 => [$c, $x, 0],
+            $h < 120 => [$x, $c, 0],
+            $h < 180 => [0, $c, $x],
+            $h < 240 => [0, $x, $c],
+            $h < 300 => [$x, 0, $c],
+            default => [$c, 0, $x],
+        };
+        $toHex = fn ($v) => str_pad(dechex((int) round(($v + $m) * 255)), 2, '0', STR_PAD_LEFT);
+        return '#' . $toHex($r) . $toHex($g) . $toHex($b);
+    }
+
+    /**
+     * Reconstructs a member's stake_pct as it stood at a given timestamp, from vote_history's
+     * own stake_initial/stake_change rows -- group_members.stake_pct itself only ever holds the
+     * CURRENT value. Falls back to the current value (never fabricated) if no stake_initial
+     * row exists for this member (a pre-vote_history-era member) or the timestamp predates it.
+     */
+    private function stakePctAtTime(string $groupId, string $memberId, $timestamp): float
+    {
+        $lastChange = DB::table('vote_history')
+            ->where('group_id', $groupId)->where('member_id', $memberId)
+            ->where('response_type', 'stake_change')->where('recorded_at', '<=', $timestamp)
+            ->orderByDesc('recorded_at')->first();
+        if ($lastChange && str_contains((string) $lastChange->response_value, '->')) {
+            return (float) trim(explode('->', $lastChange->response_value)[1]);
+        }
+
+        $initial = DB::table('vote_history')
+            ->where('group_id', $groupId)->where('member_id', $memberId)
+            ->where('response_type', 'stake_initial')->orderBy('recorded_at')->first();
+        if ($initial && $initial->recorded_at <= $timestamp) {
+            return (float) $initial->response_value;
+        }
+
+        return (float) (DB::table('group_members')->where('id', $memberId)->value('stake_pct') ?? 0);
+    }
+
+    /**
      * Concentration of the non-anchor voters' deviance positions, as a stand-in for the
      * original workbooks' "cosine" score. 1.0 = every dissenting stake point sits in a single
      * deviance bucket (send one shared KR); lower = spread across buckets (send individual
@@ -595,13 +709,14 @@ class ConsensusEngineService
     public function selfOwnershipNewGroupMessage(): string
     {
         return "NEW GROUP OFFER — you voted 100% self-ownership on Ownership Structure.\n\n"
-            . "The platform does not wait passively — three real pathways are offered immediately:\n"
+            . "The platform does not wait passively — four real pathways are offered immediately:\n"
             . "(A) Seek 100% individual ownership — the platform assists with property sourcing for full individual ownership, no group required.\n"
             . "(B) Invite your own co-buyers — bring co-buyers from your own network into a new group. You approve every member; no unknown persons.\n"
-            . "(C) Ask admin to register/match co-buyers — tell admin your preferred co-buyer profile and the platform matches and registers a new group for you.\n\n"
+            . "(C) Ask admin to register/match co-buyers — tell admin your preferred co-buyer profile and the platform matches and registers a new group for you.\n"
+            . "(D) Exit this group entirely — cash out your current stake in THIS group through the real Exit Your Investment process, reachable from this group's own Home page via \"Request to Exit\". Your stake gets a real buyer and a real settlement; it does not simply vanish.\n\n"
             . "Your new group starts fresh with its own consensus questions and voting rounds. Both this group and your new one run in parallel — you lose nothing by being on both.\n\n"
             . "If you wish to remain in THIS group instead: the group's chosen structure ring-fences your share — your management rights stay proportional to your stake; other partners cannot override your decisions within your own ownership percentage.\n\n"
-            . "Platform participation is never closed — you can dissolve a new group and rejoin this one at any time, stake permitting. Please respond: which pathway do you choose — (A), (B), (C), or remain?";
+            . "Platform participation is never closed — you can dissolve a new group and rejoin this one at any time, stake permitting. Please respond: which pathway do you choose — (A), (B), (C), (D), or remain?";
     }
 
     /** The real Rule 2 broadcast text, File 2's own wording. */
@@ -639,6 +754,11 @@ class ConsensusEngineService
     {
         $memberIds = collect($memberIds);
         if ($memberIds->isEmpty()) return;
+
+        // 28 Nov 2026 -- owner's own instruction: a reserved member's freed stake shouldn't be
+        // a dead end. Looked up once, used for every reserved member's own notice below.
+        $propertyId = DB::table('groups')->where('id', $groupId)->value('property_id');
+
         foreach ($memberIds as $memberId) {
             $m = DB::table('group_members')->where('id', $memberId)->first();
             if (!$m) continue;
@@ -649,6 +769,23 @@ class ConsensusEngineService
                 'waiting_list_questions' => json_encode($wlq),
                 'updated_at' => now(),
             ]);
+
+            // Links straight into Form Your own Group with this member's own pre-exclusion
+            // stake and the SAME property pre-filled -- a convenience default (both fields
+            // stay editable there), not a forced value. Posted to the group chat since that's
+            // where every other reserve/exit notice in this app already goes.
+            if ($propertyId) {
+                $prefillUrl = "/form-group/new?property_id={$propertyId}&stake={$m->stake_pct}";
+                DB::table('group_messages')->insert([
+                    'id' => \Illuminate\Support\Str::uuid()->toString(),
+                    'group_id' => $groupId,
+                    'sender_user_id' => $m->user_id,
+                    'sender_role' => 'admin',
+                    'body' => "{$m->anonymous_label} has been moved to the Reserve List on one or more questions. Your {$m->stake_pct}% doesn't have to sit idle -- you can start your own group for this same property with a different set of co-owners: {$prefillUrl} (your stake is already pre-filled there, and you can still change it). You can also simply wait and re-join this group at any time, stake permitting.",
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
         }
         DB::table('groups')->where('id', $groupId)->update(['status' => 'stake_reconciliation', 'updated_at' => now()]);
     }

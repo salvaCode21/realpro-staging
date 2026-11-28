@@ -30,7 +30,7 @@ class SelfFormedGroupController extends Controller
         return $user;
     }
 
-    public function create()
+    public function create(Request $request)
     {
         $properties = DB::table('properties')
             ->where('admin_status', 'approved')
@@ -43,9 +43,21 @@ class SelfFormedGroupController extends Controller
         // details (the real gap the owner's report pointed at).
         $user = Auth::user();
 
+        // 28 Nov 2026 -- owner's own instruction: wire a reserve-listed member's freed stake
+        // into this flow rather than leaving it a dead end. ConsensusEngineService::
+        // reserveForQuestion() now posts a group-chat notice carrying these same two query
+        // params, pointed at the SAME property (the member presumably still wants it, just via
+        // a different co-owner set) with their own pre-exclusion stake already filled in --
+        // a genuine pre-fill, not a forced value; the lead can still change either field.
+        $prefill = [
+            'property_id' => $request->query('property_id'),
+            'stake_pct' => $request->query('stake') ? (float) $request->query('stake') : null,
+        ];
+
         return Inertia::render('FormGroup/New', [
             'properties' => $properties,
             'leadUser' => ['name' => $user->name, 'phone' => $user->phone, 'email' => $user->email],
+            'prefill' => $prefill,
         ]);
     }
 

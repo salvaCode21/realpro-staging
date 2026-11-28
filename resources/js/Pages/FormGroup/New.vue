@@ -65,11 +65,14 @@ import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
-const props = defineProps({ properties: Array, leadUser: Object })
+const props = defineProps({ properties: Array, leadUser: Object, prefill: Object })
 
+// 28 Nov 2026 -- a reserve-listed member's own group-chat notice links here with their
+// pre-exclusion stake and the same property already filled in -- a convenience default,
+// never forced; both fields stay fully editable.
 const form = ref({
-  property_id: '',
-  declared_total_stake_pct: null,
+  property_id: props.prefill?.property_id || '',
+  declared_total_stake_pct: props.prefill?.stake_pct ?? null,
   lead_email: props.leadUser?.email || '',
   lead_willingness_to_invest: '',
   members: [],

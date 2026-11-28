@@ -51,6 +51,10 @@
             <div v-else class="responded-no">
               ↓ Reserve List for {{ item.question_label }}
             </div>
+            <div v-if="item.comment" class="comment-display">
+              <div class="comment-display-label">YOUR NOTE</div>
+              <div class="comment-display-text">{{ item.comment }}</div>
+            </div>
           </div>
 
           <div v-else-if="item.has_vote" class="choice-block">
@@ -70,6 +74,16 @@
                 <div class="choice-title">NO</div>
                 <div class="choice-sub">Reserve List · Re-join anytime</div>
               </button>
+            </div>
+            <div class="comment-block">
+              <div class="comment-label">A NOTE FOR ADMIN, IF YOU WISH (optional)</div>
+              <textarea
+                v-model="comments[item.question_id]"
+                class="comment-box"
+                rows="2"
+                maxlength="2000"
+                placeholder="Anything you'd like admin to know about this decision..."
+              ></textarea>
             </div>
           </div>
 
@@ -125,6 +139,7 @@ const props = defineProps({
 })
 
 const selections = ref({})
+const comments = ref({})
 const submitting = ref(false)
 
 const pendingItems = computed(() => props.items.filter(i => i.has_vote && !i.responded))
@@ -140,6 +155,7 @@ function submit() {
   const responses = pendingItems.value.map(item => ({
     question_id: item.question_id,
     response: selections.value[item.question_id],
+    comment: comments.value[item.question_id] || null,
   }))
 
   router.post(`/groups/${props.groupId}/maq`, { responses }, {
@@ -202,4 +218,11 @@ function submitConsent(questionId, agreed) {
 .consent-label { font-size: 9px; font-weight: 700; color: #f59e0b; letter-spacing: .08em; margin-bottom: 8px; }
 .consent-text { font-size: 11px; color: #aaa; line-height: 1.6; margin-bottom: 12px; }
 .consent-text strong { color: #fff; }
+.comment-block { margin-top: 12px; }
+.comment-label { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .08em; margin-bottom: 6px; }
+.comment-box { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #eee; font-family: inherit; resize: vertical; box-sizing: border-box; }
+.comment-box:focus { outline: none; border-color: #00f5d4; }
+.comment-display { margin-top: 10px; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; padding: 8px 12px; }
+.comment-display-label { font-size: 8px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 4px; }
+.comment-display-text { font-size: 11px; color: #aaa; line-height: 1.6; white-space: pre-line; }
 </style>
