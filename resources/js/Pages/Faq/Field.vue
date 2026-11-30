@@ -57,7 +57,7 @@ function goQuestion(id) {
 .list { max-width: 680px; }
 .q-row {
   background: #111; border: 1px solid #1e1e1e; border-radius: 10px;
-  padding: 14px 16px; margin-bottom: 8px; font-size: 15px; color: #ddd; cursor: pointer;
+  padding: 14px 16px; margin-bottom: 8px; font-size: 21px; color: #ddd; cursor: pointer;
 }
 .q-row:hover { border-color: #00f5d4; color: #fff; }
 .q-row.appended { border-left: 2px solid #00f5d4; }

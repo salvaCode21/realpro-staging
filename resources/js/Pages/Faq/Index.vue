@@ -36,6 +36,6 @@ defineProps({ fields: Array })
   padding: 24px 18px; cursor: pointer; transition: border-color .15s;
 }
 .tile:hover { border-color: #00f5d4; }
-.tile-name { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+.tile-name { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 6px; }
 .tile-count { font-size: 11px; color: #777; }
 </style>
