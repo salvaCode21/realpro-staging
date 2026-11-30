@@ -48,8 +48,8 @@ function goQuestion(id) {
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
 .back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.home-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back { font-size: 17px; color: #444; cursor: pointer; }
+.home-tab { font-size: 17px; color: #00f5d4; cursor: pointer; font-weight: 700; }
 .home-tab:hover { text-decoration: underline; }
 .back:hover { color: #00f5d4; }
 .title { font-size: 19px; font-weight: 900; color: #fff; }

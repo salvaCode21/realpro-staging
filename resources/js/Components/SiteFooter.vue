@@ -101,7 +101,7 @@ const ourProducts = [
   { label: 'Divest Part of a Property', href: '/divest/new' },
 ]
 const aboutUs = [
-  { label: 'What We Do', href: '/faq/what-is-unique' },
+  { label: 'What We Do', href: '/faq/general' },
   { label: 'Our Team', dropdown: services3 },
   { label: 'Our Partners', dropdown: provider4 },
 ]

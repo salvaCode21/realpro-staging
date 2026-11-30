@@ -93,7 +93,7 @@ function goPage(p) {
 .title { font-size: 17px; font-weight: 900; color: #fff; }
 .content-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 22px; max-width: 680px; }
 /* item 6, 23 Oct 2026: FAQ body copy made larger/easier to read */
-.body { font-size: 15.5px; color: #ddd; line-height: 1.85; white-space: pre-line; margin: 0; }
+.body { font-size: 22px; color: #ddd; line-height: 1.85; white-space: pre-line; margin: 0; }
 .block-row { margin-bottom: 8px; }
 .block-row + .block-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid #1e1e1e; }
 .block-head { display: flex; justify-content: flex-end; cursor: pointer; }
