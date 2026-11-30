@@ -23,7 +23,11 @@ class FaqController extends Controller
         'finance' => 'Finance',
         'legal' => 'Legal',
         'what-is-unique' => 'What is Unique',
-        'miscellaneous' => 'Miscellaneous',
+        // 30 Nov 2026 -- owner's own text revision renamed this field's display label; the DB's
+        // main_field column (and this slug's own match value) renamed to match in the same
+        // migration (2026_11_30_000001), since this constant is used both for display and as
+        // the exact WHERE match key.
+        'miscellaneous' => 'Other Stuff You Might be curious About !',
     ];
 
     public function index()
