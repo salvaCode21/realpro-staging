@@ -3830,10 +3830,10 @@ group-scoped ad-hoc question (to exercise `all_resolved_terms`), then dispatched
 
 - **Aadhaar/digital e-signature** — the tick + typed-name mechanism is the only sign-off this
   pass builds. Owner named this as the next step up, not now.
-- **Blockchain hashing/timestamping** — `accord_records.blockchain_hash`/`blockchain_block`/
-  `blockchain_stamped_at` already existed in the schema (pre-dating this session) and stay
-  exactly as unwritten as before; this build does not touch them. Owner named this as the step
-  after Aadhaar e-signature, also not now.
+- **[DONE 2 Dec 2026]** Blockchain hashing/timestamping — `accord_records.blockchain_hash`/
+  `blockchain_block`/`blockchain_stamped_at`, unwritten since this table's own creation, are now
+  written. See the new "2 Dec 2026 build" section below for the real mechanism (a tamper-evident
+  SHA-256 hash chain, not an external blockchain network).
 - **EC2 deploy** — not touched, same as every build this session; the 5 new migrations need
   `php artisan migrate` there whenever a deploy is next authorized, and the new
   `barryvdh/laravel-dompdf` composer dependency needs `composer install` to run there too.
@@ -4112,13 +4112,10 @@ after each pass; nothing committed until the owner's own explicit review and go-
   rupee figure in the Exit flow (buyer pays, seller nets, penalty shares) is informational/
   display-only, matching this app's existing honesty convention elsewhere, not a claim that real
   money moves automatically.
-- Form Your own Group's inner-layer verification is a real cross-check only for `action_type=
-  'invest'`; the other 6 action types are an honest self-report, stated plainly as a smaller
-  scope than fully wiring all 7.
-- An outside/Platform buyer for Exit Your Investment (distinct from an existing group member
-  claiming or absorbing proportionately) is not a real, separate mechanism in this codebase —
-  DB2(b)'s "open market + Platform" language describes the channel/price-setting rule, not an
-  actual third buyer-selection path that was built.
+- **[DONE 2 Dec 2026]** Form Your own Group's inner-layer verification, for all 6 remaining
+  action types beyond `invest` — see the new "2 Dec 2026 build" section below.
+- **[DONE 2 Dec 2026]** An outside/Platform buyer for Exit Your Investment — see the new
+  "2 Dec 2026 build" section below.
 
 ---
 
@@ -4320,3 +4317,143 @@ touching). `npm run build` clean after every round. `php -l` clean on every touc
 `2026_11_25_000002`) need `php artisan migrate` there; the deploy's own cache-clear/queue-worker
 restart would then pick up the 4 new scheduled jobs (no new crontab entry needed, same
 `schedule:run`-every-minute entry already covers them).
+
+---
+
+## Three flagged gaps closed — 2 Dec 2026 build (not yet committed/pushed)
+
+Owner's own explicit 3-part build instruction, closing three items this file had itself
+flagged as deliberately deferred across the "Create Your Growth Story" and "3-Stage Legal
+Document System" sections above (both now corrected in place to point here).
+
+### (1) Form Your own Group — real verification for all 7 action types
+
+`SelfFormedGroupController::markInnerLayerComplete()` previously cross-checked only
+`action_type='invest'` (against a real `property_interests` row); the other 6 were an honest
+self-report with zero verification. Closed: `reinvest` reuses the exact same `property_interests`
+check as `invest` (re-investing elsewhere is the same real flow). The remaining 5 each check for
+a real `properties` row matching `action->target_property_id`, owned by the member
+(`seller_user_id = member->user_id`), tagged with the matching `listing_intent` — `create_value`→
+`lease`, `restructure`→`part_sale`, `free_up`→`sale`, `divest`→`divest`, `exit`→`exit_share`
+(the same tags `SellerPropertyController::stage1Show()`'s own routes already use for each of
+these flows). A member can no longer mark their inner layer complete for any of these 7 actions
+without a real record behind it.
+
+### (2) Blockchain hashing/timestamping of the Accord Record
+
+`accord_records.blockchain_hash`/`blockchain_block`/`blockchain_stamped_at` had existed, unwritten,
+since the table's original migration (comment: "blockchain stamp after all signatures") — the
+frontend (`Groups/AccordCard.vue`) and `VoterController` already had full display wiring for
+these three fields, confirmed by grep before writing anything; only the write path was missing.
+This app's own established framing of "blockchain" elsewhere (Seven Steps Step 6's illustration,
+why-invest card 3's "chronologically recorded... non-tamperable") is a tamper-evident hash
+chain, not an external blockchain network — built that way, not assumed: a new
+`GroupDocumentController::stampBlockchainIfComplete()`, called from `sign()` immediately after a
+Consensus Record signature, checks whether every ACTIVE member has now signed that document
+specifically (not Deal/Registration Record — Stage 1 is the one carrying the resolved DB/MH/MI
+terms this hash is meant to lock in); once true, computes `blockchain_hash = SHA-256(previous
+block's own hash + this record's full agreed content + every real signature + a timestamp)` and
+a sequential `blockchain_block` number (chained across every group's own Consensus Record — one
+shared ledger, not one per group), writes all 3 fields, posts a group-chat notice, and never
+re-stamps once set (an append-only entry). Run BEFORE `regeneratePdfAfterSign()` in the same
+request, so the one PDF render that completes the signature set already shows the stamp rather
+than needing a second sign to catch up; `consensus-record.blade.php`'s own footer updated to
+state the real stamp (block number, hash prefix, timestamp) once present, instead of the old
+unconditional "not yet active on this document" line.
+
+### (3) Exit Your Investment — real outside/Platform-buyer relisting
+
+Owner's own exact spec: the vacated stake "shall request admin and the property shall be
+approved as any property with % as not to be sold/retained and only % to be sold shall be
+reflected in listing" (i.e. the existing Restructure Your Asset/`part_sale` shape, reused rather
+than inventing a parallel one) "with only difference that the seller options/choices become
+first select to be accepted by any new user as response to DB, MH and MI as fixed as filled by
+Seller" (the new investor accepts the group's own already-resolved terms, no fresh vote,
+for a window), "if there is no success in 14 days then user may open to vote by new voters."
+
+**Built**:
+- Migration `2026_12_02_000001_add_exit_relisting_to_outside_buyers.php` — `properties.
+  relisting_of_exit_id` (nullable FK → `group_member_exits`, marks a listing as a clone created
+  specifically to offer one exit's vacated stake to an outside buyer) and 7 new columns on
+  `group_member_exits` (`relisting_status` requested/approved/rejected, `relisting_requested_by`/
+  `_at`, `relisting_decided_by`/`_at`, `relisted_property_id`, `fixed_terms_deadline_at`).
+- `GroupExitController::requestRelisting()` (new route `POST /groups/{id}/exit/{exitId}/
+  request-relisting`) — the exiting member (or admin) asks admin to consider an outside buyer,
+  on an exit still genuinely `open_for_claim`. Pure request step, per "it shall request admin" —
+  never automatic.
+- `Admin\AdminController::exitRelistingQueue()`/`approveExitRelisting()`/`rejectExitRelisting()`
+  (new routes under `/admin/exit-relistings`, new `Admin/ExitRelistings.vue` page, linked from a
+  new Dashboard ADMIN PANEL row, same one-glance-visibility convention every other admin queue
+  in this app already uses) — approving **clones the group's own property row** (generic
+  array-copy, drop `id`/`reference_code`, generate a fresh one from the same
+  `properties_reference_seq` every other reference code uses) into a standalone listing:
+  `listing_intent='part_sale'`, `restructure_sell_pct = ` the exit's own vacated `stake_pct`
+  (never the whole property — the rest stays owned by the group's remaining members, untouched),
+  `seller_user_id` = the exiting member's own user id, admin-approved outright (this property is
+  already known/live, not a fresh seller submission needing Stage 1-3 review), and a 14-day
+  `fixed_terms_deadline_at` window.
+- `GroupExitController::admitRelistingBuyer()` (public method, called from a new
+  `AdminController::approveRelistingInterest()` branch inside `approveInterest()` — detected by
+  the property's own `relisting_of_exit_id`, which skips the normal new-group-or-existing-
+  group-by-`property_id` logic entirely and resolves the REAL existing group straight from the
+  exit row instead) — admits the outside investor as a **brand-new** `group_members` row
+  (`stake_pct` starts at `0`, since they were never in this group before) rather than reusing
+  `claim()`'s existing-member path; builds the exact same single-buyer `buyer_breakdown` (full
+  vacated %) and pre-exit-stake-proportionate `penalty_breakdown` `claim()` already builds,
+  flips the exit to `pending_signatures`, and deactivates the now-filled relisted listing. Zero
+  changes needed to `signExitRecord()` — its own existing update-loop (`stake_pct += their
+  portion`) lands the new member at exactly the vacated % once every required signer (the
+  exiting member + the new buyer + every pre-exit penalty recipient) has signed, the same
+  tick+typed-name Minutes of Sale mechanism already built for the internal claim/distribute
+  paths. **Fixed-terms acceptance**: while `now() <= fixed_terms_deadline_at`, every currently-
+  resolved `group_consensus` row (DB, MH, and MI baskets alike — not filtered by basket) gets a
+  real `votes` row auto-cast for the new member at the resolved majority option, round 1,
+  tagged in `concern_text`, logged via `vote_history` (`exit_fixed_terms`) — no fresh vote on
+  anything already resolved. After the window lapses, a later joiner on the same still-open
+  listing just votes normally, like any other late-joining member (item 27, unchanged).
+- `GroupExitController::deactivateRelistingIfAny()` (shared helper, called from `claim()`,
+  `runDistribution()`, and `admitRelistingBuyer()` alike) — whichever of the 3 paths (internal
+  claim, internal proportionate distribution, outside relisting) takes the vacated stake first,
+  the other two are no longer live: the relisted listing (if any) is deactivated, and
+  `admitRelistingBuyer()`/`claim()`/`runDistribution()` all re-check `status === 'open_for_claim'`
+  before acting, so a race between an internal claim and an outside admission can't double-grant
+  the same vacated stake.
+- `Groups/Exit.vue` — a "Request an Outside Buyer (needs admin approval) →" button on the
+  exiting member's own open exit (shown only while no relisting request exists yet), plus a
+  live status line (requested/approved-with-deadline/rejected).
+
+**Real bug found and fixed during live verification, not static review**: the first pass's
+`admitRelistingBuyer()` logged the new member's initial `0`% stake to `vote_history` with the
+value `'0 (pending exit transfer)'` — `vote_history.response_value` is `varchar(20)`, and that
+string is 26 characters, so the very first live test threw a real `SQLSTATE[22001]` truncation
+error on the actual insert, not a hypothetical. Shortened to `'0'` (the real % lands only once
+`signExitRecord()` executes the transfer, already logged separately there via its own
+`stake_change` entry) — same discipline this app already applied once before to the
+`maq_consent` tag for the identical reason. The new `exit_relisting_fixed_terms` tag (27 chars)
+had the same latent issue, caught the same way before it was ever exercised with a value long
+enough to trip it; shortened to `exit_fixed_terms`.
+
+**Verified live** (disposable Postgres 16, created and torn down across 3 separate runs within
+this build): Part 1 — a `restructure` action correctly verified against a real `part_sale`
+listing seeded by the member, and a `create_value` action correctly rejected (422) against that
+same listing (wrong `listing_intent`). Part 2 — two separate groups' Consensus Records each
+correctly stamped the moment their last active member signed, with block numbers chaining
+sequentially across groups (`#1`, then `#2`) as a single shared ledger. Part 3, full chain —
+exit created → relisting requested → admin-approved (cloned listing confirmed `part_sale`,
+exactly the vacated %, seeded from the exiting member, `is_active`) → a genuinely outside
+investor's `property_interests` approved straight into the EXISTING group (not a new one, at
+the exact vacated %) → a brand-new `group_members` row at `stake_pct=0` → auto-cast fixed-term
+votes confirmed on both resolved questions → relisted listing deactivated → all 3 required
+signers (exiting member, new buyer, remaining member) signed, the first 2 correctly leaving it
+`pending_signatures`, the 3rd correctly executing the atomic transfer (buyer → exactly the
+vacated %, exiting member → `exited`). Separately, the full penalty-distribution path with a
+real 10% DB3 penalty: `penalty_amount_inr` computed correctly (₹5,00,000 on a ₹50,00,000 agreed
+value), the full penalty correctly credited to the one pre-exit remaining member (never the new
+outside buyer, who held no stake before the exit), and the same 3-signer gate confirmed again.
+A separate negative-path run confirmed an internal `claim()` winning the race correctly
+deactivates a still-pending outside relisting, and `admitRelistingBuyer()` correctly refuses
+(422) once that's happened. `npm run build` clean (148 PWA precache entries). Disposable
+Postgres dropped, scratch test scripts removed, `git status` confirmed only the expected files
+touched.
+
+**Not yet committed/pushed** — per the standing rule, awaiting the owner's explicit go-ahead.

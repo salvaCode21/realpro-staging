@@ -820,6 +820,16 @@ class AdminController extends Controller
         $interest = DB::table('property_interests')->where('id', $id)->first();
         if (!$interest || $interest->status !== 'pending') abort(404);
 
+        // 2 Dec 2026 -- Exit Your Investment's outside-buyer relisting: this property is a
+        // clone of an existing group's own listing, created ONLY to offer one exited member's
+        // vacated stake to a non-group-member investor (see GroupExitController's own
+        // doc-comment). Approving interest on it must admit the buyer into the EXISTING group
+        // at the exact vacated %, never spin up a brand-new group the normal way below.
+        $property = DB::table('properties')->where('id', $interest->property_id)->first();
+        if ($property && $property->relisting_of_exit_id) {
+            return $this->approveRelistingInterest($interest, $property, $admin);
+        }
+
         $maxMembers = config('consensus.max_group_members', 20);
         $capInfo = null;
 
@@ -986,6 +996,136 @@ class AdminController extends Controller
         });
 
         return back()->with('status', 'All pending requests on this property approved, scaled proportionately to fit the remaining room.');
+    }
+
+    // 2 Dec 2026 -- the Exit Your Investment outside-buyer relisting's own interest-approval
+    // path. Admits the buyer straight into the EXISTING group that exit belongs to (never a
+    // new one), via GroupExitController::admitRelistingBuyer() -- which mirrors claim() but
+    // for a brand-new, non-group-member buyer -- rather than this method's own normal
+    // new-group-or-existing-group-by-property_id logic above, which would be wrong here (this
+    // cloned listing's own property_id never matches the real group's property_id).
+    private function approveRelistingInterest(object $interest, object $property, object $admin)
+    {
+        $exitId = $property->relisting_of_exit_id;
+        $exit = DB::table('group_member_exits')->where('id', $exitId)->first();
+        if (!$exit) abort(404);
+
+        $newMemberId = app(\App\Http\Controllers\GroupExitController::class)
+            ->admitRelistingBuyer($exit->group_id, $exitId, $interest->user_id);
+
+        DB::table('property_interests')->where('id', $interest->id)->update([
+            'status' => 'approved',
+            'approved_stake_pct' => $exit->stake_pct,
+            'group_id' => $exit->group_id,
+            'decided_by' => $admin->id,
+            'decided_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', "Outside investor admitted into the existing group at the exited {$exit->stake_pct}% -- the Minutes of Sale now await every required signature before it actually transfers.");
+    }
+
+    // 2 Dec 2026 -- Exit Your Investment outside-buyer relisting review queue. Admin's own
+    // explicit approval gate, per the owner's exact build spec ("it shall request admin").
+    public function exitRelistingQueue()
+    {
+        $this->requireAdmin();
+        $rows = DB::table('group_member_exits')
+            ->join('group_members', 'group_members.id', '=', 'group_member_exits.exiting_member_id')
+            ->join('groups', 'groups.id', '=', 'group_member_exits.group_id')
+            ->whereIn('group_member_exits.relisting_status', ['requested', 'approved', 'rejected'])
+            ->orderByRaw("group_member_exits.relisting_status = 'requested' DESC")
+            ->orderByDesc('group_member_exits.relisting_requested_at')
+            ->get([
+                'group_member_exits.id', 'group_member_exits.group_id', 'group_member_exits.stake_pct',
+                'group_member_exits.channel_label', 'group_member_exits.relisting_status',
+                'group_member_exits.relisting_requested_at', 'group_member_exits.relisting_decided_at',
+                'group_member_exits.relisted_property_id', 'group_member_exits.fixed_terms_deadline_at',
+                'group_members.anonymous_label as exiting_label',
+                'groups.name as group_name',
+            ]);
+
+        return Inertia::render('Admin/ExitRelistings', ['rows' => $rows]);
+    }
+
+    // POST /admin/exit-relistings/{exitId}/approve -- clones the group's own property into a
+    // standalone listing (Restructure Your Asset's own part_sale shape: the exiting member's
+    // vacated % is "the % to be sold," the rest is simply not part of this listing at all),
+    // admin-approved outright (this property is already known/approved -- it's not a fresh
+    // seller submission going through Stage 1-3 review), seller_user_id set to the exiting
+    // member's own user id. Opens a 14-day fixed-terms window (see
+    // GroupExitController::admitRelistingBuyer()).
+    public function approveExitRelisting(string $exitId)
+    {
+        $admin = $this->requireAdmin();
+        $exit = DB::table('group_member_exits')->where('id', $exitId)->first();
+        if (!$exit || $exit->relisting_status !== 'requested') abort(422, 'This exit has no pending relisting request.');
+        if ($exit->status !== 'open_for_claim') abort(422, 'This exit is no longer open -- nothing left to relist.');
+
+        $group = DB::table('groups')->where('id', $exit->group_id)->first();
+        if (!$group->property_id) abort(422, 'This group has no underlying property to clone a listing from.');
+        $source = (array) DB::table('properties')->where('id', $group->property_id)->first();
+        $exitingMember = DB::table('group_members')->where('id', $exit->exiting_member_id)->first();
+
+        DB::transaction(function () use ($exit, $exitId, $source, $exitingMember, $admin) {
+            $newId = Str::uuid()->toString();
+            unset($source['id'], $source['reference_code']);
+            $seq = DB::selectOne("SELECT nextval('properties_reference_seq') as n")->n;
+
+            DB::table('properties')->insert(array_merge($source, [
+                'id' => $newId,
+                'reference_code' => 'WGT-'.now()->year.'-'.str_pad((string) $seq, 5, '0', STR_PAD_LEFT),
+                'listing_intent' => 'part_sale',
+                'restructure_sell_pct' => $exit->stake_pct,
+                'relisting_of_exit_id' => $exit->id,
+                'seller_user_id' => $exitingMember->user_id,
+                'admin_status' => 'approved',
+                'approved_by' => $admin->id,
+                'approved_at' => now(),
+                'is_active' => true,
+                'submission_stage' => 3,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]));
+
+            $deadline = now()->addDays(14);
+            DB::table('group_member_exits')->where('id', $exitId)->update([
+                'relisting_status' => 'approved',
+                'relisting_decided_by' => $admin->id,
+                'relisting_decided_at' => now(),
+                'relisted_property_id' => $newId,
+                'fixed_terms_deadline_at' => $deadline,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('group_messages')->insert([
+                'id' => Str::uuid()->toString(),
+                'group_id' => $exit->group_id,
+                'sender_user_id' => $admin->id,
+                'sender_role' => 'admin',
+                'body' => "{$exitingMember->anonymous_label}'s exited {$exit->stake_pct}% has been approved for outside listing -- a new investor has 14 days (until {$deadline->format('d M Y')}) to accept the group's existing resolved terms as-is; after that it opens to a normal vote.",
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('status', 'Relisting approved -- the vacated stake is now listed for outside investors, with a 14-day fixed-terms window.');
+    }
+
+    public function rejectExitRelisting(string $exitId)
+    {
+        $admin = $this->requireAdmin();
+        $exit = DB::table('group_member_exits')->where('id', $exitId)->first();
+        if (!$exit || $exit->relisting_status !== 'requested') abort(422, 'This exit has no pending relisting request.');
+
+        DB::table('group_member_exits')->where('id', $exitId)->update([
+            'relisting_status' => 'rejected',
+            'relisting_decided_by' => $admin->id,
+            'relisting_decided_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Relisting request declined -- the exit stays open to internal claim/distribution only.');
     }
 
     public function rejectInterest($id)

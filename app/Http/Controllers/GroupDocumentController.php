@@ -283,9 +283,81 @@ class GroupDocumentController extends Controller
         // deal numbers) stays locked once generated, per the owner's "records locked/immutable"
         // instruction -- only the sign-off list is re-rendered here, by re-running the exact same
         // generation each stage already uses.
+        // 2 Dec 2026 -- "Blockchain hashing/timestamping of the Accord Record" (columns existed,
+        // designed, never written -- see accord_records.blockchain_hash/_block/_stamped_at,
+        // deliberately deferred in the original 3-stage build per the owner's own words: "note
+        // as pending to build"). This app's own established framing of "blockchain" elsewhere
+        // (Seven Steps Step 6, why-invest card 3's "chronologically recorded... non-tamperable")
+        // is a tamper-evident hash chain, not an external blockchain network -- built that way:
+        // SHA-256 of (previous block's own hash + this record's full agreed content + every
+        // signature + a timestamp), giving a verifiable, append-only chain across every group's
+        // Consensus Record. Stamped once, the moment every ACTIVE member has signed the
+        // Consensus Record specifically (Stage 1 -- the record that actually carries the
+        // resolved DB/MH/MI terms this hash is meant to lock in); never re-stamped afterward.
+        // Run BEFORE regeneratePdfAfterSign() below, not after -- so the one PDF render that
+        // completes the signature set already reflects the fresh stamp, rather than needing a
+        // second sign to catch up.
+        if ($documentType === 'consensus_record') {
+            $this->stampBlockchainIfComplete($groupId);
+        }
+
         $this->regeneratePdfAfterSign($groupId, $documentType);
 
         return back()->with('status', 'Signature recorded.');
+    }
+
+    private function stampBlockchainIfComplete(string $groupId): void
+    {
+        $accord = DB::table('accord_records')->where('group_id', $groupId)->first();
+        if (!$accord || !$accord->pdf_generated_at || $accord->blockchain_stamped_at) {
+            return; // not generated yet, or already stamped -- an append-only ledger entry is
+            // never overwritten once set.
+        }
+
+        $activeMemberIds = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->pluck('id');
+        if ($activeMemberIds->isEmpty()) return;
+
+        $signatures = DB::table('group_document_signatures')
+            ->where('group_id', $groupId)->where('document_type', 'consensus_record')
+            ->whereIn('member_id', $activeMemberIds)
+            ->orderBy('signed_at')
+            ->get();
+        if ($signatures->count() < $activeMemberIds->count()) return; // still waiting on someone
+
+        $contentParts = [
+            $groupId, $accord->db1_option_id, $accord->db2_option_id, $accord->db3_option_id,
+            $accord->valuation_option_id, $accord->all_resolved_terms, $accord->admin_comment,
+        ];
+        foreach ($signatures as $s) {
+            $contentParts[] = $s->member_id.'|'.$s->signed_name.'|'.$s->signed_at;
+        }
+        $content = implode("\n", array_map(fn ($p) => (string) $p, $contentParts));
+
+        // Sequential block number, chained off whatever the previous block (across EVERY
+        // group's own Consensus Record -- one shared chain, not one per group) last hashed to.
+        $prevBlock = DB::table('accord_records')->whereNotNull('blockchain_block')
+            ->orderByRaw('CAST(blockchain_block AS INTEGER) DESC')->first();
+        $prevHash = $prevBlock->blockchain_hash ?? 'GENESIS';
+        $blockNumber = $prevBlock ? ((int) $prevBlock->blockchain_block + 1) : 1;
+        $stampedAt = now();
+        $hash = hash('sha256', $prevHash.'|'.$content.'|'.$stampedAt->toIso8601String());
+
+        DB::table('accord_records')->where('group_id', $groupId)->update([
+            'blockchain_hash' => $hash,
+            'blockchain_block' => (string) $blockNumber,
+            'blockchain_stamped_at' => $stampedAt,
+            'updated_at' => $stampedAt,
+        ]);
+
+        DB::table('group_messages')->insert([
+            'id' => Str::uuid()->toString(),
+            'group_id' => $groupId,
+            'sender_user_id' => Auth::id(),
+            'sender_role' => 'admin',
+            'body' => "Every active member has now signed the Consensus Record -- it has been stamped into this platform's tamper-evident record chain (block #{$blockNumber}).",
+            'created_at' => $stampedAt,
+            'updated_at' => $stampedAt,
+        ]);
     }
 
     private function regeneratePdfAfterSign(string $groupId, string $documentType): void

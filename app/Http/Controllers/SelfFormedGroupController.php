@@ -584,13 +584,41 @@ class SelfFormedGroupController extends Controller
         $isAdmin = (bool) $user->is_admin;
         if (!$isSelf && !$isAdmin) abort(403);
 
-        if ($action->action_type === 'invest' && $action->target_property_id) {
+        // 2 Dec 2026 -- was only ever cross-checked for 'invest'; the other 6 action types
+        // were an honest self-report with no real verification at all (flagged as a smaller
+        // scope than fully wiring all 7 in the original Form Your own Group build). Closed:
+        // every action type now checks for the matching REAL record the member would have
+        // produced by actually completing that same action solo, via the shared
+        // SellerPropertyController pipeline's own `listing_intent` tagging (reinvest reuses
+        // the exact same property_interests check as invest, since re-investing elsewhere is
+        // the same real flow). `target_property_id` is the one property this group action is
+        // about -- a member's own listing/interest must be on that exact property, not just
+        // any listing of the right type, to count as their inner-layer completion.
+        if (in_array($action->action_type, ['invest', 'reinvest'], true) && $action->target_property_id) {
             $verified = DB::table('property_interests')
                 ->where('user_id', $member->user_id)
                 ->where('property_id', $action->target_property_id)
                 ->exists();
             if (!$verified) {
                 abort(422, 'No real Invest interest found yet for this member on this property -- complete the normal Invest flow first.');
+            }
+        }
+
+        $listingIntentFor = [
+            'create_value' => 'lease',
+            'restructure' => 'part_sale',
+            'free_up' => 'sale',
+            'divest' => 'divest',
+            'exit' => 'exit_share',
+        ];
+        if (array_key_exists($action->action_type, $listingIntentFor) && $action->target_property_id) {
+            $verified = DB::table('properties')
+                ->where('id', $action->target_property_id)
+                ->where('seller_user_id', $member->user_id)
+                ->where('listing_intent', $listingIntentFor[$action->action_type])
+                ->exists();
+            if (!$verified) {
+                abort(422, "No real listing found yet for this member on this property for this action -- complete the normal flow for it first.");
             }
         }
 

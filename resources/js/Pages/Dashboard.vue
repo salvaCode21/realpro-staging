@@ -77,6 +77,10 @@
             <span>Question proposals awaiting decision</span>
             <span :class="['admin-count', { active: adminPanel.pending_proposals > 0 }]">{{ adminPanel.pending_proposals }}</span>
           </div>
+          <div class="admin-row" @click="router.visit('/admin/exit-relistings')">
+            <span>Exit relisting requests pending</span>
+            <span :class="['admin-count', { active: adminPanel.pending_exit_relistings > 0 }]">{{ adminPanel.pending_exit_relistings }}</span>
+          </div>
           <button class="btn-admin-open" @click="router.visit('/admin')">Open Admin Panel →</button>
         </div>
 

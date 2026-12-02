@@ -201,6 +201,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/groups/{id}/exit/{exitId}/claim', [\App\Http\Controllers\GroupExitController::class, 'claim'])->name('exit.claim');
     Route::post('/groups/{id}/exit/{exitId}/distribute', [\App\Http\Controllers\GroupExitController::class, 'distributeProportionately'])->name('exit.distribute');
     Route::post('/groups/{id}/exit/{exitId}/sign', [\App\Http\Controllers\GroupExitController::class, 'signExitRecord'])->name('exit.sign');
+    // 2 Dec 2026 -- outside/Platform-buyer relisting request (admin approval required before
+    // the vacated stake is offered to non-group-member investors).
+    Route::post('/groups/{id}/exit/{exitId}/request-relisting', [\App\Http\Controllers\GroupExitController::class, 'requestRelisting'])->name('exit.request-relisting');
 
     // Group Chat — 14 Oct 2026
     Route::get('/groups/{id}/chat', [\App\Http\Controllers\GroupMessageController::class, 'index'])->name('group.chat');
@@ -354,6 +357,11 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/question-proposals', [AdminController::class, 'questionProposalsQueue'])->name('admin.question.proposals.queue');
     Route::get('/question-proposals/{proposalId}', [AdminController::class, 'questionProposalDetail'])->name('admin.question.proposal.detail');
     Route::post('/question-proposals/{proposalId}/reject', [AdminController::class, 'rejectProposal'])->name('admin.question.proposal.reject');
+
+    // Exit Your Investment -- outside/Platform-buyer relisting review queue, 2 Dec 2026
+    Route::get('/exit-relistings', [AdminController::class, 'exitRelistingQueue'])->name('admin.exit.relistings');
+    Route::post('/exit-relistings/{exitId}/approve', [AdminController::class, 'approveExitRelisting'])->name('admin.exit.relisting.approve');
+    Route::post('/exit-relistings/{exitId}/reject', [AdminController::class, 'rejectExitRelisting'])->name('admin.exit.relisting.reject');
 
     // Self-Formed Groups ("Form Your own Group") — 25 Oct 2026
     Route::get('/self-formed-groups', [\App\Http\Controllers\SelfFormedGroupController::class, 'adminIndex'])->name('admin.self-groups');

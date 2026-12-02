@@ -49,6 +49,24 @@
             Waiting for a group member to claim it.
             <span v-if="my_open_exit.days_left !== null"> Claim window: <strong>{{ my_open_exit.days_left }} day{{ my_open_exit.days_left === 1 ? '' : 's' }} left</strong> — if nobody claims by then, it's distributed proportionately among the other active members automatically.</span>
           </span>
+
+          <!-- Outside/Platform buyer relisting -- owner's own build spec: admin approval
+               required before the vacated stake is offered to a non-group-member investor. -->
+          <template v-if="my_open_exit.status === 'open_for_claim'">
+            <div v-if="!my_open_exit.relisting_status" class="relist-row">
+              <button class="btn-outline" @click="requestRelisting">Request an Outside Buyer (needs admin approval) →</button>
+            </div>
+            <div v-else-if="my_open_exit.relisting_status === 'requested'" class="relist-note">
+              Admin has been asked to approve offering this to an outside buyer — awaiting decision.
+            </div>
+            <div v-else-if="my_open_exit.relisting_status === 'approved'" class="relist-note">
+              Approved for outside listing. A new investor has until <strong>{{ fmtDate(my_open_exit.fixed_terms_deadline_at) }}</strong>
+              to accept the group's existing terms as fixed — after that it opens to a normal vote.
+            </div>
+            <div v-else-if="my_open_exit.relisting_status === 'rejected'" class="relist-note">
+              Admin declined the outside-buyer relisting — this exit stays open to internal claim/distribution only.
+            </div>
+          </template>
         </div>
         <button v-else class="btn-main" @click="requestExit">Request to Exit My {{ my_stake_pct }}% →</button>
       </template>
@@ -158,9 +176,15 @@ const props = defineProps({
 function fmt(n) {
   return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 }
+function fmtDate(d) {
+  return d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+}
 
 function requestExit() {
   router.post(`/groups/${props.group_id}/exit`)
+}
+function requestRelisting() {
+  router.post(`/groups/${props.group_id}/exit/${props.my_open_exit.id}/request-relisting`)
 }
 function claim(exitId) {
   router.post(`/groups/${props.group_id}/exit/${exitId}/claim`)
@@ -201,6 +225,9 @@ function sign(exitId) {
 .price-val.penalty { color: #f59e0b; }
 .price-note { font-size: 10.5px; color: #777; margin-top: 4px; line-height: 1.5; }
 .status-box { background: #111; border: 1px solid #1e1e1e; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #aaa; margin-bottom: 16px; }
+.relist-row { margin-top: 10px; }
+.relist-note { margin-top: 10px; font-size: 11.5px; color: #888; line-height: 1.6; }
+.relist-note strong { color: #00f5d4; }
 .btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 900; cursor: pointer; margin-bottom: 16px; }
 .section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 10px; }
 .row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 10px; }

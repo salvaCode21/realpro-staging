@@ -187,6 +187,8 @@ class DashboardController extends Controller
                 // questionProposalsQueue()) is the real actionable list; this count just gives
                 // the same one-glance visibility every other queue already has here.
                 'pending_proposals'      => DB::table('question_proposals')->whereIn('status', ['voting', 'approved'])->count(),
+                // 2 Dec 2026 -- Exit Your Investment's new outside-buyer relisting request queue.
+                'pending_exit_relistings' => DB::table('group_member_exits')->where('relisting_status', 'requested')->count(),
             ];
         }
 

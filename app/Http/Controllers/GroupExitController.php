@@ -261,6 +261,16 @@ class GroupExitController extends Controller
         return array_values(array_unique($ids));
     }
 
+    // An internal claim/distribution took the vacated stake first -- if an outside-buyer
+    // relisting was also approved and still sitting open, it's now moot. Deactivate the cloned
+    // listing so it stops accepting further interest on a stake that's no longer available.
+    private function deactivateRelistingIfAny(object $exit): void
+    {
+        if ($exit->relisted_property_id) {
+            DB::table('properties')->where('id', $exit->relisted_property_id)->update(['is_active' => false, 'updated_at' => now()]);
+        }
+    }
+
     // Every ACTIVE member other than the exiting one, as they stand right now (i.e. before any
     // transfer from this exit has touched their stake) -- the shared "remaining existing
     // shareholders" set both the penalty split and the buyer-proportionate split are built
@@ -442,6 +452,7 @@ class GroupExitController extends Controller
             ]);
 
             $this->recordVoteHistory($groupId, $claimer->id, null, null, null, 'exit_claimed', (string) $exit->stake_pct);
+            $this->deactivateRelistingIfAny($exit);
 
             $this->generateExitPdf($groupId, $exit->id);
             $this->postPendingSignaturesNotice($groupId, $exit->id, $exitingMember, $claimer->anonymous_label, $buyerBreakdown, $penaltyBreakdown);
@@ -537,6 +548,7 @@ class GroupExitController extends Controller
                 'updated_at' => now(),
             ]);
 
+            $this->deactivateRelistingIfAny($exit);
             $this->generateExitPdf($groupId, $exit->id);
 
             $reason = $automatic ? "nobody claimed it within the 7-day claim window" : "admin judged nobody would claim it";
@@ -661,6 +673,132 @@ class GroupExitController extends Controller
         });
 
         return back()->with('status', 'Signature recorded.');
+    }
+
+    // POST /groups/{id}/exit/{exitId}/request-relisting -- "Exit Your Investment has no real
+    // third-party/Platform buyer mechanism" -- owner's own build spec, 2 Dec 2026: the exiting
+    // member (or admin) asks admin to consider offering the vacated stake to an outside,
+    // non-group-member investor rather than only internal claim/distribute. Deliberately a
+    // separate request step, not automatic -- "it shall request admin."
+    public function requestRelisting(string $groupId, string $exitId)
+    {
+        $user = Auth::user();
+        $isAdmin = (bool) $user->is_admin;
+        $member = DB::table('group_members')->where('group_id', $groupId)->where('user_id', $user->id)->first();
+        if (!$member && !$isAdmin) abort(403);
+
+        $exit = DB::table('group_member_exits')->where('id', $exitId)->where('group_id', $groupId)->first();
+        if (!$exit || $exit->status !== 'open_for_claim') abort(422, 'This exit is not currently open -- nothing to relist.');
+        if (!$isAdmin && (!$member || $member->id !== $exit->exiting_member_id)) {
+            abort(403, 'Only the exiting member (or admin) may request an outside-buyer relisting.');
+        }
+        if (in_array($exit->relisting_status, ['requested', 'approved'], true)) {
+            abort(422, 'A relisting request is already in progress for this exit.');
+        }
+
+        DB::table('group_member_exits')->where('id', $exitId)->update([
+            'relisting_status' => 'requested',
+            'relisting_requested_by' => $member->id ?? null,
+            'relisting_requested_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Admin has been asked to approve offering this stake to an outside buyer.');
+    }
+
+    // Called by AdminController::approveRelistingInterest() the moment a brand-new, OUTSIDE
+    // (non-group-member) investor's interest is approved on a relisted exit's cloned property
+    // listing (see Admin\AdminController::approveExitRelisting()). Mirrors claim() -- a single
+    // buyer taking the FULL vacated stake -- but the buyer is a brand-new group_members row
+    // (stake_pct starts at 0) since they were never in this group before; signExitRecord()'s
+    // own existing update-loop (stake_pct += their portion) then lands them at exactly the
+    // vacated % once every required signer has signed -- unmodified, no changes needed there.
+    // Also auto-casts the new member's DB/MH/MI votes to the group's own already-resolved
+    // terms, fixed, while the 14-day fixed-terms window is still open -- "the seller options/
+    // choices become first select... as fixed as filled by Seller." After that window, a late
+    // joiner just votes normally like any other late-joining member (item 27, unchanged).
+    public function admitRelistingBuyer(string $groupId, string $exitId, string $newUserId): string
+    {
+        return DB::transaction(function () use ($groupId, $exitId, $newUserId) {
+            $exit = DB::table('group_member_exits')->where('id', $exitId)->where('group_id', $groupId)->first();
+            if (!$exit || $exit->status !== 'open_for_claim') {
+                abort(422, 'This exit is no longer open -- the vacated stake has already been claimed or distributed.');
+            }
+
+            $exitingMember = DB::table('group_members')->where('id', $exit->exiting_member_id)->first();
+            $remaining = $this->remainingMembers($groupId, $exitingMember->id);
+            $maxMembers = config('consensus.max_group_members', 20);
+
+            $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label');
+            $nextLabel = null;
+            for ($i = 1; $i <= $maxMembers; $i++) {
+                if (!$existingLabels->contains("M{$i}")) { $nextLabel = "M{$i}"; break; }
+            }
+
+            $newMemberId = Str::uuid()->toString();
+            DB::table('group_members')->insert([
+                'id' => $newMemberId,
+                'group_id' => $groupId,
+                'user_id' => $newUserId,
+                'stake_pct' => 0, // signExitRecord() adds the vacated % once every signer has signed
+                'anonymous_label' => $nextLabel,
+                'status' => 'active',
+                'joined_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            // vote_history.response_value is varchar(20) -- keep this short, same discipline
+            // already applied elsewhere in this app (e.g. the 'maq_consent' tag shortened for
+            // the same reason). '0' is accurate: the real % lands only once signExitRecord()
+            // executes the transfer, logged there via its own 'stake_change' entry.
+            $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_initial', '0');
+
+            if ($exit->fixed_terms_deadline_at && now()->lte(\Carbon\Carbon::parse($exit->fixed_terms_deadline_at))) {
+                $resolved = DB::table('group_consensus')
+                    ->where('group_id', $groupId)
+                    ->where('status', 'resolved')
+                    ->whereNotNull('majority_option_id')
+                    ->get(['question_id', 'majority_option_id']);
+                foreach ($resolved as $r) {
+                    DB::table('votes')->insert([
+                        'id' => Str::uuid()->toString(),
+                        'group_id' => $groupId,
+                        'member_id' => $newMemberId,
+                        'question_id' => $r->question_id,
+                        'option_id' => $r->majority_option_id,
+                        'round' => 1,
+                        'concern_text' => 'Auto-accepted as fixed terms -- exit relisting (outside-buyer fast-track, 14-day window).',
+                        'is_current' => true,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'exit_fixed_terms', (string) $resolved->count());
+            }
+
+            $buyerBreakdown = [[
+                'member_id' => $newMemberId,
+                'label' => $nextLabel,
+                'portion_of_vacated_stake_pct' => (float) $exit->stake_pct,
+                'amount_owed_inr' => $exit->buyer_pays_inr !== null ? (float) $exit->buyer_pays_inr : null,
+            ]];
+            $penaltyBreakdown = $this->computePenaltyBreakdown($remaining, $exit->penalty_amount_inr ?? null);
+
+            DB::table('group_member_exits')->where('id', $exit->id)->update([
+                'status' => 'pending_signatures',
+                'claimed_by_member_id' => $newMemberId,
+                'claimed_at' => now(),
+                'buyer_breakdown' => json_encode($buyerBreakdown),
+                'penalty_breakdown' => json_encode($penaltyBreakdown),
+                'updated_at' => now(),
+            ]);
+
+            $this->deactivateRelistingIfAny($exit);
+            $this->generateExitPdf($groupId, $exit->id);
+            $this->postPendingSignaturesNotice($groupId, $exit->id, $exitingMember, $nextLabel, $buyerBreakdown, $penaltyBreakdown, 'an outside investor took it via the admin-approved relisting');
+
+            return $newMemberId;
+        });
     }
 
     private function generateExitPdf(string $groupId, string $exitId): void
