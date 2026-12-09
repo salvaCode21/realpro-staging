@@ -34,7 +34,16 @@ Route::get('/about-us', [\App\Http\Controllers\LandingController::class, 'aboutU
 Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
-Route::get('/verify-otp', fn() => Inertia::render('VerifyOtp', ['phone' => session('pending_phone', '')]))->name('verify.otp');
+// FIX 9 Dec 2026, real bug confirmed live: this relied entirely on `pending_phone` surviving
+// the session round-trip from the /register POST to this GET. When that session read-back
+// failed on the live box, the page rendered with an empty phone -- "OTP sent to +91 via
+// WhatsApp" with nothing between them -- which made EVERY verify attempt fail regardless of
+// the OTP typed, since the server then queried `where('phone', '91')` and matched no one.
+// The phone now also travels via the redirect's own query string (RegisterController), which
+// doesn't depend on session storage at all; the session value stays as a fallback only.
+Route::get('/verify-otp', fn(\Illuminate\Http\Request $request) => Inertia::render('VerifyOtp', [
+    'phone' => $request->query('phone') ?: session('pending_phone', ''),
+]))->name('verify.otp');
 // Found 19 Oct 2026, full controller audit: this platform has no password -- a correct OTP
 // IS the entire authentication -- and this had zero rate limiting, letting anyone hammer
 // /verify-otp with all 1,000,000 possible 6-digit codes for any known phone number within

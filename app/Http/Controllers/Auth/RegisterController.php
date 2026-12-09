@@ -51,13 +51,15 @@ class RegisterController extends Controller
             'updated_at'     => now(),
         ]);
 
-        // Store phone in session
+        // Store phone in session (kept as a fallback only — see the 9 Dec 2026 fix note on
+        // the GET /verify-otp route: a session read-back failure here made every OTP
+        // verification fail with an empty phone number, regardless of the code typed).
         session(['pending_phone' => $request->phone]);
 
         // TODO: Send OTP via WhatsApp Business API
         // For now — log it for testing
         \Log::info("OTP for {$phone}: {$otp}");
 
-        return redirect()->route('verify.otp');
+        return redirect()->route('verify.otp', ['phone' => $request->phone]);
     }
 }
