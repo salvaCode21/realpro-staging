@@ -1,8 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 // 9 Dec 2026 -- real production bug, found live: users.consensus_score was decimal(5,2),
 // a hard ceiling of 999.99. A real account already at 950.00 crashed the moment it tried
@@ -14,19 +13,18 @@ use Illuminate\Support\Facades\Schema;
 // XP/gamification number (shown on the dashboard, never money or stake), so there's no
 // reason to ever cap it; widening is the correct fix, not capping someone's real earned
 // score.
+// Raw SQL rather than Schema::change() -- this app doesn't have doctrine/dbal installed,
+// which Laravel's column-change helper can depend on; a direct ALTER COLUMN TYPE is the
+// standard, certain way to widen a decimal column on Postgres and needs no such package.
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->decimal('consensus_score', 10, 2)->default(0)->change();
-        });
+        DB::statement('ALTER TABLE users ALTER COLUMN consensus_score TYPE DECIMAL(10,2)');
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->decimal('consensus_score', 5, 2)->default(0)->change();
-        });
+        DB::statement('ALTER TABLE users ALTER COLUMN consensus_score TYPE DECIMAL(5,2)');
     }
 };
