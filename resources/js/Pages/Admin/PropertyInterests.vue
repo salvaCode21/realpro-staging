@@ -32,10 +32,10 @@
       <div class="section-label">PENDING APPROVAL</div>
       <div class="list">
         <div v-for="grp in grouped" :key="grp.property_id" class="prop-group">
-          <div v-if="grp.oversubscribed" class="oversub-banner">
-            <span>⚠ These {{ grp.items.length }} requests total {{ grp.totalRequested.toFixed(2) }}% against only {{ grp.room.toFixed(2) }}% of room on this property.</span>
+          <div v-if="grp.items.length > 1" class="multi-banner">
+            <span>{{ grp.items.length }} pending requests on this property, totaling {{ grp.totalRequested.toFixed(2) }}% (current group stake: {{ grp.currentStakeTotal.toFixed(2) }}%). There is no 100% ceiling — every member is admitted at their own full requested stake; any resulting over-100% total is thinned down later by consensus/MAQ/exit, not capped at admission.</span>
             <button class="btn-pro" @click="approveProportionately(grp.property_id)" :disabled="busy === grp.property_id">
-              Approve All Proportionately →
+              Approve All at Full Requested Stake →
             </button>
           </div>
           <div v-for="i in grp.items" :key="i.id" class="row">
@@ -46,7 +46,7 @@
             <div class="property">{{ i.property_type }} · {{ i.property_city }}</div>
             <div class="address" v-if="i.property_address">{{ i.property_address }}</div>
             <div class="group-note">
-              <span v-if="i.group_exists">Existing group — {{ i.group_member_count }} active members · {{ i.room_pct }}% room left</span>
+              <span v-if="i.group_exists">Existing group — {{ i.group_member_count }} active members · {{ i.current_stake_total_pct }}% stake committed so far</span>
               <span v-else class="new-group">Will create a new group (first interested member)</span>
             </div>
             <div class="actions">
@@ -69,18 +69,19 @@ import AppLayout from '@/Layouts/AppLayout.vue'
 const props = defineProps({ interests: Array })
 const busy = ref(null)
 
-// 26 Oct 2026 -- groups the flat interest list by property so an admin can see, per
-// property, whether its pending requests collectively oversubscribe the remaining room
-// (and if so, approve them all at once, scaled proportionately, instead of one at a time).
+// 9 Dec 2026 -- owner correction: there is no stake ceiling, ever (only the 20-member
+// headcount cap). Groups the flat interest list by property purely so an admin with
+// several pending requests on the same property can approve them all at once, each at
+// its own full requested stake, instead of one at a time -- never scaled/capped to fit.
 const grouped = computed(() => {
   const byProperty = {}
   for (const i of props.interests) {
-    if (!byProperty[i.property_id]) byProperty[i.property_id] = { property_id: i.property_id, room: i.room_pct, items: [] }
+    if (!byProperty[i.property_id]) byProperty[i.property_id] = { property_id: i.property_id, currentStakeTotal: i.current_stake_total_pct, items: [] }
     byProperty[i.property_id].items.push(i)
   }
   return Object.values(byProperty).map(g => {
     const totalRequested = g.items.reduce((sum, i) => sum + Number(i.requested_stake_pct), 0)
-    return { ...g, totalRequested, oversubscribed: g.items.length > 1 && totalRequested > g.room }
+    return { ...g, totalRequested }
   })
 })
 
@@ -127,7 +128,7 @@ function approveProportionately(propertyId) {
 .btn-approve:disabled, .btn-reject:disabled { opacity: .4; cursor: not-allowed; }
 .empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
 .prop-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-.oversub-banner { background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.35); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #f59e0b; }
-.btn-pro { background: #f59e0b; color: #0a0a0a; border: none; border-radius: 8px; padding: 8px 12px; font-size: 11px; font-weight: 900; cursor: pointer; align-self: flex-start; }
+.multi-banner { background: rgba(0,245,212,.06); border: 1px solid rgba(0,245,212,.25); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #9ad; }
+.btn-pro { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 8px 12px; font-size: 11px; font-weight: 900; cursor: pointer; align-self: flex-start; }
 .btn-pro:disabled { opacity: .4; cursor: not-allowed; }
 </style>

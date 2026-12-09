@@ -11,15 +11,14 @@ class StakeFillController extends Controller
 {
     use RecordsVoteHistory;
 
-    // Shared "fill the gap to 100%" mechanism -- built 14 Oct 2026 per the
-    // owner's design: any active member may voluntarily increase their own
-    // stake, applied chronologically/real-time as requests arrive, each one
-    // capped against whatever gap remains AT THAT MOMENT so the request that
-    // closes the gap is automatically capped to land exactly on 100%. Used
-    // both for a group-formation/interest-approval shortfall and for the
-    // gap a MAQ Phase-3 exclusion leaves behind. If nobody fills the gap,
-    // nothing is forced -- the group simply stays open for new members via
-    // the existing property_interests approval pipeline.
+    // Shared "increase your own stake" mechanism -- built 14 Oct 2026 per the owner's
+    // original design as a gap-to-100% fill, capped to whatever gap remained at that
+    // moment. 9 Dec 2026 -- owner correction: no stake ceiling, ever, anywhere in this
+    // app (the only real restriction anywhere is the 20-member headcount cap). An
+    // active member's own increase request is now applied in full, unconditionally --
+    // never capped to a "remaining gap," and never refused just because the group is
+    // already at or past 100% (consensus/MAQ/exit are what thin a group's membership
+    // back down, same as at admission -- see AdminController::approveInterest()).
     public function store(Request $request, string $groupId)
     {
         $request->validate(['increase_pct' => 'required|numeric|min:0.01']);
@@ -36,11 +35,11 @@ class StakeFillController extends Controller
             $member = $members->firstWhere('user_id', $user->id);
             if (!$member) abort(403);
 
+            // Still used below (line ~90) to check whether this fill brings the group's
+            // running total to/past 100% -- that's a trigger check, not a cap; $applied
+            // itself is never reduced to fit it.
             $total = $members->sum('stake_pct');
-            $gap = round(100 - $total, 2);
-            if ($gap <= 0) abort(422, 'This group already holds 100% stake — nothing to fill.');
-
-            $applied = min((float) $request->increase_pct, $gap);
+            $applied = (float) $request->increase_pct;
 
             $group = DB::table('groups')->where('id', $groupId)->first();
             $newStakePct = $member->stake_pct + $applied;

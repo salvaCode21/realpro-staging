@@ -91,22 +91,25 @@ class ConsensusEngineService
     }
 
     /**
-     * MI (lifecycle questions) is deferred behind a precipitation trigger, per the V15
-     * workbook's own MI-Deferred sheet: "≥4 of 5 DB cleared AND ≥6 of 8 MH at 70% threshold
-     * → activate MI using same 11-section structure as DB/MH blocks."
+     * 9 Dec 2026 -- owner correction: MH/MI are never blockers to DB consensus, and MI
+     * must open right after the very first round of voting, not gated behind partial DB/MH
+     * resolution. Retires the old V15-workbook "precipitation trigger" (>=4/5 DB cleared
+     * AND >=6/8 MH at threshold). MI now unlocks the moment every active member has cast a
+     * round-1 vote on every DB-basket question -- the same "all members voted" signal that
+     * already drives the Pol.is reveal / GOAL-engine firing in VoteController::store().
      */
     public function miIsUnlocked(string $groupId): bool
     {
-        $dbResolved = DB::table('group_consensus')
-            ->join('db_questions', 'db_questions.id', '=', 'group_consensus.question_id')
-            ->where('db_questions.basket', 'DB')->where('group_consensus.group_id', $groupId)
-            ->where('group_consensus.status', 'resolved')->count();
-        $mhResolved = DB::table('group_consensus')
-            ->join('db_questions', 'db_questions.id', '=', 'group_consensus.question_id')
-            ->where('db_questions.basket', 'MH')->where('group_consensus.group_id', $groupId)
-            ->where('group_consensus.status', 'resolved')->count();
+        $dbQuestionIds = $this->questionsForBasket($groupId, 'DB')->pluck('id');
+        if ($dbQuestionIds->isEmpty()) return false;
 
-        return $dbResolved >= 4 && $mhResolved >= 6;
+        $totalMembers = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
+        if ($totalMembers === 0) return false;
+
+        return $dbQuestionIds->every(fn($qid) => DB::table('votes')
+            ->where('group_id', $groupId)->where('question_id', $qid)
+            ->where('round', 1)->where('is_current', true)
+            ->distinct('member_id')->count('member_id') >= $totalMembers);
     }
 
     /** Every member's latest current vote on a question, regardless of round. */

@@ -225,13 +225,17 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         $request->validate(['name'=>'required|string','property_city'=>'required','property_type'=>'required','property_cost'=>'required|numeric','members'=>'required|array|min:2','members.*.user_id'=>'required','members.*.stake_pct'=>'required|numeric']);
-        $totalStake = collect($request->members)->sum('stake_pct');
-        // 26 Oct 2026 -- this is a single, one-shot batch of N members admin is entering at
-        // once, not a request being compared against room already held by others (that's
-        // approveInterest()'s own, separate scenario, which auto-caps instead -- see there).
-        // Auto-capping a batch admin typed in by hand would silently rewrite numbers admin
-        // explicitly chose; a clearer rejection message is the right fix here, not capping.
-        if ($totalStake > 100) return back()->withErrors(['members'=>"Total stake is {$totalStake}% -- cannot exceed 100%."]);
+        // 9 Dec 2026 -- owner correction: there is no real total-stake ceiling on a group at
+        // all, ever (the only hard restriction is the 20-member headcount, checked below via
+        // max_group_members). A group's combined stake can legitimately exceed 100% -- some
+        // members may not reach consensus and leave/get excluded later, the same way the real
+        // interest-approval pipeline (approveInterest()) no longer caps either. This method
+        // previously hard-rejected any batch whose total exceeded 100%; that rejection is
+        // removed, not replaced with capping -- admin's own typed-in numbers are never
+        // silently rewritten.
+        if (count($request->members) + 0 > config('consensus.max_group_members', 20)) {
+            return back()->withErrors(['members' => 'This batch has more members than the ' . config('consensus.max_group_members', 20) . '-member limit.']);
+        }
         $groupId = Str::uuid()->toString();
         DB::transaction(function() use ($request,$groupId) {
             DB::table('groups')->insert(['id'=>$groupId,'name'=>$request->name,'property_city'=>$request->property_city,'property_type'=>$request->property_type,'property_cost'=>$request->property_cost,'status'=>'forming','creation_permitted'=>false,'created_at'=>now(),'updated_at'=>now()]);
@@ -331,6 +335,14 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         DB::table('groups')->where('id',$id)->update(['status'=>'window_closed','updated_at'=>now()]);
+        // 9 Dec 2026 -- owner correction: "the same app shall recalculate all codes for
+        // it." This is the admin-preponed window close -- previously dispatched nothing
+        // at all, so preponing meant consensus never recalculated for ANY basket, not
+        // even DB. Fixed to dispatch the one engine for all 3 baskets, same as
+        // Check48hrWindow.php's own two close paths.
+        foreach (\App\Services\ConsensusEngineService::BASKETS as $basket) {
+            \App\Jobs\RecalculateConsensus::dispatch($id, 1, $basket);
+        }
         return back()->with('status','Window closed');
     }
 
@@ -738,11 +750,11 @@ class AdminController extends Controller
                     'group_member_count' => $existingGroup
                         ? DB::table('group_members')->where('group_id', $existingGroup->id)->where('status', 'active')->count()
                         : 0,
-                    // 26 Oct 2026 -- room remaining on this property's own group (or the
-                    // full 100% if no group exists yet) -- lets the UI show, per property,
-                    // whether its pending requests collectively oversubscribe it and offer
-                    // the proportionate bulk-approve action when they do.
-                    'room_pct' => round(100 - $currentStake, 2),
+                    // 9 Dec 2026 -- owner correction: there is no stake ceiling to measure
+                    // "room" against any more (no capping, ever -- see approveInterest()).
+                    // This is now purely informational: how much stake this property's own
+                    // group currently holds, so the admin has context, not a limit.
+                    'current_stake_total_pct' => round($currentStake, 2),
                 ];
             });
         return Inertia::render('Admin/PropertyInterests', ['interests' => $interests]);
@@ -831,9 +843,8 @@ class AdminController extends Controller
         }
 
         $maxMembers = config('consensus.max_group_members', 20);
-        $capInfo = null;
 
-        DB::transaction(function () use ($interest, $admin, $id, $maxMembers, &$capInfo) {
+        DB::transaction(function () use ($interest, $admin, $id, $maxMembers) {
             $group = $this->getOrCreateGroupForProperty($interest->property_id, $admin);
             $groupId = $group->id;
 
@@ -842,22 +853,13 @@ class AdminController extends Controller
                 abort(422, "This group is already at its {$maxMembers}-member limit.");
             }
 
-            // 26 Oct 2026 -- was a flat reject (422) the moment a request would push the
-            // group past 100%. Corrected per owner decision: cap the request to whatever
-            // room actually remains instead (same min()-against-the-gap pattern
-            // StakeFillController already uses), visibly -- recorded in vote_history below
-            // AND surfaced in the flash message, never a silent substitution.
-            $currentStake = (float) DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
-            $room = round(100 - $currentStake, 2);
-            if ($room <= 0) {
-                abort(422, 'This group is already at 100% stake -- no room remains for a new member.');
-            }
-
-            $requestedPct = (float) $interest->requested_stake_pct;
-            $approvedPct = min($requestedPct, $room);
-            if ($approvedPct < $requestedPct) {
-                $capInfo = ['requested' => $requestedPct, 'approved' => $approvedPct];
-            }
+            // 9 Dec 2026 -- owner correction: no stake-based cap at all, at any total. The
+            // only real restriction on a group is the member-count limit, checked above.
+            // Previously capped an over-limit request to whatever room remained (26 Oct
+            // 2026); that whole concept of "room" is removed -- a member is admitted at
+            // exactly their requested %, even if the group's total then exceeds 100%, to be
+            // resolved later by consensus/MAQ/exit, never by capping anyone's share upfront.
+            $approvedPct = (float) $interest->requested_stake_pct;
 
             $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label');
             $nextLabel = null;
@@ -881,14 +883,8 @@ class AdminController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Fixed 14 Oct 2026 -- initial share assignment had no audit trail. 26 Oct 2026 --
-            // when capped, the value itself records "requested -> approved" (same arrow
-            // convention StakeFillController already uses for stake_change) rather than just
-            // the final number, so the cap is visible in the audit trail too, not just the
-            // flash message.
-            $this->recordVoteHistory($groupId, $newMemberId, null, null, null,
-                $capInfo ? 'stake_capped' : 'stake_initial',
-                $capInfo ? sprintf('%s -> %s', $requestedPct, $approvedPct) : (string) $approvedPct);
+            // Fixed 14 Oct 2026 -- initial share assignment had no audit trail.
+            $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_initial', (string) $approvedPct);
 
             DB::table('property_interests')->where('id', $id)->update([
                 'status' => 'approved',
@@ -900,19 +896,15 @@ class AdminController extends Controller
             ]);
         });
 
-        if ($capInfo) {
-            return back()->with('status', "Requested {$capInfo['requested']}%, approved at {$capInfo['approved']}% -- {$capInfo['approved']}% was the remaining room.");
-        }
-        return back()->with('status', 'Interest approved — member added to property group.');
+        return back()->with('status', 'Interest approved — member added to property group at their full requested stake.');
     }
 
-    // 26 Oct 2026 -- when several pending interests on the same property collectively
-    // oversubscribe it (e.g. two 10% requests against only 15% of room), capping each one
-    // independently against a shrinking "room" would unfairly favor whichever gets approved
-    // first. This scales every pending request on the property pro-rata so they fit exactly
-    // into the remaining room together, in one action. The property's own seller/initiator
-    // retained stake (part_sale's restructure_sell_pct seed) is never touched -- it isn't a
-    // pending interest row at all, so it's structurally excluded already.
+    // 9 Dec 2026 -- owner correction: proportional scaling to fit a 100% "room" is removed,
+    // same as approveInterest() above -- there is no stake ceiling to fit into, ever. This
+    // bulk action now simply approves every pending interest on the property at its own full
+    // requested %, one click instead of Approve on each row individually. The property's own
+    // seller/initiator retained stake (part_sale's restructure_sell_pct seed) is never
+    // touched -- it isn't a pending interest row at all, so it's structurally excluded.
     public function approveInterestsProportionately(Request $request, string $propertyId)
     {
         $admin = $this->requireAdmin();
@@ -929,35 +921,15 @@ class AdminController extends Controller
             $group = $this->getOrCreateGroupForProperty($propertyId, $admin);
             $groupId = $group->id;
 
-            $currentStake = (float) DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->sum('stake_pct');
-            $room = round(100 - $currentStake, 2);
-            if ($room <= 0) {
-                abort(422, 'This group is already at 100% stake -- no room remains.');
-            }
-
-            $totalRequested = (float) $pending->sum('requested_stake_pct');
-            if ($totalRequested <= $room) {
-                abort(422, 'These requests already fit within the remaining room -- approve them individually instead.');
-            }
-
             $existingLabels = DB::table('group_members')->where('group_id', $groupId)->pluck('anonymous_label')->toArray();
-            $allocated = 0.0;
-            $count = $pending->count();
 
-            foreach ($pending as $i => $interest) {
+            foreach ($pending as $interest) {
                 $activeCount = DB::table('group_members')->where('group_id', $groupId)->where('status', 'active')->count();
                 if ($activeCount >= $maxMembers) {
                     abort(422, "This group is already at its {$maxMembers}-member limit.");
                 }
 
-                $requestedPct = (float) $interest->requested_stake_pct;
-                $rawShare = $room * ($requestedPct / $totalRequested);
-                // Last item absorbs rounding drift so the approved sum lands exactly on
-                // $room, rather than 0.01-0.02% short/over from per-item rounding.
-                $approvedPct = ($i === $count - 1)
-                    ? round($room - $allocated, 2)
-                    : round($rawShare, 2);
-                $allocated = round($allocated + $approvedPct, 2);
+                $approvedPct = (float) $interest->requested_stake_pct;
 
                 $nextLabel = null;
                 for ($n = 1; $n <= $maxMembers; $n++) {
@@ -981,8 +953,7 @@ class AdminController extends Controller
                     'updated_at' => now(),
                 ]);
 
-                $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_cap_pro',
-                    sprintf('%s -> %s', $requestedPct, $approvedPct));
+                $this->recordVoteHistory($groupId, $newMemberId, null, null, null, 'stake_initial', (string) $approvedPct);
 
                 DB::table('property_interests')->where('id', $interest->id)->update([
                     'status' => 'approved',
@@ -995,7 +966,7 @@ class AdminController extends Controller
             }
         });
 
-        return back()->with('status', 'All pending requests on this property approved, scaled proportionately to fit the remaining room.');
+        return back()->with('status', 'All pending requests on this property approved at their full requested stake.');
     }
 
     // 2 Dec 2026 -- the Exit Your Investment outside-buyer relisting's own interest-approval

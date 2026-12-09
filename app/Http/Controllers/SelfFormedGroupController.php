@@ -92,12 +92,13 @@ class SelfFormedGroupController extends Controller
             $user->email = $data['lead_email'];
         }
 
+        // 9 Dec 2026 -- owner correction: no stake ceiling, ever, anywhere in this app
+        // (the only real restriction anywhere is the 20-member headcount cap). The
+        // pledged total is no longer rejected for exceeding 100% -- same rule already
+        // applied to AdminController::storeGroup()/approveInterest().
         $otherMembers = $data['members'] ?? [];
         $pledgedSum = (float) $data['declared_total_stake_pct']; // the lead's own declared share
         foreach ($otherMembers as $m) { $pledgedSum += (float) ($m['pledged_stake_pct'] ?? 0); }
-        if ($pledgedSum > 100) {
-            abort(422, "The lead's declared share plus the named co-owners' pledges add up to {$pledgedSum}% -- cannot exceed 100%.");
-        }
 
         $proposalId = Str::uuid()->toString();
         DB::table('self_formed_group_proposals')->insert([

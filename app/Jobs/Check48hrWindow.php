@@ -25,7 +25,12 @@ class Check48hrWindow implements ShouldQueue
             $hoursElapsed = now()->diffInHours($windowOpenedAt, true);
             if ($hoursElapsed >= 48) {
                 DB::table("groups")->where("id",$group->id)->update(["status"=>"window_closed","updated_at"=>now()]);
-                RecalculateConsensus::dispatch($group->id, 1);
+                // 9 Dec 2026 -- owner correction: "the same app shall recalculate all codes
+                // for it" -- this used to default to the DB basket only, so MH/MI never got
+                // recalculated when the window closed. One engine, all 3 baskets.
+                foreach (\App\Services\ConsensusEngineService::BASKETS as $basket) {
+                    RecalculateConsensus::dispatch($group->id, 1, $basket);
+                }
                 Log::info("48hr window closed for group {$group->id}");
                 continue;
             }
@@ -33,7 +38,9 @@ class Check48hrWindow implements ShouldQueue
             $updatedVotes = DB::table("votes")->where("group_id",$group->id)->where("round",2)->where("is_current",true)->distinct("member_id")->count("member_id");
             if ($updatedVotes >= $totalMembers && $totalMembers > 0) {
                 DB::table("groups")->where("id",$group->id)->update(["status"=>"window_closed","updated_at"=>now()]);
-                RecalculateConsensus::dispatch($group->id, 1);
+                foreach (\App\Services\ConsensusEngineService::BASKETS as $basket) {
+                    RecalculateConsensus::dispatch($group->id, 1, $basket);
+                }
                 Log::info("All members updated — window closed early for group {$group->id}");
             }
         }
