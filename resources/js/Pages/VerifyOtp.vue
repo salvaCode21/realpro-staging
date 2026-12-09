@@ -1,5 +1,5 @@
 <template>
-  <AppLayout>
+  <AppLayout :publicPage="true">
     <div class="screen">
       <div class="glow1"></div>
       <div class="glow2"></div>

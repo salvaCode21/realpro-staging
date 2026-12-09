@@ -1,24 +1,30 @@
 <template>
   <div class="app-shell">
-    <!-- XP Strip — always visible -->
+    <!-- XP Strip — always visible, except the identity/XP/badge parts on a public page -->
     <div class="xp-strip">
       <div class="xp-top">
         <span class="logo">We<em>Grow</em>Togetherr</span>
-        <span class="xp-level">{{ userLevel }}</span>
+        <span v-if="!publicPage" class="xp-level">{{ userLevel }}</span>
       </div>
       <!-- Found 19 Oct 2026, owner's own report: a logged-in user moving between pages had
            zero indication anywhere of who they were -- this strip showed only the platform
            logo and an XP level, never the actual person. Confirmed by reading AppLayout.vue
            directly: nothing here ever referenced auth.user.name, despite it already being
            shared globally by HandleInertiaRequests. -->
-      <div v-if="firstName" class="identity-row">
+      <!-- FIX 9 Dec 2026, real bug found live: gating this on `firstName` alone assumed
+           auth.user is always null on a public/pre-auth page (Register/VerifyOtp) -- false
+           whenever the browser already carries an authenticated session from a different,
+           earlier login. That leaked the OTHER account's name/level/XP/badges onto what's
+           meant to read as an anonymous "verify your new number" screen. `publicPage` is an
+           explicit prop these pages now pass, independent of session state. -->
+      <div v-if="!publicPage && firstName" class="identity-row">
         <span class="identity-greet">👋 {{ firstName }}</span>
         <span class="identity-tag">— you're here to create value</span>
       </div>
-      <div class="xp-bar-wrap">
+      <div v-if="!publicPage" class="xp-bar-wrap">
         <div class="xp-bar-fill" :style="{ width: xpPct + '%' }"></div>
       </div>
-      <div class="xp-row">
+      <div v-if="!publicPage" class="xp-row">
         <span class="xp-pts">{{ xp }} XP</span>
         <div class="badges-row">
           <span v-for="badge in badges" :key="badge.id"
@@ -47,7 +53,7 @@
            completely unreachable from inside the logged-in app, since nothing linked to it.
            Routed to '/' instead -- Landing.vue itself was made auth-aware in the same fix so a
            logged-in visitor there sees "My Dashboard" instead of Login/Get Started/Join Us. -->
-      <nav v-if="firstName" class="bottom-nav">
+      <nav v-if="!publicPage && firstName" class="bottom-nav">
         <button class="nav-item" @click="router.visit('/')">
           <span class="nav-icon">🌐</span>
           <span class="nav-label">Website Home</span>
@@ -71,6 +77,9 @@
 import { computed } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
+
+// Explicit, session-independent flag — see the 9 Dec 2026 fix note above.
+const props = defineProps({ publicPage: { type: Boolean, default: false } })
 
 const page = usePage()
 const xp = computed(() => page.props.auth?.user?.xp ?? 0)
