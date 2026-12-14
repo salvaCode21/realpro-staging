@@ -28,6 +28,19 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+        // Local development only (ignored unless APP_ENV=local): these numbers always get
+        // test_code as their OTP. Comma-separated, full numbers with country code.
+        'test_phones' => env('TEST_OTP_PHONES', ''),
+        'test_code' => env('TEST_OTP_CODE', ''),
+    ],
+
+    'msg91' => [
+        'auth_key' => env('MSG91_AUTH_KEY'),
+        'otp_template_id' => env('MSG91_OTP_TEMPLATE_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

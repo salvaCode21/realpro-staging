@@ -115,4 +115,7 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    // Inbox that receives Contact page enquiries.
+    'enquiries_to' => env('ENQUIRY_EMAIL', 'ContactUs@WeGrowTogetherr.com'),
+
 ];

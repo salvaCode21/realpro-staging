@@ -6,26 +6,6 @@
         <div class="admin-title">{{ typeLabel }} <em>Providers</em></div>
       </div>
 
-      <div class="admin-nav">
-        <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/kr-texts')">KR Texts</button>
-        <button :class="['nav-btn', { active: type === 'finance' }]" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button :class="['nav-btn', { active: type === 'legal' }]" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button :class="['nav-btn', { active: type === 'broker' }]" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button :class="['nav-btn', { active: type === 'developer' }]" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button :class="['nav-btn', { active: type === 'channel-partner' }]" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button :class="['nav-btn', { active: type === 'financial-fund' }]" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button :class="['nav-btn', { active: type === 'financial-institution' }]" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
@@ -65,26 +45,26 @@ function reject(id) {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:20px; font-weight:900; color:#fff; }
-.admin-title em { font-style:normal; color:#00f5d4; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:20px; font-weight: 700; color:var(--text); }
+.admin-title em { font-style:normal; color:var(--primary-text); }
 .admin-nav { display:flex; gap:6px; margin-bottom:16px; overflow-x:auto; scrollbar-width:none; }
 .admin-nav::-webkit-scrollbar { display:none; }
-.nav-btn { flex-shrink:0; background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; }
-.nav-btn.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
+.nav-btn { flex-shrink:0; background:var(--surface); border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.nav-btn.active { background:rgba(15,118,110,0.1); border-color:var(--primary); color:var(--primary-text); }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
 .list { display:flex; flex-direction:column; gap:10px; }
-.row { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; }
+.row { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }
 .row-top { display:flex; justify-content:space-between; align-items:center; }
-.row-title { font-size:13px; font-weight:700; color:#fff; }
-.row-meta { font-size:11px; color:#888; margin-top:4px; }
-.badge { font-size:10px; font-weight:700; padding:2px 10px; border-radius:10px; text-transform:capitalize; }
-.badge.pending { background:rgba(245,158,11,.1); color:#f59e0b; }
-.badge.approved { background:rgba(0,245,212,.1); color:#00f5d4; }
-.badge.rejected { background:rgba(239,68,68,.1); color:#ef4444; }
+.row-title { font-size:14px; font-weight:700; color:var(--text); }
+.row-meta { font-size:13px; color:var(--muted); margin-top:4px; }
+.badge { font-size:12px; font-weight:700; padding:2px 10px; border-radius:10px; text-transform:capitalize; }
+.badge.pending { background:rgba(180,83,9,0.1); color:var(--warning); }
+.badge.approved { background:rgba(15,118,110,0.1); color:var(--primary-text); }
+.badge.rejected { background:rgba(185,28,28,0.1); color:var(--danger); }
 .row-actions { display:flex; gap:8px; margin-top:10px; }
-.btn-approve { background:#00f5d4; color:#0a0a0a; border:none; border-radius:8px; padding:7px 14px; font-size:11px; font-weight:700; cursor:pointer; }
-.btn-reject { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:8px; padding:7px 14px; font-size:11px; font-weight:700; cursor:pointer; }
-.empty { text-align:center; padding:40px; font-size:13px; color:#555; background:#111; border:1px solid #1e1e1e; border-radius:12px; }
+.btn-approve { background:var(--primary); color:#fff; border:none; border-radius:8px; padding:7px 14px; font-size:13px; font-weight:700; cursor:pointer; }
+.btn-reject { background:rgba(185,28,28,0.1); border:1px solid var(--danger); color:var(--danger); border-radius:8px; padding:7px 14px; font-size:13px; font-weight:700; cursor:pointer; }
+.empty { text-align:center; padding:40px; font-size:14px; color:var(--subtle); background:var(--surface); border:1px solid var(--border); border-radius:12px; }
 </style>

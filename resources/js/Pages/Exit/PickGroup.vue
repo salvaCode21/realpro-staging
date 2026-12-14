@@ -31,16 +31,16 @@ defineProps({ groups: Array })
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 16px; font-weight: 900; color: #fff; flex: 1; }
-.hint { font-size: 12px; color: #666; margin-bottom: 16px; }
+.back { font-size: 13px; color: var(--subtle); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 16px; font-weight: 700; color: var(--text); flex: 1; }
+.hint { font-size: 13px; color: var(--subtle); margin-bottom: 16px; }
 .list { display: flex; flex-direction: column; gap: 10px; }
-.row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; cursor: pointer; }
-.row:hover { border-color: #00f5d4; }
+.row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; }
+.row:hover { border-color: var(--primary); }
 .row-top { display: flex; justify-content: space-between; align-items: baseline; }
-.name { font-size: 13px; font-weight: 700; color: #fff; }
-.pct { font-size: 15px; font-weight: 900; color: #00f5d4; }
-.sub { font-size: 11px; color: #888; margin-top: 2px; }
-.empty { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.name { font-size: 14px; font-weight: 700; color: var(--text); }
+.pct { font-size: 15px; font-weight: 700; color: var(--primary-text); }
+.sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.empty { text-align: center; padding: 40px; font-size: 14px; color: var(--subtle); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 </style>

@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\SmsOtpSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class RegisterController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request, SmsOtpSender $sms)
     {
         $request->validate([
             'name'  => 'required|string|min:2|max:100',
@@ -42,7 +43,7 @@ class RegisterController extends Controller
         }
 
         // Generate OTP
-        $otp = str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otp = $sms->generateCode($phone);
 
         // Store OTP in DB
         DB::table('users')->where('phone', $phone)->update([
@@ -56,9 +57,9 @@ class RegisterController extends Controller
         // verification fail with an empty phone number, regardless of the code typed).
         session(['pending_phone' => $request->phone]);
 
-        // TODO: Send OTP via WhatsApp Business API
-        // For now — log it for testing
-        \Log::info("OTP for {$phone}: {$otp}");
+        if (!$sms->send($phone, $otp)) {
+            return back()->withErrors(['phone' => 'We could not send the OTP by SMS. Please try again.']);
+        }
 
         return redirect()->route('verify.otp', ['phone' => $request->phone]);
     }

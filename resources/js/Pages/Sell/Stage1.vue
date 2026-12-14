@@ -6,7 +6,7 @@
         <!-- 28 Oct 2026, owner's spec: a prominent Home button top-right on every Step 1/2/3
              page -- the old "← Home" text link was "currently very light." Stage 1 is
              reachable by guests (23 Oct 2026, owner's items 8/10), so this always goes home. -->
-        <a class="home-btn" @click="router.visit('/')">🏠 Home</a>
+        <a class="home-btn" @click="router.visit('/')"><i class="bi bi-house"></i> Home</a>
       </div>
       <div class="progress"><div class="bar" style="width:33%"></div></div>
 
@@ -209,22 +209,22 @@ function submit() {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .hdr { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
-.title { font-size:16px; font-weight:900; color:#fff; flex:1; }
-.home-btn { font-size:13px; font-weight:800; color:#0a0a0a; background:#00f5d4; border-radius:999px; padding:9px 18px; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+.title { font-size:16px; font-weight: 700; color:var(--text); flex:1; }
+.home-btn { font-size:14px; font-weight: 700; color:#fff; background:var(--primary); border-radius:999px; padding:9px 18px; cursor:pointer; flex-shrink:0; white-space:nowrap; }
 .home-btn:hover { opacity:.9; }
-.progress { height:4px; background:#1e1e1e; border-radius:4px; margin-bottom:20px; overflow:hidden; }
-.bar { height:100%; background:#00f5d4; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.section-label { font-size:9px; font-weight:700; color:#444; letter-spacing:.1em; margin:18px 0 8px; }
+.progress { height:4px; background:var(--surface-2); border-radius:4px; margin-bottom:20px; overflow:hidden; }
+.bar { height:100%; background:var(--primary); }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
+.section-label { font-size:12px; font-weight:700; color:var(--subtle); letter-spacing:.1em; margin:18px 0 8px; }
 .row3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:8px; }
-.input { width:100%; background:#111; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family:inherit; }
-.input:focus { border-color:#00f5d4; }
+.input { width:100%; background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:14px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family: var(--font); }
+.input:focus { border-color:var(--primary); }
 .pills { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-.pill { background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:20px; padding:7px 16px; font-size:12px; cursor:pointer; text-transform:capitalize; }
-.pill.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
+.pill { background:var(--surface); border:1px solid var(--border); color:var(--text-2); border-radius:20px; padding:7px 16px; font-size:13px; cursor:pointer; text-transform:capitalize; }
+.pill.active { background:rgba(15,118,110,0.1); border-color:var(--primary); color:var(--primary-text); }
 .check-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:6px; margin-bottom:10px; }
-.hint-text { font-size:12px; color:#666; margin:0 0 12px; line-height:1.5; }
-.check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; }
-.btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; margin-top:20px; }
+.hint-text { font-size:13px; color:var(--subtle); margin:0 0 12px; line-height:1.5; }
+.check { font-size:13px; color:var(--text-2); display:flex; align-items:center; gap:6px; }
+.btn-main { width:100%; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:14px; font-size:15px; font-weight: 700; cursor:pointer; margin-top:20px; }
 .btn-main:disabled { opacity:.4; cursor:not-allowed; }
 </style>

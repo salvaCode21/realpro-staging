@@ -48,22 +48,22 @@ function send() {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; display: flex; flex-direction: column; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 18px; font-weight: 900; color: #fff; }
-.title em { font-style: normal; color: #00f5d4; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 18px; font-weight: 700; color: var(--text); }
+.title em { font-style: normal; color: var(--primary-text); }
 .messages { flex: 1; display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.empty { color: #555; font-size: 12px; text-align: center; padding: 40px 0; }
-.msg { background: #111; border: 1px solid #1e1e1e; border-radius: 10px; padding: 10px 14px; max-width: 80%; }
-.msg.role-admin { border-color: rgba(0,245,212,.3); align-self: flex-start; }
-.msg.role-seller { border-color: rgba(255,180,0,.3); align-self: flex-start; }
+.empty { color: var(--subtle); font-size: 13px; text-align: center; padding: 40px 0; }
+.msg { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; max-width: 80%; }
+.msg.role-admin { border-color: rgba(15,118,110,0.35); align-self: flex-start; }
+.msg.role-seller { border-color: rgba(180,83,9,0.35); align-self: flex-start; }
 .msg.role-owner { align-self: flex-end; }
-.msg-label { font-size: 9px; font-weight: 700; letter-spacing: .08em; color: #555; margin-bottom: 4px; }
-.role-admin .msg-label { color: #00f5d4; }
-.role-seller .msg-label { color: #ffb400; }
-.msg-body { font-size: 13px; color: #ddd; line-height: 1.5; white-space: pre-line; }
+.msg-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--subtle); margin-bottom: 4px; }
+.role-admin .msg-label { color: var(--primary-text); }
+.role-seller .msg-label { color: var(--warning); }
+.msg-body { font-size: 14px; color: var(--text); line-height: 1.5; white-space: pre-line; }
 .composer { display: flex; gap: 8px; }
-.composer textarea { flex: 1; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 10px; padding: 10px 12px; color: #fff; font-size: 13px; resize: none; }
-.composer button { background: #00f5d4; border: none; color: #0a0a0a; border-radius: 10px; padding: 0 18px; font-weight: 900; font-size: 13px; cursor: pointer; }
+.composer textarea { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 14px; resize: none; }
+.composer button { background: var(--primary); border: none; color: #fff; border-radius: 10px; padding: 0 18px; font-weight: 700; font-size: 14px; cursor: pointer; }
 .composer button:disabled { opacity: .4; cursor: not-allowed; }
 </style>

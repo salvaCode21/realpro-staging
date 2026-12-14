@@ -31,7 +31,7 @@
         <div class="section-label">FILES ON SERVER</div>
         <div v-if="files.length" class="files-list">
           <div v-for="f in files" :key="f.name" class="file-row">
-            <div class="file-icon">📊</div>
+            <div class="file-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
             <div class="file-info">
               <div class="file-name">{{ f.name }}</div>
               <div class="file-meta">{{ formatSize(f.size) }} · {{ f.modified }}</div>
@@ -49,7 +49,7 @@
 
         <div v-for="f in files" :key="f.name" class="import-row">
           <button class="btn-import" @click="runImport(f.name)" :disabled="importing === f.name">
-            {{ importing === f.name ? 'Importing...' : '▶ Import from ' + f.name }}
+            {{ importing === f.name ? 'Importing...' : 'Import from ' + f.name }}
           </button>
           <div class="import-desc">{{ fileDescription(f.name) }}</div>
         </div>
@@ -114,32 +114,32 @@ function formatSize(bytes) {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:20px; font-weight:900; color:#fff; flex:1; }
-.admin-title em { font-style:normal; color:#00f5d4; }
-.flash { background:rgba(0,245,212,.1); border:1px solid rgba(0,245,212,.3); border-radius:8px; padding:10px 14px; font-size:12px; color:#00f5d4; margin-bottom:16px; }
-.error { background:rgba(239,68,68,.1); border:1px solid #ef4444; border-radius:8px; padding:10px 14px; font-size:12px; color:#ef4444; margin-bottom:16px; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:20px; font-weight: 700; color:var(--text); flex:1; }
+.admin-title em { font-style:normal; color:var(--primary-text); }
+.flash { background:rgba(15,118,110,0.1); border:1px solid rgba(15,118,110,0.35); border-radius:8px; padding:10px 14px; font-size:13px; color:var(--primary-text); margin-bottom:16px; }
+.error { background:rgba(185,28,28,0.1); border:1px solid var(--danger); border-radius:8px; padding:10px 14px; font-size:13px; color:var(--danger); margin-bottom:16px; }
 .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:16px; }
-.stat-card { background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:12px 8px; text-align:center; }
-.stat-val { font-size:22px; font-weight:900; color:#00f5d4; }
-.stat-lbl { font-size:9px; color:#aaa; margin-top:2px; }
-.form-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-bottom:14px; }
-.section-label { font-size:9px; font-weight:700; color:#888; letter-spacing:.1em; margin-bottom:10px; }
-.file-input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:10px; font-size:12px; margin-bottom:8px; box-sizing:border-box; }
-.btn-upload { width:100%; background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:11px; font-size:13px; font-weight:700; cursor:pointer; }
+.stat-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 8px; text-align:center; }
+.stat-val { font-size:22px; font-weight: 700; color:var(--primary-text); }
+.stat-lbl { font-size:12px; color:var(--text-2); margin-top:2px; }
+.form-block { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+.section-label { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.1em; margin-bottom:10px; }
+.file-input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:10px; font-size:13px; margin-bottom:8px; box-sizing:border-box; }
+.btn-upload { width:100%; background:transparent; border:1px solid var(--primary); color:var(--primary-text); border-radius:8px; padding:11px; font-size:14px; font-weight:700; cursor:pointer; }
 .btn-upload:disabled { opacity:.4; cursor:not-allowed; }
 .files-list { display:flex; flex-direction:column; gap:8px; }
-.file-row { display:flex; align-items:center; gap:10px; background:#0a0a0a; border-radius:8px; padding:10px 12px; }
+.file-row { display:flex; align-items:center; gap:10px; background:var(--bg); border-radius:8px; padding:10px 12px; }
 .file-icon { font-size:20px; flex-shrink:0; }
 .file-info { flex:1; }
-.file-name { font-size:12px; font-weight:700; color:#fff; }
-.file-meta { font-size:10px; color:#555; margin-top:2px; }
-.file-ok { font-size:14px; color:#00f5d4; }
-.empty-files { font-size:12px; color:#555; text-align:center; padding:20px; }
-.import-note { font-size:11px; color:#555; margin-bottom:12px; line-height:1.6; }
+.file-name { font-size:13px; font-weight:700; color:var(--text); }
+.file-meta { font-size:12px; color:var(--subtle); margin-top:2px; }
+.file-ok { font-size:15px; color:var(--primary-text); }
+.empty-files { font-size:13px; color:var(--subtle); text-align:center; padding:20px; }
+.import-note { font-size:13px; color:var(--subtle); margin-bottom:12px; line-height:1.6; }
 .import-row { margin-bottom:12px; }
-.btn-import { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:8px; padding:12px; font-size:13px; font-weight:900; cursor:pointer; }
+.btn-import { width:100%; background:var(--primary); color:#fff; border:none; border-radius:8px; padding:12px; font-size:14px; font-weight: 700; cursor:pointer; }
 .btn-import:disabled { opacity:.4; cursor:not-allowed; }
-.import-desc { font-size:10px; color:#555; margin-top:5px; line-height:1.5; }
+.import-desc { font-size:12px; color:var(--subtle); margin-top:5px; line-height:1.5; }
 </style>

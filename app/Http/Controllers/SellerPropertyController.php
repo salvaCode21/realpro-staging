@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SmsOtpSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -183,7 +184,7 @@ class SellerPropertyController extends Controller
         return Inertia::render('Sell/Stage1', $props);
     }
 
-    public function stage1Store(Request $request)
+    public function stage1Store(Request $request, SmsOtpSender $sms)
     {
         $request->validate([
             'listing_intent'      => 'nullable|in:sale,lease,part_sale,divest,exit_share',
@@ -306,11 +307,11 @@ class SellerPropertyController extends Controller
         // reuses the same users.otp/otp_expires_at columns the login flow already has, since
         // the seller is already an authenticated user here (not re-logging in, just
         // re-verifying before the listing can proceed to Stage 2).
-        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otp = $sms->generateCode(Auth::user()->phone);
         DB::table('users')->where('id', Auth::id())->update([
             'otp' => $otp, 'otp_expires_at' => now()->addMinutes(10), 'updated_at' => now(),
         ]);
-        \Log::info("Seller listing OTP for property {$id}: {$otp}");
+        $sms->send(Auth::user()->phone, $otp);
 
         return redirect()->route('sell.verify-otp', $id)->with('status', 'Basic details saved. Verify your mobile to continue.');
     }

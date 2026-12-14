@@ -104,36 +104,36 @@ function reject() {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:18px; font-weight:900; color:#fff; flex:1; }
-.badge { font-size:10px; font-weight:700; padding:3px 10px; border-radius:10px; text-transform:capitalize; }
-.badge.pending { background:rgba(245,158,11,.1); color:#f59e0b; }
-.badge.approved { background:rgba(0,245,212,.1); color:#00f5d4; }
-.badge.rejected { background:rgba(239,68,68,.1); color:#ef4444; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.section-label { font-size:9px; font-weight:700; color:#888; letter-spacing:.1em; margin:18px 0 8px; }
-.info-grid { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:10px 14px; }
-.info-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #1e1e1e; font-size:12px; color:#ccc; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:18px; font-weight: 700; color:var(--text); flex:1; }
+.badge { font-size:12px; font-weight:700; padding:3px 10px; border-radius:10px; text-transform:capitalize; }
+.badge.pending { background:rgba(180,83,9,0.1); color:var(--warning); }
+.badge.approved { background:rgba(15,118,110,0.1); color:var(--primary-text); }
+.badge.rejected { background:rgba(185,28,28,0.1); color:var(--danger); }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
+.section-label { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.1em; margin:18px 0 8px; }
+.info-grid { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 14px; }
+.info-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px; color:var(--text-2); }
 .info-row:last-child { border-bottom:none; }
-.info-row span:first-child { color:#666; }
+.info-row span:first-child { color:var(--subtle); }
 .chips { display:flex; gap:8px; flex-wrap:wrap; }
-.chip { font-size:11px; color:#00f5d4; background:rgba(0,245,212,.1); padding:4px 10px; border-radius:6px; text-decoration:none; text-transform:capitalize; }
-.chain-row { font-size:12px; color:#ccc; background:#111; border:1px solid #1e1e1e; border-radius:8px; padding:8px 12px; margin-bottom:6px; }
-.query-card { background:#111; border:1px solid #1e1e1e; border-radius:8px; padding:10px 12px; margin-bottom:6px; }
-.query-field { font-size:11px; color:#888; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
-.auto-badge { font-size:9px; color:#f59e0b; background:rgba(245,158,11,.1); padding:2px 8px; border-radius:8px; margin-right:auto; margin-left:8px; }
+.chip { font-size:13px; color:var(--primary-text); background:rgba(15,118,110,0.1); padding:4px 10px; border-radius:6px; text-decoration:none; text-transform:capitalize; }
+.chain-row { font-size:13px; color:var(--text-2); background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:6px; }
+.query-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:6px; }
+.query-field { font-size:13px; color:var(--muted); margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.auto-badge { font-size:12px; color:var(--warning); background:rgba(180,83,9,0.1); padding:2px 8px; border-radius:8px; margin-right:auto; margin-left:8px; }
 .qstatus { text-transform:capitalize; }
-.query-text { font-size:12px; color:#fff; }
-.query-reply { font-size:12px; color:#00f5d4; margin-top:4px; }
-.form-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-top:12px; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family:inherit; }
-.btn-outline { background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:8px 16px; font-size:12px; font-weight:700; cursor:pointer; }
+.query-text { font-size:13px; color:var(--text); }
+.query-reply { font-size:13px; color:var(--primary-text); margin-top:4px; }
+.form-block { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-top:12px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family: var(--font); }
+.btn-outline { background:transparent; border:1px solid var(--primary); color:var(--primary-text); border-radius:8px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; }
 .rating-row { display:flex; gap:10px; align-items:flex-start; margin-top:8px; }
 .rating-row .input { margin-bottom:0; }
 .action-row { display:flex; gap:10px; margin-top:20px; }
-.btn-main { flex:1; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:13px; font-weight:900; cursor:pointer; }
+.btn-main { flex:1; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight: 700; cursor:pointer; }
 .btn-main:disabled { opacity:.4; cursor:not-allowed; }
-.btn-danger { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:10px; padding:14px 20px; font-size:13px; font-weight:700; cursor:pointer; }
-.hint { font-size:11px; color:#666; margin-top:8px; text-align:center; }
+.btn-danger { background:rgba(185,28,28,0.1); border:1px solid var(--danger); color:var(--danger); border-radius:10px; padding:14px 20px; font-size:14px; font-weight:700; cursor:pointer; }
+.hint { font-size:13px; color:var(--subtle); margin-top:8px; text-align:center; }
 </style>

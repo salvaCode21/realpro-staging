@@ -94,11 +94,12 @@
         <div class="section-label">Your Properties</div>
 
         <div v-if="cards.length === 0" class="empty-state">
-          <div class="empty-icon">🏢</div>
+          <div class="empty-icon"><i class="bi bi-buildings"></i></div>
           <div class="empty-title">No active properties yet</div>
           <div class="empty-sub">Admin will invite you to a group once your KYC is verified</div>
         </div>
 
+        <div class="prop-grid">
         <div v-for="(c, i) in cards" :key="i" class="prop-card">
           <div class="prop-top">
             <div>
@@ -122,6 +123,7 @@
             class="btn-action-secondary" @click="router.visit(extra.url)">
             {{ extra.title }}
           </button>
+        </div>
         </div>
 
         <!-- Quick stats -->
@@ -184,39 +186,41 @@ const userLevel = computed(() => {
   position: absolute;
   width: 400px; height: 400px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.07), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.07), transparent 70%);
   top: -100px; right: -100px;
   pointer-events: none;
 }
 .inner {
-  max-width: 480px;
+  max-width: 1100px;
   margin: 0 auto;
   position: relative;
 }
-.flash-banner { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); color: #00f5d4; font-size: 13px; font-weight: 700; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
+.prop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.prop-grid .prop-card { margin-bottom: 0; }
+.flash-banner { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); color: var(--primary-text); font-size: 14px; font-weight: 700; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
 .welcome { margin-bottom: 24px; }
 .title {
   font-size: 28px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.03em;
   line-height: 1.1;
   margin-bottom: 6px;
 }
-.title em { font-style: normal; color: #00f5d4; }
-.sub { font-size: 13px; color: #bbb; }
+.title em { font-style: normal; color: var(--primary-text); }
+.sub { font-size: 14px; color: var(--text-2); }
 
 .insight-card {
-  background: #0f1f1a;
-  border: 1px solid rgba(0,245,212,.15);
+  background: var(--surface-2);
+  border: 1px solid rgba(15,118,110,0.35);
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 24px;
 }
 .insight-label {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  color: #00f5d4;
+  color: var(--primary-text);
   letter-spacing: .1em;
   text-transform: uppercase;
   margin-bottom: 12px;
@@ -230,24 +234,24 @@ const userLevel = computed(() => {
 .insight-stat { text-align: center; }
 .stat-val {
   font-size: 20px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.02em;
 }
-.stat-lbl { font-size: 10px; color: #bbb; margin-top: 2px; }
-.insight-note { font-size: 10px; color: #888; text-align: center; }
+.stat-lbl { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.insight-note { font-size: 12px; color: var(--muted); text-align: center; }
 
 .admin-card {
-  background: #1a1208;
-  border: 1px solid rgba(245,158,11,.25);
+  background: var(--surface);
+  border: 1px solid rgba(180,83,9,0.35);
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 24px;
 }
 .admin-card-label {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  color: #f59e0b;
+  color: var(--warning);
   letter-spacing: .1em;
   text-transform: uppercase;
   margin-bottom: 10px;
@@ -257,84 +261,84 @@ const userLevel = computed(() => {
   align-items: center;
   justify-content: space-between;
   padding: 8px 0;
-  font-size: 12px;
-  color: #ddd;
-  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-size: 13px;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
 .admin-row:last-of-type { border-bottom: none; }
-.admin-row:hover { color: #fff; }
+.admin-row:hover { color: var(--text); }
 .admin-count {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  color: #666;
-  background: rgba(255,255,255,.05);
+  color: var(--subtle);
+  background: rgba(15,23,42,0.05);
   border-radius: 10px;
   padding: 2px 9px;
   min-width: 20px;
   text-align: center;
 }
-.admin-count.active { color: #f59e0b; background: rgba(245,158,11,.12); }
+.admin-count.active { color: var(--warning); background: rgba(180,83,9,0.12); }
 .btn-admin-open {
   width: 100%;
   background: transparent;
-  border: 1px solid #f59e0b;
-  color: #f59e0b;
+  border: 1px solid var(--warning);
+  color: var(--warning);
   border-radius: 8px;
   padding: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 10px;
 }
-.btn-admin-open:hover { background: rgba(245,158,11,.08); }
+.btn-admin-open:hover { background: rgba(180,83,9,0.08); }
 
 .provider-status-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 16px;
   margin-bottom: 10px;
-  font-size: 13px;
-  color: #ccc;
+  font-size: 14px;
+  color: var(--text-2);
 }
 .provider-status-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 10px;
   text-transform: capitalize;
 }
-.provider-status-badge.pending { background: rgba(245,158,11,.12); color: #f59e0b; }
-.provider-status-badge.approved { background: rgba(0,245,212,.1); color: #00f5d4; }
-.provider-status-badge.rejected { background: rgba(239,68,68,.1); color: #ef4444; }
+.provider-status-badge.pending { background: rgba(180,83,9,0.12); color: var(--warning); }
+.provider-status-badge.approved { background: rgba(15,118,110,0.1); color: var(--primary-text); }
+.provider-status-badge.rejected { background: rgba(185,28,28,0.1); color: var(--danger); }
 
 .section-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  color: #aaa;
+  color: var(--text-2);
   letter-spacing: .08em;
   text-transform: uppercase;
   margin-bottom: 12px;
 }
 .empty-state {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 30px 20px;
   text-align: center;
   margin-bottom: 24px;
 }
 .empty-icon { font-size: 32px; margin-bottom: 10px; }
-.empty-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
-.empty-sub { font-size: 12px; color: #aaa; }
+.empty-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.empty-sub { font-size: 13px; color: var(--text-2); }
 
 .prop-card {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 12px;
@@ -346,15 +350,15 @@ const userLevel = computed(() => {
   gap: 10px;
   margin-bottom: 8px;
 }
-.prop-ref { font-size: 9px; color: #555; font-family: monospace; margin-bottom: 2px; }
-.prop-name { font-size: 15px; font-weight: 700; color: #fff; }
+.prop-ref { font-size: 12px; color: var(--subtle); font-family: monospace; margin-bottom: 2px; }
+.prop-name { font-size: 15px; font-weight: 700; color: var(--text); }
 .prop-status {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 20px;
-  background: rgba(0,245,212,.1);
-  color: #00f5d4;
+  background: rgba(15,118,110,0.1);
+  color: var(--primary-text);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -362,44 +366,44 @@ const userLevel = computed(() => {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 11px;
-  color: #bbb;
+  font-size: 13px;
+  color: var(--text-2);
   margin-bottom: 12px;
 }
 .btn-action {
   width: 100%;
   background: transparent;
-  border: 1px solid #00f5d4;
-  color: #00f5d4;
+  border: 1px solid var(--primary);
+  color: var(--primary-text);
   border-radius: 8px;
   padding: 10px 16px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: background .2s;
 }
-.btn-action:hover { background: rgba(0,245,212,.08); }
+.btn-action:hover { background: rgba(15,118,110,0.08); }
 .btn-action-secondary {
   width: 100%;
   background: transparent;
-  border: 1px solid #1e1e1e;
-  color: #888;
+  border: 1px solid var(--border);
+  color: var(--muted);
   border-radius: 8px;
   padding: 8px 16px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 8px;
 }
-.btn-action-secondary:hover { border-color: rgba(0,245,212,.3); color: #00f5d4; }
+.btn-action-secondary:hover { border-color: rgba(15,118,110,0.35); color: var(--primary-text); }
 .prop-waiting {
-  font-size: 11px;
-  color: #666;
+  font-size: 13px;
+  color: var(--subtle);
   text-align: center;
   padding: 10px;
-  background: #0a0a0a;
+  background: var(--bg);
   border-radius: 8px;
-  border: 1px solid #1a1a1a;
+  border: 1px solid var(--border);
 }
 
 .stats-grid {
@@ -409,17 +413,17 @@ const userLevel = computed(() => {
   margin-top: 24px;
 }
 .stat-card {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 10px;
   text-align: center;
 }
 .stat-num {
   font-size: 18px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.02em;
 }
-.stat-lbl { font-size: 10px; color: #aaa; margin-top: 3px; }
+.stat-lbl { font-size: 12px; color: var(--text-2); margin-top: 3px; }
 </style>

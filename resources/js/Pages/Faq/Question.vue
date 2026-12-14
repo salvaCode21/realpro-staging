@@ -7,7 +7,7 @@
           <!-- Owner's own landing-page link table: several why-invest cards' "Learn More"
                deep-link here and explicitly ask for "a return tab to Home" -- the FAQ pages are
                public/pre-login, so AppLayout's own auth-only bottom nav can't serve this. -->
-          <div class="home-tab" @click="router.visit('/')">🏠 Home</div>
+          <div class="home-tab" @click="router.visit('/')"><i class="bi bi-house"></i> Home</div>
         </div>
         <div class="title">{{ question }}</div>
       </div>
@@ -86,24 +86,24 @@ function goPage(p) {
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
 .back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.home-tab { font-size: 12px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back { font-size: 13px; color: var(--subtle); cursor: pointer; }
+.home-tab { font-size: 13px; color: var(--primary-text); cursor: pointer; font-weight: 700; }
 .home-tab:hover { text-decoration: underline; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 17px; font-weight: 900; color: #fff; }
-.content-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 22px; max-width: 680px; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 17px; font-weight: 700; color: var(--text); }
+.content-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; max-width: 680px; }
 /* item 6, 23 Oct 2026: FAQ body copy made larger/easier to read */
-.body { font-size: 22px; color: #ddd; line-height: 1.85; white-space: pre-line; margin: 0; }
+.body { font-size: 22px; color: var(--text); line-height: 1.85; white-space: pre-line; margin: 0; }
 .block-row { margin-bottom: 8px; }
-.block-row + .block-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid #1e1e1e; }
+.block-row + .block-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .block-head { display: flex; justify-content: flex-end; cursor: pointer; }
-.fold-toggle { width: 22px; height: 22px; border-radius: 6px; background: #1a1a1a; border: 1px solid #2a2a2a; color: #00f5d4; font-weight: 900; display: flex; align-items: center; justify-content: center; font-size: 14px; }
-.fold-toggle:hover { background: #222; }
+.fold-toggle { width: 22px; height: 22px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--primary-text); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.fold-toggle:hover { background: var(--surface-2); }
 .page-dots { display: flex; gap: 5px; margin-top: 20px; }
-.dot { width: 6px; height: 6px; border-radius: 50%; background: #333; }
-.dot.active { background: #00f5d4; }
-.nav-row { margin-top: 24px; text-align: center; padding-top: 16px; border-top: 1px solid #1e1e1e; }
-.more-tab, .back-tab { font-size: 13px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--surface-3); }
+.dot.active { background: var(--primary); }
+.nav-row { margin-top: 24px; text-align: center; padding-top: 16px; border-top: 1px solid var(--border); }
+.more-tab, .back-tab { font-size: 14px; color: var(--primary-text); cursor: pointer; font-weight: 700; }
 .more-tab:hover, .back-tab:hover { text-decoration: underline; }
 .wi-row { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 </style>

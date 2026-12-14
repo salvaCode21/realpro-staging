@@ -1,284 +1,312 @@
 <template>
-  <div class="landing">
-    <!-- Nav -->
-    <nav class="nav">
-      <div class="nav-inner">
-        <div class="brand" @click="router.visit('/')">
-          <img src="/images/logo.jpg" alt="WeGrowTogetherr" class="brand-logo" />
-          <span class="brand-name">We<em>Grow</em>Togetherr</span>
-        </div>
-        <div class="nav-links">
-          <!-- 25 Oct 2026: Invest/Sell/Lease retired as separate top-row tabs -- replaced by
-               one consolidated entry point, the "Create Your Growth Story" product chooser,
-               which lists all the ways to use the platform (including these three) as cards.
-               Styled as a filled pill (not a plain nav-link) since it's replacing what were
-               effectively the site's primary CTAs -- reuses the existing .btn-nav-cta class,
-               same prominent treatment "Get Started"/"My Dashboard" already use. Kept here,
-               unchanged by the 28 Oct 2026 nav restructure below -- the owner's own item 4
-               named only Services/More/What Is Unique/FAQ/Login as the "remaining tabs" to
-               move right; this pill isn't one of those five, and since removing the site's
-               primary CTA was never stated, it stays in place rather than being guessed away. -->
-          <a class="btn-nav-cta" @click="router.visit('/create-your-growth-story')">Create Your Growth Story</a>
-        </div>
-        <!-- 28 Oct 2026, owner's items 3/4: "About Us" and "Get Started" removed from this bar
-             (both already exist elsewhere -- About Us in the footer/dropdowns, Get Started as
-             the hero's own CTA). The remaining 5 tabs are now one right-aligned cluster, ordered
-             inside-to-outside exactly as given: What Is Unique, FAQ, Services▾, More▾, Login. -->
-        <div class="nav-links right">
-          <a class="nav-link" @click="router.visit('/faq/what-is-unique')">What Is Unique</a>
-          <a class="nav-link" @click="router.visit('/faq')">FAQ</a>
-          <div class="nav-dropdown">
-            <a class="nav-link">Services ▾</a>
-            <div class="nav-dropdown-menu">
-              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
-              <a @click="router.visit('/resources/legal')">Legal Agents</a>
-              <a @click="router.visit('/resources/finance')">Finance Agent</a>
-            </div>
+  <AppLayout :fullBleed="true">
+  <div class="landing bg-white text-slate-900 antialiased">
+
+    <!-- ============ Hero ============ -->
+    <section class="relative overflow-hidden bg-gradient-to-b from-[#f3f7f6] to-white">
+      <div class="mx-auto grid max-w-7xl items-center gap-12 px-6 pb-16 pt-14 lg:grid-cols-12 lg:px-8 lg:pb-24 lg:pt-20">
+        <div class="lg:col-span-6" data-reveal>
+          <p class="eyebrow">{{ content.hero?.right_tagline || 'Fractional property co-ownership' }}</p>
+          <h1 class="mt-5 text-4xl font-semibold leading-[1.08] tracking-tight text-[#0b1f33] sm:text-5xl lg:text-[3.6rem]">
+            {{ content.hero?.headline_main }}
+            <span class="text-teal-700">{{ content.hero?.headline_accent }}</span>
+          </h1>
+          <p class="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
+            Choose the property, choose your partners, and agree the rules before you buy.
+            Own a share of real estate together, with every decision recorded.
+          </p>
+          <div class="mt-9 flex flex-wrap gap-3">
+            <button class="btn-dark" @click="router.visit(isAuthed ? '/dashboard' : '/create-your-growth-story')">
+              {{ isAuthed ? 'Go to My Dashboard' : (content.hero?.get_started_label || 'Get Started') }}
+              <span aria-hidden="true">→</span>
+            </button>
+            <button class="btn-ghost" @click="router.visit('/properties')">Explore properties</button>
           </div>
-          <div class="nav-dropdown">
-            <a class="nav-link">More ▾</a>
-            <div class="nav-dropdown-menu">
-              <a @click="router.visit('/resources/developer')">Developers</a>
-              <a @click="router.visit('/resources/channel-partner')">Channel Partners</a>
-              <a @click="router.visit('/resources/financial-fund')">Financial Funds</a>
-              <a @click="router.visit('/resources/financial-institution')">Financial Institutions</a>
-            </div>
-          </div>
-          <a class="nav-link" @click="router.visit('/login')">Login</a>
         </div>
-        <div class="nav-actions">
-          <template v-if="isAuthed">
-            <button class="btn-nav-cta" @click="router.visit('/dashboard')">My Dashboard →</button>
-          </template>
+
+        <div class="relative lg:col-span-6" data-reveal style="--d: 120ms">
+          <div class="relative overflow-hidden rounded-[28px] shadow-2xl shadow-slate-900/15">
+            <img src="/images/home/hero.webp" alt="Modern apartment building with balconies and greenery"
+                 class="h-[340px] w-full object-cover sm:h-[460px] lg:h-[540px]" fetchpriority="high" />
+          </div>
+          <!-- floating fact card -->
+          <div class="absolute -bottom-6 left-4 w-64 rounded-2xl bg-white p-5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 sm:-left-8">
+            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Before anyone buys</p>
+            <p class="mt-2 text-3xl font-semibold text-[#0b1f33]">90%</p>
+            <p class="mt-1 text-sm leading-snug text-slate-600">consensus on every deal-breaker question</p>
+          </div>
         </div>
       </div>
-    </nav>
 
-    <!-- Hero -->
-    <section class="hero" :style="{ backgroundImage: `url(/images/hero-banner.webp)` }">
-      <div class="hero-scrim"></div>
-      <div class="hero-inner">
-        <div class="hero-text">
-          <div class="hero-headline">{{ content.hero?.headline_main }} <em>{{ content.hero?.headline_accent }}</em></div>
-        </div>
-        <div class="hero-right">
-          <div class="hero-tagline">{{ content.hero?.right_tagline }}</div>
-          <div class="hero-right-ctas">
-            <button class="btn-hero-primary" @click="router.visit(isAuthed ? '/dashboard' : '/create-your-growth-story')">{{ isAuthed ? 'Go to My Dashboard' : content.hero?.get_started_label }}</button>
+      <!-- stats row -->
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <dl class="grid grid-cols-2 gap-y-8 border-t border-slate-200 py-10 md:grid-cols-4">
+          <div v-for="s in stats" :key="s.label" class="pr-6" data-reveal>
+            <dt class="text-4xl font-semibold tracking-tight text-[#0b1f33]">{{ s.value }}</dt>
+            <dd class="mt-2 text-sm leading-snug text-slate-600">{{ s.label }}</dd>
           </div>
-        </div>
+        </dl>
       </div>
     </section>
 
-    <!-- Right Partners Hero -- inserted 27 Oct 2026, just below the banner photo and before
-         "Why invest through WeGrowTogetherr", per the owner's own content/layout review. The
-         hero's own left-side "Learn More About Co-Investing" button (above) was removed --
-         it now lives inside this block instead. -->
+    <!-- Right Partners block (admin-editable, interactive) -->
     <RightPartnersHero :content="content" />
 
-    <!-- Why section -->
-    <section id="why" class="why">
-      <div class="why-inner">
-        <div class="why-title">{{ content.why_invest?.title }}</div>
-        <div class="why-grid">
-          <div v-for="n in 4" :key="n" class="why-card">
-            <div class="why-icon">{{ content.why_invest?.[`card_${n}_icon`] }}</div>
-            <div class="why-card-title">{{ content.why_invest?.[`card_${n}_title`] }}</div>
-            <div class="why-card-text">{{ content.why_invest?.[`card_${n}_text`] }}</div>
-            <a :class="['why-learn-more', { inert: !whyCardLinks[n - 1] }]" @click="whyCardLinks[n - 1] && router.visit(whyCardLinks[n - 1])">{{ content.why_invest?.[`card_${n}_learn_more`] || 'Learn More →' }}</a>
-          </div>
+    <!-- ============ Let's explore ============ -->
+    <section id="explore" class="py-20 lg:py-28">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="max-w-2xl" data-reveal>
+          <p class="eyebrow">What we do</p>
+          <h2 class="h2">Let's explore <span class="text-teal-700">WeGrowTogetherr</span></h2>
         </div>
-        <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
-      </div>
-    </section>
-
-    <!-- Let's explore -->
-    <section id="explore" class="explore">
-      <div class="explore-inner">
-        <div class="section-title">Let's explore <em>WeGrowTogetherr</em></div>
-        <div class="explore-grid">
-          <div v-for="e in explore" :key="e.label" class="explore-item">
-            <div class="explore-circle" :class="{ inert: !e.href }">
-              <span>{{ e.label }}</span>
+        <div class="mt-12 grid gap-8 md:grid-cols-3">
+          <article v-for="(e, i) in explore" :key="e.label"
+                   class="group flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
+                   data-reveal :style="{ '--d': i * 90 + 'ms' }">
+            <div class="overflow-hidden">
+              <img :src="e.img" :alt="e.alt" loading="lazy"
+                   class="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
             </div>
-            <button :class="['btn-explore', { inert: !e.href }]" @click="exploreClick(e.href)">{{ e.cta }}</button>
+            <div class="flex flex-1 flex-col p-7">
+              <h3 class="text-xl font-semibold text-[#0b1f33]">{{ e.label }}</h3>
+              <p class="mt-2 flex-1 text-[15px] leading-relaxed text-slate-600">{{ e.text }}</p>
+              <button class="btn-link mt-6 self-start" @click="exploreClick(e.href)">{{ e.cta }} <span aria-hidden="true">→</span></button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Why invest ============ -->
+    <section id="why" class="bg-[#f3f7f6] py-20 lg:py-28">
+      <div class="mx-auto grid max-w-7xl gap-14 px-6 lg:grid-cols-2 lg:px-8">
+        <div class="lg:sticky lg:top-28 lg:self-start" data-reveal>
+          <p class="eyebrow">Why invest with us</p>
+          <h2 class="h2">{{ content.why_invest?.title }}</h2>
+          <div class="mt-10 overflow-hidden rounded-3xl">
+            <img src="/images/home/team.webp" alt="A group of partners discussing an investment" loading="lazy"
+                 class="aspect-[4/3] w-full object-cover" />
+          </div>
+        </div>
+        <div class="divide-y divide-slate-300/70">
+          <div v-for="n in 4" :key="n" class="py-8 first:pt-0" data-reveal :style="{ '--d': n * 70 + 'ms' }">
+            <div class="flex gap-6">
+              <span class="pt-1 text-sm font-semibold tabular-nums text-teal-700">0{{ n }}</span>
+              <div>
+                <h3 class="text-xl font-semibold text-[#0b1f33]">{{ content.why_invest?.[`card_${n}_title`] }}</h3>
+                <p class="mt-3 text-[15px] leading-relaxed text-slate-600">{{ content.why_invest?.[`card_${n}_text`] }}</p>
+                <a v-if="whyCardLinks[n - 1]" class="btn-link mt-4 inline-flex" @click="router.visit(whyCardLinks[n - 1])">
+                  {{ content.why_invest?.[`card_${n}_learn_more`] || 'Learn more →' }}
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="pt-8">
+            <button class="btn-dark" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Seven steps -- built for real 28 Oct 2026, replacing the old text carousel with the
-         swipe-deck ported from the Artifact mockup the owner corrected over 5 rounds (rupee
-         rain in front, hashtag sticker, steps 5/6 swapped, real logo, header title removed).
-         Section heading bar restored 28 Oct 2026 -- carries the real #seven-steps anchor id
-         (moved here from inside StepsToGrowDeck.vue) so the heading + deck block can be linked
-         to from anywhere on the site (nav, other sections' CTAs). -->
-    <section id="seven-steps" class="steps-heading-section">
-      <div class="section-title">{{ content.seven_steps?.heading }}</div>
+    <!-- ============ Seven steps ============ -->
+    <section id="seven-steps" class="pt-20 lg:pt-28">
+      <div class="mx-auto mb-12 max-w-3xl px-6 text-center lg:px-8" data-reveal>
+        <p class="eyebrow">How it works</p>
+        <h2 class="h2">{{ content.seven_steps?.heading }}</h2>
+      </div>
       <StepsToGrowDeck :content="content" />
     </section>
-    <div class="steps-join-row">
-      <button class="btn-join" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
+    <div class="px-6 pb-20 text-center lg:pb-28">
+      <button class="btn-dark" @click="router.visit(joinCta.href)">{{ joinCta.label }}</button>
     </div>
 
-    <!-- Featured Properties -- restructured 22 Oct 2026 per the owner's own link table: one
-         row heading, 4 verticals (Commercial/Residential/New/Hot Properties), one real
-         property shown below each. "View all properties" -> the sorted/filtered list. -->
-    <section id="featured-properties" class="props-section">
-      <div class="props-inner">
-        <div class="section-title">Featured Properties</div>
-        <div class="verticals-row">
-          <div v-for="v in verticalsList" :key="v.key" class="vertical-col">
-            <div class="vertical-heading">{{ v.label }}</div>
-            <div v-if="v.property" class="prop-card" @click="router.visit(`/properties/${v.property.id}`)">
-              <div class="prop-photo">
-                <span>{{ v.property.property_type === 'commercial' ? '🏢' : '🏠' }}</span>
-                <div class="prop-badge">{{ v.property.property_type }}</div>
+    <!-- ============ Featured properties ============ -->
+    <section id="featured-properties" class="border-t border-slate-200 py-20 lg:py-28">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-6" data-reveal>
+          <div class="max-w-2xl">
+            <p class="eyebrow">Featured properties</p>
+            <h2 class="h2">Properties open for co-ownership</h2>
+          </div>
+          <button class="btn-ghost" @click="router.visit('/properties?filter=voting_started&sort=bid_desc')">View all properties</button>
+        </div>
+
+        <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div v-for="(v, i) in verticalsList" :key="v.key" data-reveal :style="{ '--d': i * 80 + 'ms' }">
+            <p class="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{{ v.label }}</p>
+            <article v-if="v.property" class="prop-card group" @click="router.visit(`/properties/${v.property.id}`)">
+              <div class="relative overflow-hidden">
+                <img :src="photoFor(v.property)" alt="" loading="lazy"
+                     class="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
+                <span class="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold capitalize text-[#0b1f33]">{{ v.property.property_type }}</span>
               </div>
-              <div class="prop-body">
-                <div class="prop-loc">{{ v.property.city }}</div>
-                <div class="prop-price" v-if="v.property.expected_price_lacs">₹{{ v.property.expected_price_lacs }}L</div>
-                <div class="prop-status">{{ v.property.status_label }}</div>
-                <div class="prop-rating" v-if="v.property.admin_rating">★ {{ v.property.admin_rating }}</div>
+              <div class="p-5">
+                <p class="font-semibold text-[#0b1f33]">{{ v.property.city }}</p>
+                <p v-if="v.property.expected_price_lacs" class="mt-1 text-lg font-semibold text-teal-700">₹{{ v.property.expected_price_lacs }}L</p>
+                <p class="mt-1 text-sm text-slate-600">{{ v.property.status_label }}</p>
+                <p v-if="v.property.admin_rating" class="mt-2 text-sm font-medium text-amber-600">★ {{ v.property.admin_rating }}</p>
               </div>
-            </div>
-            <div v-else class="prop-card-empty">No {{ v.label.toLowerCase() }} listing yet</div>
-          </div>
-        </div>
-        <button class="btn-view-all" @click="router.visit('/properties?filter=voting_started&sort=bid_desc')">View All Properties</button>
-      </div>
-    </section>
-
-    <!-- How we're different -->
-    <section class="different">
-      <div class="different-inner">
-        <div class="section-title">{{ content.how_different?.title }}</div>
-        <div class="different-grid">
-          <div v-for="n in 4" :key="n" class="why-card">
-            <div class="why-icon">{{ content.how_different?.[`card_${n}_icon`] }}</div>
-            <div class="why-card-title">{{ content.how_different?.[`card_${n}_title`] }}</div>
-            <div class="why-card-text">{{ content.how_different?.[`card_${n}_text`] }}</div>
-          </div>
-        </div>
-        <div class="different-ctas">
-          <!-- Item 11, 23 Oct 2026: the real Sorting Properties page, not a pre-filtered view. -->
-          <button class="btn-explore" @click="router.visit('/properties')">{{ content.how_different?.buy_invest_label }}</button>
-          <button class="btn-explore" @click="router.visit('/sell/new')">{{ content.how_different?.sell_label }}</button>
-          <!-- Item 13, 23 Oct 2026: made live -- same Services dropdown as the top nav. -->
-          <div class="nav-dropdown center">
-            <button class="btn-explore">{{ content.how_different?.service_label }} ▾</button>
-            <div class="nav-dropdown-menu">
-              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
-              <a @click="router.visit('/resources/legal')">Legal Agents</a>
-              <a @click="router.visit('/resources/finance')">Finance Agent</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Residential Properties (2nd row, reusing the same real data) -->
-    <section v-if="properties.length > 4" class="props-section alt">
-      <div class="props-inner">
-        <div class="section-title">More Properties</div>
-        <div class="props-row">
-          <div v-for="p in properties.slice(4, 8)" :key="p.id" class="prop-card" @click="router.visit(`/properties/${p.id}`)">
-            <div class="prop-photo">
-              <span>{{ p.property_type === 'commercial' ? '🏢' : '🏠' }}</span>
-              <div class="prop-badge">{{ p.property_type }}</div>
-            </div>
-            <div class="prop-body">
-              <div class="prop-loc">{{ p.city }}</div>
-              <div class="prop-price" v-if="p.expected_price_lacs">₹{{ p.expected_price_lacs }}L</div>
-              <div class="prop-status">{{ p.status_label }}</div>
-              <div class="prop-rating" v-if="p.admin_rating">★ {{ p.admin_rating }}</div>
-            </div>
-          </div>
-        </div>
-        <button class="btn-view-all" @click="router.visit('/properties')">View All Properties</button>
-      </div>
-    </section>
-
-    <!-- Income / Growth / Services 3-box row -->
-    <section class="igs-section">
-      <div class="igs-grid">
-        <div class="igs-box">
-          <div class="igs-title">{{ content.income_growth_services?.box_1_title }}</div>
-          <!-- Item 14, 23 Oct 2026: lands on the real Sorting page with its own "More: On
-               Lease" quick-filter applied (not the landing page's separate filter param). -->
-          <button class="btn-explore" @click="router.visit('/properties?more=on_lease')">{{ content.income_growth_services?.box_1_cta }}</button>
-        </div>
-        <div class="igs-box">
-          <div class="igs-title">{{ content.income_growth_services?.box_2_title }}</div>
-          <!-- Item 15, 23 Oct 2026: owner's literal spec is Location all / Price all / More
-               "all" -- i.e. the plain unfiltered Sorting page, not the previous near_possession
-               filter. -->
-          <button class="btn-explore" @click="router.visit('/properties')">{{ content.income_growth_services?.box_2_cta }}</button>
-        </div>
-        <div class="igs-box">
-          <div class="igs-title">{{ content.income_growth_services?.box_3_title }}</div>
-          <div class="nav-dropdown center">
-            <button class="btn-explore">{{ content.income_growth_services?.box_3_cta }} ▾</button>
-            <div class="nav-dropdown-menu">
-              <a @click="router.visit('/resources/broker')">Brokers & Agents</a>
-              <a @click="router.visit('/resources/legal')">Legal Agents</a>
-              <a @click="router.visit('/resources/finance')">Finance Agent</a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Testimonials -->
-    <section class="testimonials">
-      <div class="props-inner">
-        <div class="section-title">{{ content.testimonials?.heading }}</div>
-        <div v-if="testimonials.length" class="testimonial-grid">
-          <div v-for="t in testimonials" :key="t.id" class="testimonial-card">
-            <div class="t-row t-identity">
-              <div class="t-avatar">{{ (t.reviewer_name || '?')[0] }}</div>
-              <div>
-                <div class="t-name">{{ t.reviewer_name }}</div>
-                <div class="t-loc" v-if="t.reviewer_location">{{ t.reviewer_location }}</div>
+            </article>
+            <div v-else class="relative overflow-hidden rounded-2xl ring-1 ring-slate-200">
+              <img :src="v.empty" alt="" loading="lazy" class="aspect-[4/3] w-full object-cover opacity-40 grayscale" />
+              <div class="absolute inset-0 flex items-center justify-center bg-white/40 p-6 text-center">
+                <p class="text-sm font-medium text-slate-700">No {{ v.label.toLowerCase() }} listing yet</p>
               </div>
             </div>
-            <div class="t-row t-stars">{{ '★'.repeat(t.rating) }}{{ '☆'.repeat(5 - t.rating) }}</div>
-            <div class="t-row t-heading">{{ t.heading }}</div>
-            <div class="t-row t-text" :class="{ expanded: expanded[t.id] }">{{ t.body_text }}</div>
-            <a class="t-continue" @click="expanded[t.id] = !expanded[t.id]">{{ expanded[t.id] ? 'Show Less' : 'Continue Reading' }}</a>
           </div>
         </div>
-        <div v-else class="testimonial-placeholder">
-          Real member testimonials will appear here once added by admin.
-          Not faked with placeholder names/quotes — flagged for the owner rather than invented.
+      </div>
+    </section>
+
+    <!-- ============ How we're different (dark) ============ -->
+    <section class="bg-[#0b1f33] py-20 text-white lg:py-28">
+      <div class="mx-auto grid max-w-7xl items-center gap-14 px-6 lg:grid-cols-2 lg:px-8">
+        <div data-reveal>
+          <p class="eyebrow !text-teal-300">How we're different</p>
+          <h2 class="h2 !text-white">{{ content.how_different?.title }}</h2>
+          <div class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            <div v-for="n in 4" :key="n" class="border-t border-white/15 pt-5">
+              <h3 class="text-lg font-semibold !text-white">{{ content.how_different?.[`card_${n}_title`] }}</h3>
+              <p class="mt-2 text-[15px] leading-relaxed text-slate-300">{{ content.how_different?.[`card_${n}_text`] }}</p>
+            </div>
+          </div>
+          <div class="mt-10 flex flex-wrap gap-3">
+            <button class="btn-light" @click="router.visit('/properties')">{{ content.how_different?.buy_invest_label }}</button>
+            <button class="btn-outline-light" @click="router.visit('/sell/new')">{{ content.how_different?.sell_label }}</button>
+            <div class="group relative">
+              <button class="btn-outline-light">{{ content.how_different?.service_label }} <span aria-hidden="true" class="text-xs">▾</span></button>
+              <div class="menu bottom-full mb-2">
+                <a v-for="s in services" :key="s.href" @click="router.visit(s.href)">{{ s.label }}</a>
+              </div>
+            </div>
+          </div>
         </div>
-        <!-- Item 15 (Client Testimonials), 23 Oct 2026: this one Join Us scrolls back to
-             "Let's Explore WeGrowTogetherr" instead of the register/dashboard destination
-             every other Join Us button uses. -->
-        <button class="btn-join" @click="scrollToExplore">Join Us</button>
+        <div class="relative" data-reveal style="--d: 120ms">
+          <img src="/images/home/mumbai.webp" alt="Bandra–Worli Sea Link and the Mumbai skyline" loading="lazy"
+               class="aspect-[4/5] w-full rounded-3xl object-cover lg:aspect-[4/5]" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ More properties ============ -->
+    <section v-if="properties.length > 4" class="py-20 lg:py-28">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-6" data-reveal>
+          <div>
+            <p class="eyebrow">More listings</p>
+            <h2 class="h2">More properties</h2>
+          </div>
+          <button class="btn-ghost" @click="router.visit('/properties')">View all properties</button>
+        </div>
+        <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <article v-for="p in properties.slice(4, 8)" :key="p.id" class="prop-card group" data-reveal @click="router.visit(`/properties/${p.id}`)">
+            <div class="relative overflow-hidden">
+              <img :src="photoFor(p)" alt="" loading="lazy" class="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-105" />
+              <span class="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold capitalize text-[#0b1f33]">{{ p.property_type }}</span>
+            </div>
+            <div class="p-5">
+              <p class="font-semibold text-[#0b1f33]">{{ p.city }}</p>
+              <p v-if="p.expected_price_lacs" class="mt-1 text-lg font-semibold text-teal-700">₹{{ p.expected_price_lacs }}L</p>
+              <p class="mt-1 text-sm text-slate-600">{{ p.status_label }}</p>
+              <p v-if="p.admin_rating" class="mt-2 text-sm font-medium text-amber-600">★ {{ p.admin_rating }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Income / Growth / Services ============ -->
+    <section class="py-20 lg:py-28" :class="{ 'bg-[#f3f7f6]': properties.length > 4 }">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="max-w-2xl" data-reveal>
+          <p class="eyebrow">Full lifecycle</p>
+          <h2 class="h2">Support from first share to final exit</h2>
+        </div>
+        <div class="mt-12 grid gap-6 md:grid-cols-3">
+          <article v-for="(b, i) in igs" :key="i" class="group relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-3xl p-7"
+                   data-reveal :style="{ '--d': i * 90 + 'ms' }">
+            <img :src="b.img" alt="" loading="lazy" class="absolute inset-0 -z-10 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+            <div class="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b1f33]/90 via-[#0b1f33]/40 to-transparent"></div>
+            <h3 class="text-xl font-semibold text-white">{{ content.income_growth_services?.[`box_${i + 1}_title`] }}</h3>
+            <div class="mt-5">
+              <button v-if="b.href" class="btn-light" @click="router.visit(b.href)">{{ content.income_growth_services?.[`box_${i + 1}_cta`] }}</button>
+              <div v-else class="relative inline-block">
+                <button class="btn-light">{{ content.income_growth_services?.[`box_${i + 1}_cta`] }} <span aria-hidden="true" class="text-xs">▾</span></button>
+                <div class="menu bottom-full mb-2">
+                  <a v-for="s in services" :key="s.href" @click="router.visit(s.href)">{{ s.label }}</a>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Testimonials ============ -->
+    <section class="border-t border-slate-200 py-20 lg:py-28">
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="max-w-2xl" data-reveal>
+          <p class="eyebrow">Member stories</p>
+          <h2 class="h2">{{ content.testimonials?.heading }}</h2>
+        </div>
+        <div v-if="testimonials.length" class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <figure v-for="t in testimonials" :key="t.id" class="flex flex-col rounded-3xl bg-[#f3f7f6] p-8" data-reveal>
+            <div class="text-amber-500" :aria-label="`${t.rating} out of 5`">
+              <span v-for="n in 5" :key="n" :class="n <= Math.round(t.rating) ? '' : 'text-slate-300'">★</span>
+            </div>
+            <p class="mt-4 font-semibold text-[#0b1f33]">{{ t.heading }}</p>
+            <blockquote class="mt-3 flex-1 text-[15px] leading-relaxed text-slate-600" :class="{ 'line-clamp-4': !expanded[t.id] }">“{{ t.body_text }}”</blockquote>
+            <a class="btn-link mt-3 self-start text-sm" @click="expanded[t.id] = !expanded[t.id]">{{ expanded[t.id] ? 'Show less' : 'Continue reading' }}</a>
+            <figcaption class="mt-6 flex items-center gap-3 border-t border-slate-300/60 pt-5">
+              <img v-if="t.reviewer_photo_url" :src="t.reviewer_photo_url" alt="" class="h-11 w-11 rounded-full object-cover" />
+              <span v-else class="flex h-11 w-11 items-center justify-center rounded-full bg-[#0b1f33] font-semibold text-white">{{ (t.reviewer_name || '?')[0] }}</span>
+              <span>
+                <span class="block text-sm font-semibold text-[#0b1f33]">{{ t.reviewer_name }}</span>
+                <span v-if="t.reviewer_location" class="block text-sm text-slate-500">{{ t.reviewer_location }}</span>
+              </span>
+            </figcaption>
+          </figure>
+        </div>
+        <p v-else class="mt-10 max-w-xl rounded-2xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
+          Member testimonials will appear here once they are added from the admin panel.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ Closing CTA ============ -->
+    <section class="px-6 pb-20 lg:px-8 lg:pb-28">
+      <div class="relative isolate mx-auto max-w-7xl overflow-hidden rounded-[32px] px-8 py-16 sm:px-14 lg:py-24" data-reveal>
+        <img src="/images/home/handshake.webp" alt="" loading="lazy" class="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <div class="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b1f33] via-[#0b1f33]/85 to-[#0b1f33]/30"></div>
+        <div class="max-w-xl">
+          <p class="eyebrow !text-teal-300">Let's grow together</p>
+          <h2 class="h2 !text-white">Find your property. Find your partners.</h2>
+          <p class="mt-5 text-lg leading-relaxed text-slate-200">Talk to our team about co-owning your first property, or list a property you'd like to sell.</p>
+          <div class="mt-9 flex flex-wrap gap-3">
+            <button class="btn-light" @click="router.visit('/contact')">Contact us</button>
+            <button class="btn-outline-light" @click="scrollToExplore">Join us</button>
+          </div>
+        </div>
       </div>
     </section>
 
     <!-- New projects by city -->
-    <div v-if="cities.length" class="cities-strip">
-      <span v-for="(c, i) in cities" :key="c">New Projects in {{ c }}<span v-if="i < cities.length - 1"> | </span></span>
+    <div v-if="cities.length" class="mx-auto max-w-7xl px-6 pb-10 text-center text-sm text-slate-500 lg:px-8">
+      <span v-for="(c, i) in cities" :key="c">New Projects in {{ c }}<span v-if="i < cities.length - 1"> · </span></span>
     </div>
 
-    <SiteFooter />
   </div>
+  </AppLayout>
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
-import SiteFooter from '@/Components/SiteFooter.vue'
+import AppLayout from '@/Layouts/AppLayout.vue'
 import RightPartnersHero from '@/Components/RightPartnersHero.vue'
 import StepsToGrowDeck from '@/Components/StepsToGrowDeck.vue'
 
-// FIX 19 Oct 2026: this page had zero auth-awareness -- a logged-in visitor (reachable once
-// AppLayout.vue's "Website Home" nav button was fixed to actually point here) would have seen
-// "Login"/"Get Started"/"Join Us" everywhere, none of which make sense once already signed in.
-// `auth.user` is already globally shared by HandleInertiaRequests -- just wasn't read here.
+// FIX 19 Oct 2026: auth-aware CTAs -- a signed-in visitor sees "Go to My Dashboard", not Join/Get Started.
 const page = usePage()
 const isAuthed = computed(() => !!page.props.auth?.user)
 const joinCta = computed(() => isAuthed.value
@@ -294,25 +322,42 @@ const props = defineProps({
   featuredVerticals: { type: Object, default: () => ({}) },
 })
 
+// Facts about how the platform works (from the consensus engine's own rules) -- not marketing numbers.
+const stats = [
+  { value: '3', label: 'deal-breaker questions agreed before purchase' },
+  { value: '90%', label: 'consensus needed on each deal-breaker' },
+  { value: '100%', label: 'of the stake filled before the property is bought' },
+  { value: '7', label: 'clear steps from sign-up to ownership' },
+]
+
+// Real photography (Unsplash License), stored locally in public/images/home.
+const IMG = {
+  tower: '/images/home/tower.webp', house: '/images/home/house.webp', villa: '/images/home/villa.webp',
+  office: '/images/home/office.webp', lobby: '/images/home/lobby.webp', interior: '/images/home/interior.webp',
+  keys: '/images/home/keys.webp', handshake: '/images/home/handshake.webp', meeting: '/images/home/meeting.webp',
+}
+function photoFor(p) {
+  return p?.property_type === 'commercial' ? IMG.office : IMG.tower
+}
+
 // Featured Properties -- 4 verticals, per the owner's own link table.
 const verticalsList = computed(() => [
-  { key: 'commercial', label: 'Commercial', property: props.featuredVerticals.commercial },
-  { key: 'residential', label: 'Residential', property: props.featuredVerticals.residential },
-  { key: 'new', label: 'New', property: props.featuredVerticals.new },
-  { key: 'hot', label: 'Active Co-Ownership Properties', property: props.featuredVerticals.hot },
+  { key: 'commercial', label: 'Commercial', property: props.featuredVerticals.commercial, empty: IMG.lobby },
+  { key: 'residential', label: 'Residential', property: props.featuredVerticals.residential, empty: IMG.house },
+  { key: 'new', label: 'New', property: props.featuredVerticals.new, empty: IMG.villa },
+  { key: 'hot', label: 'Active Co-Ownership Properties', property: props.featuredVerticals.hot, empty: IMG.interior },
 ])
 
 const expanded = reactive({})
 
-// "Let's explore" -- reference had Invest/Sell/Lease. Lease isn't a built feature yet (same
-// honest-placeholder convention as SiteFooter.vue's own "keep the tab, no build yet" items) --
-// shown dimmed/inert rather than a fake link. 22 Oct 2026: "Buy a Property" now scrolls to this
-// same page's Featured Properties section (owner's own link table), not a /properties nav.
+// "Let's explore" -- Buy scrolls to Featured Properties (owner's link table); Sell/Lease open Stage 1.
 const explore = [
-  { label: 'Invest in Properties', cta: 'Buy a Property', href: '#featured-properties' },
-  { label: 'Sell Your Property', cta: 'Sell a Property', href: '/sell/new' },
-  // Item 9/10, 23 Oct 2026: made live -- same real Stage 1, Lease variant.
-  { label: 'Lease Your Property', cta: 'Lease a Property', href: '/lease/new' },
+  { label: 'Invest in Properties', cta: 'Buy a Property', href: '#featured-properties', img: IMG.tower,
+    alt: 'Modern residential tower', text: 'Buy a share of a verified property with partners who agree on the same rules as you.' },
+  { label: 'Sell Your Property', cta: 'Sell a Property', href: '/sell/new', img: IMG.keys,
+    alt: 'Hand holding house keys', text: 'List your property and reach groups of buyers ready to co-own it together.' },
+  { label: 'Lease Your Property', cta: 'Lease a Property', href: '/lease/new', img: IMG.interior,
+    alt: 'Bright furnished living room', text: 'Put your property on lease and let it earn a steady rental income.' },
 ]
 function exploreClick(href) {
   if (!href) return
@@ -323,13 +368,20 @@ function scrollToExplore() {
   document.querySelector('#explore')?.scrollIntoView({ behavior: 'smooth' })
 }
 
-// Why-invest "Learn More" destinations, per the owner's own 22 Oct 2026 link-mapping table:
-// card 1 (Small to Big) -> FAQ > Finance; card 2 (Diversification) -> FAQ > "Why
-// WeGrowTogetherr"; cards 3/4 deep-link to a specific real FAQ question (computed server-side
-// in LandingController, since faq_questions.id is a generated UUID).
-// 23 Oct 2026, items 4/5: each link also carries `?wi=<card-slug>` so the FAQ pages on the
-// other end know to show an extra "back to Why Invest WeGrowTogetherr ({card})" tab -- only
-// shown on a page reached via one of these 4 deep links, never on normal FAQ browsing.
+const services = [
+  { label: 'Brokers & Agents', href: '/resources/broker' },
+  { label: 'Legal Agents', href: '/resources/legal' },
+  { label: 'Finance Agent', href: '/resources/finance' },
+]
+
+// Income / Growth / Services boxes (items 14/15, 23 Oct 2026): lease filter, plain list, services menu.
+const igs = [
+  { img: IMG.keys, href: '/properties?more=on_lease' },
+  { img: IMG.office, href: '/properties' },
+  { img: IMG.meeting, href: null },
+]
+
+// Why-invest "Learn More" destinations, per the owner's 22-23 Oct 2026 link table (with ?wi= back-tab tag).
 function withWi(url, slug) {
   return url + (url.includes('?') ? '&' : '?') + 'wi=' + slug
 }
@@ -339,167 +391,46 @@ const whyCardLinks = computed(() => [
   withWi(props.faqLinks.technology || '/faq/general', 'technological-advantage'),
   withWi(props.faqLinks.guarantee || '/faq/general', 'better-exit-strategies'),
 ])
+
+// Scroll-reveal: sections fade up as they enter the viewport.
+let io
+onMounted(() => {
+  const els = document.querySelectorAll('.landing [data-reveal]')
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach(el => el.classList.add('is-in')); return
+  }
+  io = new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target) } })
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' })
+  els.forEach(el => io.observe(el))
+})
+onBeforeUnmount(() => io?.disconnect())
 </script>
 
 <style scoped>
-.landing { background: #0a0a0a; min-height: 100vh; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+@reference "../../css/app.css";
 
-/* Nav */
-.nav { background: #0a0a0a; border-bottom: 1px solid #1e1e1e; position: sticky; top: 0; z-index: 20; }
-.nav-inner { max-width: 1280px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 20px; }
-.brand { display: flex; align-items: center; gap: 10px; cursor: pointer; flex-shrink: 0; }
-.brand-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
-.brand-name { font-size: 15px; font-weight: 900; color: #fff; white-space: nowrap; }
-.brand-name em { font-style: normal; color: #00f5d4; }
-.nav-links { display: flex; align-items: center; gap: 18px; }
-.nav-links.right { flex: 1; justify-content: flex-end; }
-.nav-link { font-size: 12.5px; color: #aaa; cursor: pointer; white-space: nowrap; }
-.nav-link:hover { color: #00f5d4; }
-.nav-link.inert { color: #444; cursor: default; }
-.nav-link.inert:hover { color: #444; }
-.nav-dropdown { position: relative; }
-.nav-dropdown.center { display: flex; justify-content: center; }
-.nav-dropdown-menu { display: none; position: absolute; top: 100%; left: 0; background: #111; border: 1px solid #1e1e1e; border-radius: 8px; padding: 6px; min-width: 150px; flex-direction: column; z-index: 10; }
-.nav-dropdown:hover .nav-dropdown-menu { display: flex; }
-.nav-dropdown-menu a { font-size: 12px; color: #aaa; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
-.nav-dropdown-menu a:hover { background: #1a1a1a; color: #00f5d4; }
-.nav-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
-.btn-nav-cta { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 9px 16px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; }
+.landing { font-family: var(--font); }
 
-/* Hero */
-.hero { position: relative; background-size: cover; background-position: center; min-height: 420px; display: flex; align-items: center; }
-.hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,10,10,.92) 10%, rgba(10,10,10,.45) 50%, rgba(10,10,10,.8) 100%); }
-.hero-inner { position: relative; max-width: 1280px; margin: 0 auto; padding: 60px 20px; width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; flex-wrap: wrap; }
-/* Item 1, 23 Oct 2026: reduced so "Grow Togetherr in Real Estate" fits one line at desktop
-   widths instead of wrapping to two -- a wider text column (not forced nowrap, so it still
-   wraps gracefully rather than overflowing at narrow/mobile widths) plus a smaller size. */
-.hero-headline { font-size: 27px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 24px; }
-.hero-text { max-width: 620px; }
-.hero-headline em { font-style: normal; color: #00f5d4; }
-.hero-right { text-align: right; max-width: 480px; }
-.hero-tagline { font-size: 13.3px; font-weight: 700; color: #fff; margin-bottom: 16px; text-transform: uppercase; letter-spacing: .03em; }
-.hero-right-ctas { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-.btn-hero-primary { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 20px; padding: 12px 24px; font-size: 13px; font-weight: 900; cursor: pointer; }
+.eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-teal-700; }
+.h2 { @apply mt-4 text-3xl font-semibold leading-tight tracking-tight text-[#0b1f33] sm:text-4xl lg:text-[2.75rem]; }
 
-/* Shared section title */
-.section-title { font-size: 26px; font-weight: 900; margin-bottom: 36px; text-align: center; }
-.section-title em { font-style: normal; color: #00f5d4; }
+.btn-dark { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-[#0b1f33] px-7 py-3.5 text-[15px] font-semibold text-white transition hover:bg-teal-800; }
+.btn-ghost { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-semibold text-[#0b1f33] ring-1 ring-slate-300 transition hover:ring-[#0b1f33]; }
+.btn-light { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-[#0b1f33] transition hover:bg-teal-50; }
+.btn-outline-light { @apply inline-flex border-0 bg-transparent cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold text-white ring-1 ring-white/40 transition hover:bg-white/10; }
+.btn-link { @apply inline-flex border-0 bg-transparent p-0 text-[15px] cursor-pointer items-center gap-1 font-semibold text-teal-700 underline-offset-4 hover:underline; }
 
-/* Why section */
-.why { padding: 70px 20px; }
-.why-inner { max-width: 1100px; margin: 0 auto; text-align: center; }
-.why-title { font-size: 26px; font-weight: 900; margin-bottom: 36px; }
-.why-title em { font-style: normal; color: #00f5d4; }
-.why-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 36px; }
-.why-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 24px 18px; text-align: left; display: flex; flex-direction: column; }
-.why-icon { font-size: 30px; margin-bottom: 14px; }
-.why-card-title { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 8px; }
-.why-card-text { font-size: 12.5px; color: #999; line-height: 1.6; flex: 1; }
-.why-learn-more { display: inline-block; margin-top: 14px; font-size: 11.5px; font-weight: 700; color: #00f5d4; cursor: pointer; }
-.why-learn-more:hover { text-decoration: underline; }
-.why-learn-more.inert { color: #444; cursor: default; }
-.why-learn-more.inert:hover { text-decoration: none; }
-.btn-join { background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 10px; padding: 12px 32px; font-size: 14px; font-weight: 800; cursor: pointer; display: block; margin: 0 auto; }
+.prop-card { @apply cursor-pointer overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10; }
 
-/* Explore */
-.explore { padding: 60px 20px; background: #0d0d0d; }
-.explore-inner { max-width: 1000px; margin: 0 auto; text-align: center; }
-.explore-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-.explore-item { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.explore-circle { width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #113330, #0a0a0a); border: 2px solid #00f5d4; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 13px; font-weight: 700; color: #fff; }
-.explore-circle.inert { border-color: #333; color: #555; }
-.btn-explore { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 10px 20px; font-size: 12px; font-weight: 800; cursor: pointer; }
-.btn-explore.inert { background: #1a1a1a; color: #555; cursor: default; }
+/* hover / focus dropdown (services) */
+.menu { @apply invisible absolute left-0 z-30 flex min-w-52 flex-col rounded-2xl bg-white p-2 text-left opacity-0 shadow-xl ring-1 ring-slate-900/10 transition; }
+.group:hover > .menu, .group:focus-within > .menu,
+.relative:hover > .menu, .relative:focus-within > .menu { @apply visible opacity-100; }
+.menu a { @apply cursor-pointer rounded-xl px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-[#0b1f33]; }
 
-/* Seven steps -- deck itself is StepsToGrowDeck.vue (own scoped styles); this page owns the
-   heading bar above it (carries the real #seven-steps anchor) and the Join Us row below. */
-.props-inner { max-width: 1200px; margin: 0 auto; text-align: center; }
-.steps-heading-section { padding: 60px 20px 0; }
-.steps-join-row { text-align: center; padding: 0 20px 60px; }
-
-/* Property cards */
-.props-section { padding: 60px 20px; }
-.props-section.alt { background: #0d0d0d; }
-.props-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
-/* Featured Properties -- 4 verticals, one real property per column (22 Oct 2026). */
-.verticals-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
-.vertical-col { display: flex; flex-direction: column; }
-.vertical-heading { font-size: 13px; font-weight: 800; color: #00f5d4; text-align: center; margin-bottom: 12px; text-transform: uppercase; letter-spacing: .04em; }
-.prop-card-empty { background: #111; border: 1px dashed #333; border-radius: 14px; padding: 40px 14px; text-align: center; font-size: 11.5px; color: #555; }
-.prop-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
-.prop-card:hover { border-color: #00f5d4; }
-.prop-photo { position: relative; height: 180px; background: #1a1a1a; display: flex; align-items: center; justify-content: center; font-size: 56px; }
-.prop-badge { position: absolute; top: 10px; left: 10px; background: rgba(0,245,212,.15); color: #00f5d4; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 10px; text-transform: capitalize; }
-.prop-body { padding: 12px 14px 14px; }
-.prop-loc { font-size: 13px; font-weight: 700; color: #fff; }
-.prop-price { font-size: 14px; font-weight: 800; color: #00f5d4; margin-top: 4px; }
-.prop-status { font-size: 11px; color: #999; margin-top: 4px; }
-.prop-rating { font-size: 11px; color: #f59e0b; margin-top: 4px; }
-.btn-view-all { display: block; margin: 0 auto; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 8px; padding: 10px 24px; font-size: 12px; font-weight: 700; cursor: pointer; }
-
-/* Different section */
-.different { padding: 60px 20px; }
-.different-inner { max-width: 1100px; margin: 0 auto; text-align: center; }
-.different-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 28px; }
-.different-ctas { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
-
-/* Income/Growth/Services row */
-.igs-section { padding: 50px 20px; background: #0d0d0d; }
-.igs-grid { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.igs-box { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 24px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; justify-content: space-between; }
-.igs-title { font-size: 14px; font-weight: 800; color: #fff; }
-
-/* Testimonials */
-.testimonials { padding: 60px 20px; background: #0a0a0a; text-align: center; }
-.testimonial-placeholder { max-width: 560px; margin: 0 auto 28px; font-size: 13px; color: #777; line-height: 1.7; text-align: center; border: 1px dashed #333; border-radius: 12px; padding: 22px; }
-.testimonial-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-bottom: 28px; text-align: left; }
-.testimonial-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 18px; width: 340px; flex: 0 0 340px; }
-.t-row { margin-bottom: 10px; }
-.t-identity { display: flex; align-items: center; gap: 10px; }
-.t-avatar { width: 38px; height: 38px; border-radius: 50%; background: rgba(0,245,212,.12); color: #00f5d4; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; flex-shrink: 0; }
-.t-name { font-size: 13px; font-weight: 700; color: #fff; }
-.t-loc { font-size: 11px; color: #777; }
-.t-stars { color: #f59e0b; font-size: 13px; }
-.t-heading { font-size: 13px; font-weight: 800; color: #00f5d4; }
-.t-text { font-size: 12px; color: #999; line-height: 1.6; max-height: 60px; overflow: hidden; }
-.t-text.expanded { max-height: none; }
-.t-continue { font-size: 11px; color: #00f5d4; cursor: pointer; font-weight: 700; }
-
-/* Cities strip */
-.cities-strip { max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; font-size: 12px; color: #666; text-align: center; }
-
-@media (max-width: 860px) {
-  .why-grid, .different-grid { grid-template-columns: repeat(2, 1fr); }
-  .props-row, .igs-grid, .verticals-row { grid-template-columns: repeat(2, 1fr); }
-  .explore-grid { grid-template-columns: 1fr; gap: 20px; }
-  .hero-inner { justify-content: center; text-align: center; }
-  .hero-right { text-align: center; margin: 0 auto; }
-  .hero-right-ctas { justify-content: center; }
-}
-@media (max-width: 720px) {
-  /* Found 27 Oct 2026, owner's own report: the nav's tabs (Create Your Growth
-     Story/Services/More/About Us/What Is Unique/FAQ) were hidden entirely at phone
-     widths (display:none) -- only the logo and Login/Get Started remained, so most
-     of the nav was simply unreachable on mobile. Fixed: instead of hiding, each
-     nav-links group becomes its own horizontally swipeable strip (same hidden-
-     scrollbar pattern already used for the admin nav bars elsewhere in this app). */
-  .nav-inner { flex-wrap: wrap; row-gap: 10px; }
-  .nav-links, .nav-links.right {
-    display: flex;
-    flex: 1 1 100%;
-    justify-content: flex-start;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .nav-links::-webkit-scrollbar, .nav-links.right::-webkit-scrollbar { display: none; }
-  .nav-links .btn-nav-cta, .nav-links .nav-link, .nav-links .nav-dropdown { flex-shrink: 0; }
-  .hero-headline { font-size: 25px; }
-  .hero { min-height: 360px; }
-}
-@media (max-width: 480px) {
-  .why-grid, .different-grid, .props-row, .igs-grid, .verticals-row { grid-template-columns: 1fr; }
-  .testimonial-card { width: 100%; flex-basis: 100%; }
-  .brand-name { font-size: 13px; }
-}
+/* scroll reveal */
+[data-reveal] { opacity: 0; translate: 0 24px; transition: opacity .7s ease, translate .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+[data-reveal].is-in { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; translate: none; transition: none; } }
 </style>

@@ -31,6 +31,8 @@ use Inertia\Inertia;
 // Inertia::render.
 Route::get('/', [\App\Http\Controllers\LandingController::class, 'index'])->name('home');
 Route::get('/about-us', [\App\Http\Controllers\LandingController::class, 'aboutUs'])->name('about-us');
+Route::get('/contact', [\App\Http\Controllers\ContactController::class, 'show'])->name('contact');
+Route::post('/contact', [\App\Http\Controllers\ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 Route::get('/login', fn() => Inertia::render('Register'))->name('login');
 Route::get('/register', fn() => Inertia::render('Register'))->name('register');
 Route::post('/register', [RegisterController::class, 'store'])->name('register.store');

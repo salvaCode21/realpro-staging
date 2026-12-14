@@ -11,7 +11,7 @@
 
       <!-- 25 Nov 2026 -- the 3-day wait before KR2 actually triggers: nothing to revise yet. -->
       <div v-if="kr2Pending" class="intro-card">
-        <div class="intro-icon">⏳</div>
+        <div class="intro-icon"><i class="bi bi-hourglass-split"></i></div>
         <div class="intro-text">
           The group's self-correction window has closed. KR2 — the next real round of guidance —
           begins automatically on {{ kr2WaitDeadline ? new Date(kr2WaitDeadline).toLocaleString() : 'soon' }},
@@ -36,7 +36,7 @@
 
       <!-- Intro -->
       <div v-if="!kr2Pending" class="intro-card">
-        <div class="intro-icon">⏱</div>
+        <div class="intro-icon"><i class="bi bi-stopwatch"></i></div>
         <div class="intro-text">
           No AI has weighed in yet. No admin has nudged you. This is purely your own moment —
           does your KR1 vote still represent your best thinking, given what you now know about the group?
@@ -51,7 +51,7 @@
         <div class="q-top">
           <span class="q-code">{{ q.code }}</span>
           <span class="q-label">{{ q.label }}</span>
-          <span class="spread-badge">⚠ Spread</span>
+          <span class="spread-badge"><i class="bi bi-exclamation-triangle"></i> Spread</span>
         </div>
 
         <div class="vote-compare">
@@ -79,7 +79,7 @@
             <div class="opt-row-name">{{ opt.display_name }}</div>
             <div v-if="opt.id === q.my_vote_id" class="opt-tag your-tag">← your vote</div>
             <div v-if="opt.id === q.majority_option_id" class="opt-tag maj-tag">← majority</div>
-            <div v-if="opt.is_anchor" class="opt-tag anchor-tag">★ anchor</div>
+            <div v-if="opt.is_anchor" class="opt-tag anchor-tag"><i class="bi bi-star-fill"></i> anchor</div>
           </div>
         </div>
 
@@ -90,7 +90,7 @@
 
       <!-- No spread message -->
       <div v-if="spreadQuestions.length === 0" class="no-spread">
-        <div class="no-spread-icon">🎉</div>
+        <div class="no-spread-icon"><i class="bi bi-check2-circle"></i></div>
         <div class="no-spread-title">All questions aligned!</div>
         <div class="no-spread-sub">Your group reached consensus in KR1. No revisions needed.</div>
       </div>
@@ -209,19 +209,19 @@ function holdAll() {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.07), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.07), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
 .hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.hdr-title { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: -.02em; }
-.hdr-title em { font-style: normal; color: #00f5d4; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.hdr-title { font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: -.02em; }
+.hdr-title em { font-style: normal; color: var(--primary-text); }
 
 .timer-card {
-  background: #0a0a0a;
-  border: 1px solid #1e1e1e;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 20px;
   text-align: center;
@@ -229,16 +229,16 @@ function holdAll() {
 }
 .timer-display {
   font-size: 42px;
-  font-weight: 900;
-  color: #00f5d4;
+  font-weight: 700;
+  color: var(--primary-text);
   font-family: monospace;
   letter-spacing: .05em;
   margin-bottom: 6px;
 }
-.timer-label { font-size: 11px; color: #aaa; margin-bottom: 10px; }
+.timer-label { font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
 .timer-bar-wrap {
   height: 4px;
-  background: #1a1a1a;
+  background: var(--surface);
   border-radius: 2px;
   overflow: hidden;
   margin-bottom: 8px;
@@ -246,14 +246,14 @@ function holdAll() {
 .timer-bar-fill {
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #00f5d4, #f59e0b);
+  background: linear-gradient(90deg, var(--primary), var(--warning));
   transition: width 1s linear;
 }
-.timer-note { font-size: 10px; color: #888; }
+.timer-note { font-size: 12px; color: var(--muted); }
 
 .intro-card {
-  background: rgba(0,245,212,.06);
-  border: 1px solid rgba(0,245,212,.15);
+  background: rgba(15,118,110,0.06);
+  border: 1px solid rgba(15,118,110,0.35);
   border-radius: 12px;
   padding: 14px;
   display: flex;
@@ -262,99 +262,99 @@ function holdAll() {
   margin-bottom: 16px;
 }
 .intro-icon { font-size: 24px; flex-shrink: 0; }
-.intro-text { font-size: 12px; color: #888; line-height: 1.6; }
+.intro-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
 .section-label {
-  font-size: 9px; font-weight: 700; color: #888;
+  font-size: 12px; font-weight: 700; color: var(--muted);
   letter-spacing: .1em; margin-bottom: 10px;
 }
 
 .q-card {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 12px;
 }
 .q-top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .q-code {
-  font-size: 10px; font-weight: 700; color: #00f5d4;
-  background: rgba(0,245,212,.1); padding: 2px 7px; border-radius: 4px; font-family: monospace;
+  font-size: 12px; font-weight: 700; color: var(--primary-text);
+  background: rgba(15,118,110,0.1); padding: 2px 7px; border-radius: 4px; font-family: monospace;
 }
-.q-label { font-size: 13px; font-weight: 700; color: #fff; flex: 1; }
+.q-label { font-size: 14px; font-weight: 700; color: var(--text); flex: 1; }
 .spread-badge {
-  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
-  background: rgba(245,158,11,.1); color: #f59e0b;
+  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+  background: rgba(180,83,9,0.1); color: var(--warning);
 }
 
 .vote-compare {
   display: flex; align-items: center; gap: 10px;
-  background: #0a0a0a; border-radius: 8px; padding: 10px 12px;
+  background: var(--bg); border-radius: 8px; padding: 10px 12px;
   margin-bottom: 12px; flex-wrap: wrap;
 }
 .vc-item { flex: 1; min-width: 100px; }
-.vc-lbl { font-size: 9px; color: #aaa; margin-bottom: 3px; font-weight: 700; letter-spacing: .06em; }
-.vc-val { font-size: 12px; color: #fff; font-weight: 600; }
-.vc-item.yours .vc-val { color: #2563eb; }
-.vc-item.majority .vc-val { color: #00f5d4; }
-.vc-arrow { color: #888; font-size: 16px; flex-shrink: 0; }
+.vc-lbl { font-size: 12px; color: var(--text-2); margin-bottom: 3px; font-weight: 700; letter-spacing: .06em; }
+.vc-val { font-size: 13px; color: var(--text); font-weight: 600; }
+.vc-item.yours .vc-val { color: var(--info); }
+.vc-item.majority .vc-val { color: var(--primary-text); }
+.vc-arrow { color: var(--muted); font-size: 16px; flex-shrink: 0; }
 
 .options-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .opt-row {
   display: flex; align-items: center; gap: 10px;
-  background: #0a0a0a; border: 1px solid #1a1a1a;
+  background: var(--bg); border: 1px solid var(--border);
   border-radius: 8px; padding: 10px 12px; cursor: pointer;
   transition: border-color .15s;
 }
-.opt-row:hover { border-color: #888; }
-.opt-row.selected { border-color: #00f5d4; background: rgba(0,245,212,.06); }
-.opt-row.current { border-color: #2563eb; background: rgba(37,99,235,.06); }
-.opt-row.anchor { border-color: #1a3330; }
+.opt-row:hover { border-color: var(--border-strong); }
+.opt-row.selected { border-color: var(--primary); background: rgba(15,118,110,0.06); }
+.opt-row.current { border-color: var(--info); background: rgba(29,78,216,0.06); }
+.opt-row.anchor { border-color: var(--primary); }
 .opt-row-code {
-  font-size: 10px; font-weight: 900; color: #aaa;
+  font-size: 12px; font-weight: 700; color: var(--text-2);
   font-family: monospace; width: 18px; flex-shrink: 0;
 }
-.opt-row.selected .opt-row-code { color: #00f5d4; }
-.opt-row.current .opt-row-code { color: #2563eb; }
-.opt-row-name { font-size: 12px; color: #888; flex: 1; }
-.opt-row.selected .opt-row-name { color: #fff; }
+.opt-row.selected .opt-row-code { color: var(--primary-text); }
+.opt-row.current .opt-row-code { color: var(--info); }
+.opt-row-name { font-size: 13px; color: var(--muted); flex: 1; }
+.opt-row.selected .opt-row-name { color: var(--text); }
 .opt-tag {
-  font-size: 9px; font-weight: 700; padding: 1px 6px;
+  font-size: 12px; font-weight: 700; padding: 1px 6px;
   border-radius: 4px; flex-shrink: 0;
 }
-.your-tag { background: rgba(37,99,235,.15); color: #60a5fa; }
-.maj-tag { background: rgba(0,245,212,.1); color: #00f5d4; }
-.anchor-tag { background: rgba(0,245,212,.08); color: #00a898; }
+.your-tag { background: rgba(29,78,216,0.15); color: var(--info); }
+.maj-tag { background: rgba(15,118,110,0.1); color: var(--primary-text); }
+.anchor-tag { background: rgba(15,118,110,0.08); color: var(--primary-text); }
 
 .revision-note {
-  font-size: 11px; color: #00f5d4;
-  background: rgba(0,245,212,.06); border-radius: 6px;
+  font-size: 13px; color: var(--primary-text);
+  background: rgba(15,118,110,0.06); border-radius: 6px;
   padding: 8px 10px;
 }
 
 .no-spread {
   text-align: center; padding: 30px 20px;
-  background: #111; border: 1px solid #1e1e1e;
+  background: var(--surface); border: 1px solid var(--border);
   border-radius: 12px; margin-bottom: 16px;
 }
 .no-spread-icon { font-size: 32px; margin-bottom: 10px; }
-.no-spread-title { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
-.no-spread-sub { font-size: 12px; color: #aaa; }
+.no-spread-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.no-spread-sub { font-size: 13px; color: var(--text-2); }
 
 .submit-area { margin-top: 8px; }
-.submit-note { font-size: 11px; color: #aaa; margin-bottom: 12px; line-height: 1.5; }
+.submit-note { font-size: 13px; color: var(--text-2); margin-bottom: 12px; line-height: 1.5; }
 .btn-main {
-  width: 100%; background: #00f5d4; color: #0a0a0a;
+  width: 100%; background: var(--primary); color: #fff;
   border: none; border-radius: 10px; padding: 14px;
-  font-size: 14px; font-weight: 900; cursor: pointer; margin-bottom: 10px;
+  font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 10px;
 }
 .btn-main:disabled { opacity: .4; cursor: not-allowed; }
 .btn-hold {
   width: 100%; background: transparent;
-  border: 1px solid #1e1e1e; color: #aaa;
+  border: 1px solid var(--border); color: var(--text-2);
   border-radius: 10px; padding: 12px;
-  font-size: 13px; font-weight: 700; cursor: pointer;
+  font-size: 14px; font-weight: 700; cursor: pointer;
 }
-.btn-hold:hover { border-color: #888; color: #666; }
+.btn-hold:hover { border-color: var(--border-strong); color: var(--subtle); }
 .btn-hold:disabled { opacity: .4; cursor: not-allowed; }
 </style>

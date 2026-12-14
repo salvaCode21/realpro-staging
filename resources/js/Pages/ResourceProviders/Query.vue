@@ -56,14 +56,14 @@ function submit() {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .hdr { margin-bottom:16px; }
-.back { font-size:12px; color:#444; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.form-card { background:#111; border:1px solid #1e1e1e; border-radius:16px; padding:24px; max-width:460px; margin:0 auto; }
-.form-hdr { font-size:18px; font-weight:900; color:#fff; }
-.form-sub { font-size:12px; color:#00f5d4; margin-top:4px; margin-bottom:18px; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:10px; outline:none; box-sizing:border-box; font-family:inherit; }
-.input:focus { border-color:#00f5d4; }
-.btn-submit { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:13px; font-size:14px; font-weight:900; cursor:pointer; margin-top:6px; }
+.back { font-size:13px; color:var(--subtle); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.form-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; max-width:460px; margin:0 auto; }
+.form-hdr { font-size:18px; font-weight: 700; color:var(--text); }
+.form-sub { font-size:13px; color:var(--primary-text); margin-top:4px; margin-bottom:18px; }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:14px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:14px; margin-bottom:10px; outline:none; box-sizing:border-box; font-family: var(--font); }
+.input:focus { border-color:var(--primary); }
+.btn-submit { width:100%; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:13px; font-size:15px; font-weight: 700; cursor:pointer; margin-top:6px; }
 .btn-submit:disabled { opacity:.6; cursor:default; }
 </style>

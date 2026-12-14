@@ -6,26 +6,6 @@
         <div class="admin-title">Property <em>Interests</em></div>
       </div>
 
-      <div class="admin-nav">
-        <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn active">Interests</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Property Links</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
@@ -102,33 +82,33 @@ function approveProportionately(propertyId) {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .admin-hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.admin-title { font-size: 20px; font-weight: 900; color: #fff; flex: 1; }
-.admin-title em { font-style: normal; color: #00f5d4; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.admin-title { font-size: 20px; font-weight: 700; color: var(--text); flex: 1; }
+.admin-title em { font-style: normal; color: var(--primary-text); }
 .admin-nav { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
 .admin-nav::-webkit-scrollbar { display: none; }
-.nav-btn { flex-shrink: 0; background: #111; border: 1px solid #1e1e1e; color: #aaa; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; }
-.nav-btn.active { background: rgba(0,245,212,.1); border-color: #00f5d4; color: #00f5d4; }
-.flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
-.section-label { font-size: 9px; font-weight: 700; color: #888; letter-spacing: .1em; margin-bottom: 10px; }
+.nav-btn { flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.nav-btn.active { background: rgba(15,118,110,0.1); border-color: var(--primary); color: var(--primary-text); }
+.flash { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-text); margin-bottom: 16px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .1em; margin-bottom: 10px; }
 .list { display: flex; flex-direction: column; gap: 10px; }
-.row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; }
+.row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .row-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
-.user { font-size: 13px; font-weight: 700; color: #fff; }
-.phone { font-size: 11px; color: #888; font-weight: 400; margin-left: 6px; }
-.pct { font-size: 16px; font-weight: 900; color: #00f5d4; }
-.property { font-size: 12px; color: #aaa; }
-.address { font-size: 11px; color: #666; margin-bottom: 6px; }
-.group-note { font-size: 11px; color: #888; margin-bottom: 10px; }
-.group-note .new-group { color: #f59e0b; }
+.user { font-size: 14px; font-weight: 700; color: var(--text); }
+.phone { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.pct { font-size: 16px; font-weight: 700; color: var(--primary-text); }
+.property { font-size: 13px; color: var(--text-2); }
+.address { font-size: 13px; color: var(--subtle); margin-bottom: 6px; }
+.group-note { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.group-note .new-group { color: var(--warning); }
 .actions { display: flex; gap: 8px; }
-.btn-approve { flex: 1; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 900; cursor: pointer; }
-.btn-reject { flex: 1; background: transparent; border: 1px solid #ef4444; color: #ef4444; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-approve { flex: 1; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-reject { flex: 1; background: transparent; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .btn-approve:disabled, .btn-reject:disabled { opacity: .4; cursor: not-allowed; }
-.empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.empty-state { text-align: center; padding: 40px; font-size: 14px; color: var(--subtle); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .prop-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-.multi-banner { background: rgba(0,245,212,.06); border: 1px solid rgba(0,245,212,.25); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #9ad; }
-.btn-pro { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 8px 12px; font-size: 11px; font-weight: 900; cursor: pointer; align-self: flex-start; }
+.multi-banner { background: rgba(15,118,110,0.06); border: 1px solid rgba(15,118,110,0.35); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--info); }
+.btn-pro { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; cursor: pointer; align-self: flex-start; }
 .btn-pro:disabled { opacity: .4; cursor: not-allowed; }
 </style>

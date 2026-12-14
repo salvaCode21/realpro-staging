@@ -2,6 +2,9 @@ import { createApp, h } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
 import { registerSW } from 'virtual:pwa-register'
+import 'bootstrap-icons/font/bootstrap-icons.css'
+import '../css/design.css'
+import '../css/app.css'
 
 registerSW({ immediate: true })
 
@@ -17,6 +20,6 @@ createInertiaApp({
             .mount(el)
     },
     progress: {
-        color: '#00f5d4',
+        color: '#0f766e',
     },
 })

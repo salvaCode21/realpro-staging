@@ -92,36 +92,36 @@ function markComplete(actionId, memberId) {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 16px; font-weight: 900; color: #fff; flex: 1; }
-.flash { background: rgba(0,245,212,.1); color: #00f5d4; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
-.summary { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; font-size: 12px; color: #ccc; margin-bottom: 16px; line-height: 1.6; }
-.summary strong { color: #00f5d4; }
-.section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 8px; }
-.hint { font-size: 12px; color: #666; margin: 0 0 10px; line-height: 1.5; }
-.member-row-view { background: #111; border: 1px solid #1e1e1e; border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 13px; color: #fff; }
-.lead-tag { font-size: 10px; color: #00f5d4; margin-left: 6px; }
-.sub { font-size: 11px; color: #888; margin-top: 4px; }
-.sub .ok { color: #00f5d4; }
-.sub .warn { color: #f59e0b; }
+.back { font-size: 13px; color: var(--subtle); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 16px; font-weight: 700; color: var(--text); flex: 1; }
+.flash { background: rgba(15,118,110,0.1); color: var(--primary-text); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+.summary { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 13px; color: var(--text-2); margin-bottom: 16px; line-height: 1.6; }
+.summary strong { color: var(--primary-text); }
+.section-label { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin: 18px 0 8px; }
+.hint { font-size: 13px; color: var(--subtle); margin: 0 0 10px; line-height: 1.5; }
+.member-row-view { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 14px; color: var(--text); }
+.lead-tag { font-size: 12px; color: var(--primary-text); margin-left: 6px; }
+.sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.sub .ok { color: var(--primary-text); }
+.sub .warn { color: var(--warning); }
 .complete-row { display: flex; gap: 6px; margin-top: 8px; }
-.input { background: #0a0a0a; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 9px 10px; font-size: 12px; outline: none; box-sizing: border-box; font-family: inherit; width: 100%; margin-bottom: 8px; }
+.input { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 10px; font-size: 13px; outline: none; box-sizing: border-box; font-family: var(--font); width: 100%; margin-bottom: 8px; }
 .input.pct { max-width: 90px; }
-.input:focus { border-color: #00f5d4; }
-.btn-add { background: transparent; border: 1px dashed #1e1e1e; color: #00f5d4; border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; width: 100%; margin: 6px 0 16px; }
-.btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 12px; font-size: 13px; font-weight: 900; cursor: pointer; margin: 6px 0 16px; }
+.input:focus { border-color: var(--primary); }
+.btn-add { background: transparent; border: 1px dashed var(--border); color: var(--primary-text); border-radius: 8px; padding: 8px; font-size: 13px; cursor: pointer; width: 100%; margin: 6px 0 16px; }
+.btn-main { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; margin: 6px 0 16px; }
 .btn-main:disabled { opacity: .4; cursor: not-allowed; }
-.btn-outline { background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 8px; padding: 7px 10px; font-size: 11px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
-.btn-outline.small { padding: 4px 8px; font-size: 10px; }
-.action-row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+.btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+.btn-outline.small { padding: 4px 8px; font-size: 12px; }
+.action-row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
 .row-top { display: flex; justify-content: space-between; align-items: baseline; }
-.name { font-size: 13px; font-weight: 700; color: #fff; text-transform: capitalize; }
-.status-badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
-.status-badge.in_progress { background: rgba(0,245,212,.1); color: #00f5d4; }
-.status-badge.warned { background: rgba(245,158,11,.1); color: #f59e0b; }
-.status-badge.eliminated { background: rgba(239,68,68,.1); color: #ef4444; }
-.status-badge.completed { background: rgba(34,197,94,.1); color: #22c55e; }
-.member-status-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #ccc; margin-top: 8px; }
-.member-status-row .ok { color: #00f5d4; font-size: 11px; }
+.name { font-size: 14px; font-weight: 700; color: var(--text); text-transform: capitalize; }
+.status-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+.status-badge.in_progress { background: rgba(15,118,110,0.1); color: var(--primary-text); }
+.status-badge.warned { background: rgba(180,83,9,0.1); color: var(--warning); }
+.status-badge.eliminated { background: rgba(185,28,28,0.1); color: var(--danger); }
+.status-badge.completed { background: rgba(21,128,61,0.1); color: var(--success); }
+.member-status-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-2); margin-top: 8px; }
+.member-status-row .ok { color: var(--primary-text); font-size: 13px; }
 </style>

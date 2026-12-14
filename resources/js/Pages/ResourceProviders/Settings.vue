@@ -36,16 +36,16 @@ function confirmDelete() {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .hdr { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
-.back { font-size:12px; color:#444; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.title { font-size:16px; font-weight:900; color:#fff; flex:1; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.section-label { font-size:9px; font-weight:700; color:#444; letter-spacing:.1em; margin:18px 0 8px; }
-.danger-label { color:#ef4444; }
-.block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family:inherit; }
-.input:focus { border-color:#00f5d4; }
-.btn-outline { background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:10px 16px; font-size:12px; font-weight:700; cursor:pointer; }
-.danger-note { font-size:12px; color:#aaa; margin-bottom:12px; }
-.btn-danger { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:8px; padding:10px 16px; font-size:12px; font-weight:700; cursor:pointer; }
+.back { font-size:13px; color:var(--subtle); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.title { font-size:16px; font-weight: 700; color:var(--text); flex:1; }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
+.section-label { font-size:12px; font-weight:700; color:var(--subtle); letter-spacing:.1em; margin:18px 0 8px; }
+.danger-label { color:var(--danger); }
+.block { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:14px; margin-bottom:8px; outline:none; box-sizing:border-box; font-family: var(--font); }
+.input:focus { border-color:var(--primary); }
+.btn-outline { background:transparent; border:1px solid var(--primary); color:var(--primary-text); border-radius:8px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer; }
+.danger-note { font-size:13px; color:var(--text-2); margin-bottom:12px; }
+.btn-danger { background:rgba(185,28,28,0.1); border:1px solid var(--danger); color:var(--danger); border-radius:8px; padding:10px 16px; font-size:13px; font-weight:700; cursor:pointer; }
 </style>

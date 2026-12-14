@@ -10,7 +10,7 @@
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
       <div class="status-card">
-        <div class="status-icon">📋</div>
+        <div class="status-icon"><i class="bi bi-clipboard-check"></i></div>
         <div class="status-info">
           <div class="status-title">You are on the Reserve List</div>
           <div class="status-sub">
@@ -36,7 +36,7 @@
         </div>
 
         <div v-if="item.anchor_option" class="anchor-note">
-          <span class="anchor-star">★</span>
+          <span class="anchor-star"><i class="bi bi-star-fill"></i></span>
           Anchor position: <strong>{{ item.anchor_option.name }}</strong>
         </div>
 
@@ -52,7 +52,7 @@
 
       <div class="info-strip">
         <div class="info-row">
-          <div class="info-icon">💡</div>
+          <div class="info-icon"><i class="bi bi-lightbulb"></i></div>
           <div class="info-text">
             Being on the Reserve List does not remove you from the group. Your stake is preserved.
             The group's final agreement will reflect the majority consensus on each question.
@@ -91,33 +91,33 @@ function rejoin(questionId) {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 18px; font-weight: 900; color: #fff; flex: 1; }
-.title em { font-style: normal; color: #00f5d4; }
-.badge { font-size: 10px; font-weight: 700; color: #00f5d4; background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.2); border-radius: 6px; padding: 3px 8px; }
-.flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
-.status-card { display: flex; gap: 12px; background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 16px; margin-bottom: 20px; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 18px; font-weight: 700; color: var(--text); flex: 1; }
+.title em { font-style: normal; color: var(--primary-text); }
+.badge { font-size: 12px; font-weight: 700; color: var(--primary-text); background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 6px; padding: 3px 8px; }
+.flash { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-text); margin-bottom: 16px; }
+.status-card { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 20px; }
 .status-icon { font-size: 28px; flex-shrink: 0; }
-.status-title { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 5px; }
-.status-sub { font-size: 12px; color: #888; line-height: 1.6; }
-.section-label { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 10px; }
-.q-card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+.status-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+.status-sub { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 10px; }
+.q-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
 .q-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
-.q-code { font-size: 10px; font-family: monospace; font-weight: 700; color: #00f5d4; background: rgba(0,245,212,.1); border-radius: 4px; padding: 2px 6px; }
-.q-label { font-size: 13px; font-weight: 700; color: #fff; }
-.consensus-box { background: rgba(0,245,212,.05); border: 1px solid rgba(0,245,212,.15); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
-.consensus-label { font-size: 8px; font-weight: 700; color: #00f5d4; letter-spacing: .1em; margin-bottom: 4px; }
-.consensus-val { font-size: 13px; font-weight: 700; color: #fff; }
-.consensus-pct { font-size: 10px; color: #00f5d4; margin-top: 3px; }
-.anchor-note { font-size: 12px; color: #888; margin-bottom: 14px; }
-.anchor-star { color: #00f5d4; margin-right: 4px; }
-.rejoin-block { border-top: 1px solid #1a1a1a; padding-top: 14px; }
-.rejoin-text { font-size: 11px; color: #555; margin-bottom: 10px; line-height: 1.5; }
-.btn-rejoin { width: 100%; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 10px; padding: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.q-code { font-size: 12px; font-family: monospace; font-weight: 700; color: var(--primary-text); background: rgba(15,118,110,0.1); border-radius: 4px; padding: 2px 6px; }
+.q-label { font-size: 14px; font-weight: 700; color: var(--text); }
+.consensus-box { background: rgba(15,118,110,0.05); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+.consensus-label { font-size: 12px; font-weight: 700; color: var(--primary-text); letter-spacing: .1em; margin-bottom: 4px; }
+.consensus-val { font-size: 14px; font-weight: 700; color: var(--text); }
+.consensus-pct { font-size: 12px; color: var(--primary-text); margin-top: 3px; }
+.anchor-note { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+.anchor-star { color: var(--primary-text); margin-right: 4px; }
+.rejoin-block { border-top: 1px solid var(--border); padding-top: 14px; }
+.rejoin-text { font-size: 13px; color: var(--subtle); margin-bottom: 10px; line-height: 1.5; }
+.btn-rejoin { width: 100%; background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 10px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
 .btn-rejoin:disabled { opacity: .4; cursor: not-allowed; }
-.info-strip { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-top: 6px; }
+.info-strip { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 6px; }
 .info-row { display: flex; gap: 10px; }
 .info-icon { font-size: 18px; flex-shrink: 0; }
-.info-text { font-size: 11px; color: #555; line-height: 1.6; }
+.info-text { font-size: 13px; color: var(--subtle); line-height: 1.6; }
 </style>

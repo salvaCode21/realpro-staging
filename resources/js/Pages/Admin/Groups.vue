@@ -10,25 +10,6 @@
       </div>
 
       <!-- Nav -->
-      <div class="admin-nav">
-        <button class="nav-btn active">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <!-- Stats -->
       <div class="stats-grid">
@@ -117,7 +98,7 @@ function formatDate(date) {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.06), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
@@ -129,19 +110,19 @@ function formatDate(date) {
 }
 .admin-title {
   font-size: 22px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.02em;
 }
-.admin-title em { font-style: normal; color: #00f5d4; }
+.admin-title em { font-style: normal; color: var(--primary-text); }
 .admin-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  color: #00f5d4;
-  background: rgba(0,245,212,.1);
+  color: var(--primary-text);
+  background: rgba(15,118,110,0.1);
   padding: 4px 10px;
   border-radius: 20px;
-  border: 1px solid rgba(0,245,212,.2);
+  border: 1px solid rgba(15,118,110,0.35);
 }
 
 .admin-nav {
@@ -151,19 +132,19 @@ function formatDate(date) {
 }
 .nav-btn {
   flex: 1;
-  background: #111;
-  border: 1px solid #1e1e1e;
-  color: #aaa;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
   border-radius: 8px;
   padding: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
 .nav-btn.active {
-  background: rgba(0,245,212,.1);
-  border-color: #00f5d4;
-  color: #00f5d4;
+  background: rgba(15,118,110,0.1);
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 
 .stats-grid {
@@ -173,41 +154,41 @@ function formatDate(date) {
   margin-bottom: 16px;
 }
 .stat-card {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 8px;
   text-align: center;
 }
 .stat-val {
   font-size: 22px;
-  font-weight: 900;
-  color: #00f5d4;
+  font-weight: 700;
+  color: var(--primary-text);
   letter-spacing: -.02em;
 }
 .stat-lbl {
-  font-size: 9px;
-  color: #aaa;
+  font-size: 12px;
+  color: var(--text-2);
   margin-top: 2px;
 }
 
 .btn-create {
   width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
+  background: var(--primary);
+  color: #fff;
   border: none;
   border-radius: 10px;
   padding: 12px;
-  font-size: 13px;
-  font-weight: 900;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
   margin-bottom: 20px;
 }
 
 .section-label {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  color: #888;
+  color: var(--muted);
   letter-spacing: .1em;
   margin-bottom: 10px;
 }
@@ -215,14 +196,14 @@ function formatDate(date) {
 .groups-list { display: flex; flex-direction: column; gap: 10px; }
 
 .group-card {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
   cursor: pointer;
   transition: border-color .2s;
 }
-.group-card:hover { border-color: #333; }
+.group-card:hover { border-color: var(--border); }
 
 .gc-top {
   display: flex;
@@ -231,32 +212,32 @@ function formatDate(date) {
   margin-bottom: 8px;
 }
 .gc-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
 }
 .gc-status {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 10px;
-  background: rgba(0,245,212,.1);
-  color: #00f5d4;
+  background: rgba(15,118,110,0.1);
+  color: var(--primary-text);
   text-transform: capitalize;
 }
-.gc-status.forming { background: rgba(245,158,11,.1); color: #f59e0b; }
-.gc-status.complete { background: rgba(0,245,212,.2); color: #00f5d4; }
+.gc-status.forming { background: rgba(180,83,9,0.1); color: var(--warning); }
+.gc-status.complete { background: rgba(15,118,110,0.2); color: var(--primary-text); }
 
 .gc-meta {
   display: flex;
   gap: 12px;
-  font-size: 11px;
-  color: #aaa;
+  font-size: 13px;
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 .gc-property {
-  font-size: 11px;
-  color: #888;
+  font-size: 13px;
+  color: var(--muted);
   margin-bottom: 8px;
   font-style: italic;
 }
@@ -265,24 +246,24 @@ function formatDate(date) {
   align-items: center;
   gap: 8px;
 }
-.gc-date { font-size: 10px; color: #666; flex: 1; }
+.gc-date { font-size: 12px; color: var(--subtle); flex: 1; }
 .gc-permit-badge {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  color: #f59e0b;
-  background: rgba(245,158,11,.1);
+  color: var(--warning);
+  background: rgba(180,83,9,0.1);
   padding: 2px 6px;
   border-radius: 4px;
 }
-.gc-arrow { font-size: 14px; color: #444; }
+.gc-arrow { font-size: 15px; color: var(--subtle); }
 
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  font-size: 13px;
-  color: #555;
-  background: #111;
-  border: 1px solid #1e1e1e;
+  font-size: 14px;
+  color: var(--subtle);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 </style>

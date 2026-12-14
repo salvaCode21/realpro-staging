@@ -7,7 +7,7 @@
         <a class="back-home" href="/#why">← Back to Home</a>
         <div class="title">Browse <em>Properties</em></div>
         <div v-if="filterLabel" class="filter-chip">{{ filterLabel }}
-          <a class="clear-filter" @click="router.visit('/properties')">✕ Clear</a>
+          <a class="clear-filter" @click="router.visit('/properties')"><i class="bi bi-x-lg"></i> Clear</a>
         </div>
       </div>
 
@@ -19,7 +19,7 @@
           <button class="filter-btn" @click="toggleDd('location')">
             <span class="fb-label">Location</span>
             <span class="fb-value" v-if="selectedCities.length">{{ selectedCities.join(', ') }}</span>
-            <span class="fb-arrow">▾</span>
+            <span class="fb-arrow"><i class="bi bi-chevron-down"></i></span>
           </button>
           <div v-if="openDd === 'location'" class="dd-panel">
             <label class="check-row"><input type="checkbox" :checked="selectedCities.length === 0" @change="selectedCities = []" /> All Location</label>
@@ -36,7 +36,7 @@
         <div class="filter-dd" :class="{ open: openDd === 'type' }">
           <button class="filter-btn" @click="toggleDd('type')">
             <span class="fb-label">Property Type</span>
-            <span class="fb-arrow">▾</span>
+            <span class="fb-arrow"><i class="bi bi-chevron-down"></i></span>
           </button>
           <div v-if="openDd === 'type'" class="dd-panel">
             <label class="check-row"><input type="checkbox" :checked="selectedTypes.length === 0" @change="selectedTypes = []" /> All</label>
@@ -53,7 +53,7 @@
         <div class="filter-dd" :class="{ open: openDd === 'price' }">
           <button class="filter-btn" @click="toggleDd('price')">
             <span class="fb-label">Filter by price</span>
-            <span class="fb-arrow">▾</span>
+            <span class="fb-arrow"><i class="bi bi-chevron-down"></i></span>
           </button>
           <div v-if="openDd === 'price'" class="dd-panel price-panel">
             <div class="price-range">₹{{ priceMin }}L — ₹{{ priceMax >= 1000 ? '1Cr+' : priceMax + 'L' }}</div>
@@ -69,7 +69,7 @@
         <div class="filter-dd" :class="{ open: openDd === 'more' }">
           <button class="filter-btn" @click="toggleDd('more')">
             <span class="fb-label">More</span>
-            <span class="fb-arrow">▾</span>
+            <span class="fb-arrow"><i class="bi bi-chevron-down"></i></span>
           </button>
           <!-- Single-select quick filters, added 23 Oct 2026 per the owner's own spec. -->
           <div v-if="openDd === 'more'" class="dd-panel more-panel">
@@ -92,8 +92,8 @@
           <option value="rent">Rent</option>
         </select>
         <div class="view-toggle">
-          <button :class="['view-btn', { active: view === 'grid' }]" @click="view = 'grid'">▦</button>
-          <button :class="['view-btn', { active: view === 'list' }]" @click="view = 'list'">☰</button>
+          <button :class="['view-btn', { active: view === 'grid' }]" @click="view = 'grid'"><i class="bi bi-grid-3x3-gap"></i></button>
+          <button :class="['view-btn', { active: view === 'list' }]" @click="view = 'list'"><i class="bi bi-list-ul"></i></button>
         </div>
       </div>
 
@@ -103,7 +103,7 @@
             <div class="badge">{{ typeLabel(p.property_type) }}</div>
             <!-- Visual only, no backing wishlist table/persistence -- not a real feature,
                  just matching the reference's own card layout. -->
-            <div class="heart" @click.stop>♡</div>
+            <div class="heart" @click.stop><i class="bi bi-heart"></i></div>
             <div class="overlay-label">{{ p.property_sub_type || typeLabel(p.property_type) }}<span v-if="p.area_sqft"> / {{ p.area_sqft }} Sqft</span></div>
           </div>
           <div class="body">
@@ -113,7 +113,7 @@
             </div>
             <div class="status-row"><strong>Status:</strong> {{ p.status_label }}</div>
             <div class="bottom-row">
-              <div class="rating" v-if="p.admin_rating">★ {{ p.admin_rating }}</div>
+              <div class="rating" v-if="p.admin_rating"><i class="bi bi-star-fill"></i> {{ p.admin_rating }}</div>
               <div class="sold-out" v-if="p.total_bid_pct > 0">Fraction Sold Out {{ p.total_bid_pct }}%</div>
               <button class="btn-details" @click.stop="router.visit(`/properties/${p.id}`)">See Details</button>
             </div>
@@ -186,71 +186,71 @@ function applyFilters() {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
-.back-home { display: inline-block; font-size: 12px; color: #666; text-decoration: none; cursor: pointer; margin-bottom: 8px; font-weight: 600; }
-.back-home:hover { color: #00f5d4; }
-.title { font-size: 20px; font-weight: 900; color: #fff; }
-.title em { font-style: normal; color: #00f5d4; }
-.filter-chip { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; background: rgba(0,245,212,.08); border: 1px solid rgba(0,245,212,.3); color: #00f5d4; font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 20px; }
-.clear-filter { color: #888; font-size: 11px; cursor: pointer; font-weight: 600; }
-.clear-filter:hover { color: #fff; }
+.back-home { display: inline-block; font-size: 13px; color: var(--subtle); text-decoration: none; cursor: pointer; margin-bottom: 8px; font-weight: 600; }
+.back-home:hover { color: var(--primary-text); }
+.title { font-size: 20px; font-weight: 700; color: var(--text); }
+.title em { font-style: normal; color: var(--primary-text); }
+.filter-chip { margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; background: rgba(15,118,110,0.08); border: 1px solid rgba(15,118,110,0.35); color: var(--primary-text); font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 20px; }
+.clear-filter { color: var(--muted); font-size: 13px; cursor: pointer; font-weight: 600; }
+.clear-filter:hover { color: var(--text); }
 
 /* 28 Oct 2026, owner's own spec: box 1.5x, font 1.5x, horizontal spacing between the 4 tabs
    3x -- applies here and anywhere this filter bar is reached (Create Your Growth Story's
    Invest/Reinvest cards land here too, same component). */
 .filter-bar { display: flex; gap: 30px; flex-wrap: wrap; margin-bottom: 16px; position: relative; z-index: 20; }
 .filter-dd { position: relative; }
-.filter-btn { display: flex; align-items: center; gap: 12px; background: #111; border: 1px solid #1e1e1e; color: #ddd; border-radius: 15px; padding: 15px 21px; font-size: 18.75px; font-weight: 700; cursor: pointer; }
-.filter-dd.open .filter-btn { border-color: #00f5d4; color: #fff; }
+.filter-btn { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 15px; padding: 15px 21px; font-size: 18.75px; font-weight: 700; cursor: pointer; }
+.filter-dd.open .filter-btn { border-color: var(--primary); color: var(--text); }
 .fb-label { white-space: nowrap; }
-.fb-value { color: #00f5d4; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fb-arrow { color: #666; font-size: 15px; }
-.dd-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 220px; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 6px; }
-.check-row { font-size: 12.5px; color: #ccc; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.dd-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e1e1e; }
-.dd-actions a { font-size: 11px; color: #888; cursor: pointer; }
-.dd-actions a:hover { color: #fff; }
-.btn-apply { background: #00f5d4; color: #0a0a0a; border: none; border-radius: 6px; padding: 6px 14px; font-size: 11px; font-weight: 800; cursor: pointer; }
+.fb-value { color: var(--primary-text); font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-arrow { color: var(--subtle); font-size: 15px; }
+.dd-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; box-shadow: 0 10px 30px rgba(15,23,42,0.12); display: flex; flex-direction: column; gap: 6px; }
+.check-row { font-size: 14px; color: var(--text-2); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.dd-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.dd-actions a { font-size: 13px; color: var(--muted); cursor: pointer; }
+.dd-actions a:hover { color: var(--text); }
+.btn-apply { background: var(--primary); color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .price-panel { min-width: 240px; }
-.price-range { font-size: 13px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; }
+.price-range { font-size: 14px; color: var(--primary-text); font-weight: 700; margin-bottom: 8px; }
 .slider { width: 100%; margin-bottom: 4px; }
 .more-panel { min-width: 200px; padding: 8px; }
-.more-row { font-size: 12.5px; color: #ccc; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-.more-row:hover { background: #1a1a1a; }
-.more-row.active { background: rgba(0,245,212,.12); color: #00f5d4; font-weight: 700; }
+.more-row { font-size: 14px; color: var(--text-2); padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.more-row:hover { background: var(--surface); }
+.more-row.active { background: rgba(15,118,110,0.12); color: var(--primary-text); font-weight: 700; }
 
 .toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 14px; }
-.sort-select { background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+.sort-select { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
 .view-toggle { display: flex; gap: 4px; }
-.view-btn { background: #111; border: 1px solid #1e1e1e; color: #888; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
-.view-btn.active { border-color: #00f5d4; color: #00f5d4; }
+.view-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
+.view-btn.active { border-color: var(--primary); color: var(--primary-text); }
 
 .prop-grid.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .prop-grid.list { display: flex; flex-direction: column; gap: 12px; }
 .prop-grid.list .card { display: flex; }
 .prop-grid.list .photo { width: 180px; flex-shrink: 0; height: auto; }
-.card { background: #111; border: 1px solid #1e1e1e; border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
-.card:hover { border-color: #00f5d4; }
-.photo { position: relative; height: 150px; background: linear-gradient(135deg, #1e1e1e, #0a0a0a); }
-.badge { position: absolute; top: 8px; left: 8px; background: rgba(0,245,212,.15); color: #00f5d4; font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
-.heart { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: default; }
-.overlay-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; padding: 5px 8px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
+.card:hover { border-color: var(--primary); }
+.photo { position: relative; height: 150px; background: linear-gradient(135deg, var(--surface-2), var(--bg)); }
+.badge { position: absolute; top: 8px; left: 8px; background: rgba(15,118,110,0.15); color: var(--primary-text); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
+.heart { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.4); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: default; }
+.overlay-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.55); color: var(--text); font-size: 13px; padding: 5px 8px; }
 .body { padding: 12px 14px 14px; flex: 1; min-width: 0; }
 .loc-price-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.loc { font-size: 12px; color: #ccc; }
-.loc strong { color: #fff; }
-.price { font-size: 15px; font-weight: 900; color: #00f5d4; white-space: nowrap; }
-.status-row { font-size: 11.5px; color: #999; margin-bottom: 8px; }
-.status-row strong { color: #ccc; }
+.loc { font-size: 13px; color: var(--text-2); }
+.loc strong { color: var(--text); }
+.price { font-size: 15px; font-weight: 700; color: var(--primary-text); white-space: nowrap; }
+.status-row { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+.status-row strong { color: var(--text-2); }
 .bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.rating { font-size: 11.5px; color: #f59e0b; font-weight: 700; }
-.sold-out { font-size: 10.5px; color: #888; }
-.btn-details { background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.rating { font-size: 13px; color: var(--warning); font-weight: 700; }
+.sold-out { font-size: 12px; color: var(--muted); }
+.btn-details { background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 
-.empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.empty-state { text-align: center; padding: 40px; font-size: 14px; color: var(--subtle); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 
 @media (max-width: 860px) {
   .filter-bar { gap: 8px; }
-  .filter-btn { padding: 8px 10px; font-size: 11.5px; }
+  .filter-btn { padding: 8px 10px; font-size: 13px; }
   .fb-value { display: none; }
 }
 </style>

@@ -13,7 +13,7 @@
 
       <!-- Accord Banner -->
       <div class="accord-banner">
-        <div class="accord-seal">🤝</div>
+        <div class="accord-seal"><i class="bi bi-patch-check"></i></div>
         <div class="accord-headline">GROUP ACCORD REACHED</div>
         <div class="accord-group">{{ groupName }}</div>
         <div class="accord-meta">
@@ -66,14 +66,14 @@
             :class="['member-chip', m.vote === 'go' ? 'chip-go' : m.vote === 'no' ? 'chip-no' : 'chip-pending']">
             <div class="chip-label">{{ m.label }}</div>
             <div class="chip-stake">{{ m.stake_pct }}%</div>
-            <div class="chip-vote">{{ m.vote === 'go' ? '✓' : m.vote === 'no' ? '✗' : '…' }}</div>
+            <div class="chip-vote"><i :class="['bi', m.vote === 'go' ? 'bi-check-lg' : m.vote === 'no' ? 'bi-x-lg' : 'bi-three-dots']"></i></div>
           </div>
         </div>
       </div>
 
       <!-- Blockchain stamp -->
       <div v-if="blockchainHash" class="blockchain-card">
-        <div class="bc-icon">⛓️</div>
+        <div class="bc-icon"><i class="bi bi-link-45deg"></i></div>
         <div class="bc-info">
           <div class="bc-title">Blockchain Stamped</div>
           <div class="bc-hash">{{ blockchainHash.slice(0, 20) }}...{{ blockchainHash.slice(-8) }}</div>
@@ -82,7 +82,7 @@
         </div>
       </div>
       <div v-else class="blockchain-pending">
-        <div class="bc-pending-icon">⏳</div>
+        <div class="bc-pending-icon"><i class="bi bi-hourglass-split"></i></div>
         <div class="bc-pending-text">Blockchain stamp pending — all members must sign the charter</div>
       </div>
 
@@ -90,7 +90,7 @@
       <div class="downloads-card">
         <div class="downloads-title">DOCUMENTS</div>
         <div class="download-row">
-          <div class="dl-icon">📄</div>
+          <div class="dl-icon"><i class="bi bi-file-earmark-pdf"></i></div>
           <div class="dl-info">
             <div class="dl-name">Consensus Record PDF</div>
             <div class="dl-sub">Stage 1 of 3 · property, shares, agreed terms</div>
@@ -99,7 +99,7 @@
           <div v-else class="dl-pending">Awaiting admin review</div>
         </div>
         <div class="download-row">
-          <div class="dl-icon">🖼️</div>
+          <div class="dl-icon"><i class="bi bi-image"></i></div>
           <div class="dl-info">
             <div class="dl-name">Accord Card PNG</div>
             <div class="dl-sub">Share your group's milestone</div>
@@ -121,7 +121,7 @@
               <input type="checkbox" v-model="agreed" /> I agree to the terms recorded in this document.
             </label>
             <button class="btn-sign" @click="sign" :disabled="signing || !agreed || !signedName">
-              {{ signing ? 'Signing...' : '✍️ Sign the Consensus Record' }}
+              {{ signing ? 'Signing...' : 'Sign the Consensus Record' }}
             </button>
           </template>
         </template>
@@ -202,79 +202,79 @@ function sign() {
 
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
-.accord-glow { position: fixed; top: -60px; left: 50%; transform: translateX(-50%); width: 400px; height: 400px; background: radial-gradient(circle, rgba(0,245,212,.12) 0%, transparent 65%); pointer-events: none; }
+.accord-glow { position: fixed; top: -60px; left: 50%; transform: translateX(-50%); width: 400px; height: 400px; background: radial-gradient(circle, rgba(15,118,110,0.12) 0%, transparent 65%); pointer-events: none; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 18px; font-weight: 900; color: #fff; flex: 1; }
-.title em { font-style: normal; color: #00f5d4; }
-.badge { font-size: 10px; font-weight: 700; border-radius: 6px; padding: 3px 10px; }
-.badge.go { background: rgba(0,245,212,.15); color: #00f5d4; border: 1px solid rgba(0,245,212,.3); }
-.flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
-.accord-banner { background: linear-gradient(135deg, #0f1a17 0%, #0a1210 100%); border: 1px solid rgba(0,245,212,.2); border-radius: 16px; padding: 24px; text-align: center; margin-bottom: 16px; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 18px; font-weight: 700; color: var(--text); flex: 1; }
+.title em { font-style: normal; color: var(--primary-text); }
+.badge { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 10px; }
+.badge.go { background: rgba(15,118,110,0.15); color: var(--primary-text); border: 1px solid rgba(15,118,110,0.35); }
+.flash { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-text); margin-bottom: 16px; }
+.accord-banner { background: linear-gradient(135deg, var(--surface) 0%, var(--surface) 100%); border: 1px solid rgba(15,118,110,0.35); border-radius: 16px; padding: 24px; text-align: center; margin-bottom: 16px; }
 .accord-seal { font-size: 40px; margin-bottom: 10px; }
-.accord-headline { font-size: 10px; font-weight: 700; color: #00f5d4; letter-spacing: .15em; margin-bottom: 8px; }
-.accord-group { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 6px; }
-.accord-meta { font-size: 13px; color: #888; margin-bottom: 6px; }
-.accord-vote-pct { font-size: 24px; font-weight: 900; color: #00f5d4; margin-bottom: 4px; }
-.accord-date { font-size: 11px; color: #555; }
-.accord-ref { font-size: 10px; color: #00f5d4; margin-top: 4px; letter-spacing: .05em; }
-.terms-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-.terms-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
-.term-row { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #0f0f0f; }
+.accord-headline { font-size: 12px; font-weight: 700; color: var(--primary-text); letter-spacing: .15em; margin-bottom: 8px; }
+.accord-group { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.accord-meta { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+.accord-vote-pct { font-size: 24px; font-weight: 700; color: var(--primary-text); margin-bottom: 4px; }
+.accord-date { font-size: 13px; color: var(--subtle); }
+.accord-ref { font-size: 12px; color: var(--primary-text); margin-top: 4px; letter-spacing: .05em; }
+.terms-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.terms-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 12px; }
+.term-row { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .term-row:last-child { border-bottom: none; }
-.term-label { font-size: 11px; color: #888; }
-.term-val { font-size: 12px; font-weight: 700; color: #00f5d4; text-align: right; max-width: 55%; }
-.no-terms { font-size: 12px; color: #555; text-align: center; padding: 10px; }
-.term-rationale { font-size: 11px; color: #888; line-height: 1.5; margin-top: 4px; }
-.term-vote-basis { font-size: 10px; color: #00f5d4; margin-top: 4px; }
-.admin-comment-text { font-size: 12px; color: #ccc; line-height: 1.5; }
-.sign-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-.already-signed { font-size: 12px; color: #00f5d4; padding: 10px 0; }
-.sign-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; color: #fff; padding: 10px; font-size: 13px; margin-bottom: 10px; box-sizing: border-box; }
-.agree-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; margin-bottom: 12px; }
-.sig-list { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; }
-.sig-list-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 6px; }
-.sig-list-row { font-size: 11px; color: #aaa; padding: 3px 0; }
+.term-label { font-size: 13px; color: var(--muted); }
+.term-val { font-size: 13px; font-weight: 700; color: var(--primary-text); text-align: right; max-width: 55%; }
+.no-terms { font-size: 13px; color: var(--subtle); text-align: center; padding: 10px; }
+.term-rationale { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+.term-vote-basis { font-size: 12px; color: var(--primary-text); margin-top: 4px; }
+.admin-comment-text { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.sign-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.already-signed { font-size: 13px; color: var(--primary-text); padding: 10px 0; }
+.sign-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px; font-size: 14px; margin-bottom: 10px; box-sizing: border-box; }
+.agree-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin-bottom: 12px; }
+.sig-list { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sig-list-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 6px; }
+.sig-list-row { font-size: 13px; color: var(--text-2); padding: 3px 0; }
 .next-stage-btn { width: 100%; margin-bottom: 16px; }
-.btn-outline { display: block; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
-.members-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-.members-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
+.btn-outline { display: block; background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
+.members-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.members-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 12px; }
 .members-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.member-chip { border-radius: 10px; padding: 10px 6px; text-align: center; border: 1px solid #1e1e1e; }
-.chip-go { background: rgba(0,245,212,.08); border-color: rgba(0,245,212,.2); }
-.chip-no { background: rgba(239,68,68,.06); border-color: rgba(239,68,68,.2); }
-.chip-pending { background: #0a0a0a; }
-.chip-label { font-size: 10px; font-weight: 700; color: #fff; }
-.chip-stake { font-size: 9px; color: #555; margin-top: 2px; }
-.chip-vote { font-size: 14px; margin-top: 4px; }
-.chip-go .chip-vote { color: #00f5d4; }
-.chip-no .chip-vote { color: #ef4444; }
-.chip-pending .chip-vote { color: #444; }
-.blockchain-card { display: flex; gap: 12px; background: #0a0f0e; border: 1px solid rgba(0,245,212,.15); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.member-chip { border-radius: 10px; padding: 10px 6px; text-align: center; border: 1px solid var(--border); }
+.chip-go { background: rgba(15,118,110,0.08); border-color: rgba(15,118,110,0.35); }
+.chip-no { background: rgba(185,28,28,0.06); border-color: rgba(185,28,28,0.35); }
+.chip-pending { background: var(--bg); }
+.chip-label { font-size: 12px; font-weight: 700; color: var(--text); }
+.chip-stake { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+.chip-vote { font-size: 15px; margin-top: 4px; }
+.chip-go .chip-vote { color: var(--primary-text); }
+.chip-no .chip-vote { color: var(--danger); }
+.chip-pending .chip-vote { color: var(--subtle); }
+.blockchain-card { display: flex; gap: 12px; background: var(--surface); border: 1px solid rgba(15,118,110,0.35); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .bc-icon { font-size: 22px; flex-shrink: 0; }
-.bc-title { font-size: 12px; font-weight: 700; color: #00f5d4; margin-bottom: 4px; }
-.bc-hash { font-size: 10px; font-family: monospace; color: #888; word-break: break-all; }
-.bc-block { font-size: 10px; color: #555; margin-top: 3px; }
-.bc-date { font-size: 10px; color: #555; margin-top: 2px; }
-.blockchain-pending { display: flex; align-items: center; gap: 10px; background: #111; border: 1px dashed #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.bc-title { font-size: 13px; font-weight: 700; color: var(--primary-text); margin-bottom: 4px; }
+.bc-hash { font-size: 12px; font-family: monospace; color: var(--muted); word-break: break-all; }
+.bc-block { font-size: 12px; color: var(--subtle); margin-top: 3px; }
+.bc-date { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+.blockchain-pending { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .bc-pending-icon { font-size: 18px; }
-.bc-pending-text { font-size: 12px; color: #555; }
-.downloads-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 16px; }
-.downloads-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
-.download-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #0f0f0f; }
+.bc-pending-text { font-size: 13px; color: var(--subtle); }
+.downloads-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+.downloads-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 12px; }
+.download-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .download-row:last-child { border-bottom: none; }
 .dl-icon { font-size: 20px; flex-shrink: 0; }
 .dl-info { flex: 1; }
-.dl-name { font-size: 12px; font-weight: 700; color: #fff; }
-.dl-sub { font-size: 10px; color: #555; margin-top: 2px; }
-.dl-btn { font-size: 11px; font-weight: 700; color: #00f5d4; border: 1px solid rgba(0,245,212,.3); border-radius: 6px; padding: 4px 12px; text-decoration: none; }
-.dl-pending { font-size: 11px; color: #444; }
-.btn-sign { width: 100%; background: #00f5d4; border: none; color: #0a0a0a; border-radius: 12px; padding: 16px; font-size: 15px; font-weight: 900; cursor: pointer; margin-bottom: 20px; }
+.dl-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.dl-sub { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+.dl-btn { font-size: 13px; font-weight: 700; color: var(--primary-text); border: 1px solid rgba(15,118,110,0.35); border-radius: 6px; padding: 4px 12px; text-decoration: none; }
+.dl-pending { font-size: 13px; color: var(--subtle); }
+.btn-sign { width: 100%; background: var(--primary); border: none; color: #fff; border-radius: 12px; padding: 16px; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
 .btn-sign:disabled { opacity: .4; cursor: not-allowed; }
-.next-steps { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; }
-.next-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 12px; }
+.next-steps { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.next-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 12px; }
 .next-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
-.next-num { width: 20px; height: 20px; border-radius: 50%; background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.2); color: #00f5d4; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.next-text { font-size: 12px; color: #888; padding-top: 2px; }
+.next-num { width: 20px; height: 20px; border-radius: 50%; background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); color: var(--primary-text); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.next-text { font-size: 13px; color: var(--muted); padding-top: 2px; }
 </style>

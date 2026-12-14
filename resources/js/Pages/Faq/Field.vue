@@ -4,7 +4,7 @@
       <div class="hdr">
         <div class="back-row">
           <div class="back" @click="router.visit('/faq')">← FAQ</div>
-          <div class="home-tab" @click="router.visit('/')">🏠 Home</div>
+          <div class="home-tab" @click="router.visit('/')"><i class="bi bi-house"></i> Home</div>
         </div>
         <div class="title">{{ fieldName }}</div>
       </div>
@@ -48,20 +48,20 @@ function goQuestion(id) {
 .screen { padding: 16px 20px 80px; }
 .hdr { margin-bottom: 16px; }
 .back-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.back { font-size: 17px; color: #444; cursor: pointer; }
-.home-tab { font-size: 17px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back { font-size: 17px; color: var(--subtle); cursor: pointer; }
+.home-tab { font-size: 17px; color: var(--primary-text); cursor: pointer; font-weight: 700; }
 .home-tab:hover { text-decoration: underline; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 19px; font-weight: 900; color: #fff; }
-.empty { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 19px; font-weight: 700; color: var(--text); }
+.empty { text-align: center; padding: 40px; font-size: 14px; color: var(--subtle); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .list { max-width: 680px; }
 .q-row {
-  background: #111; border: 1px solid #1e1e1e; border-radius: 10px;
-  padding: 14px 16px; margin-bottom: 8px; font-size: 21px; color: #ddd; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px 16px; margin-bottom: 8px; font-size: 21px; color: var(--text); cursor: pointer;
 }
-.q-row:hover { border-color: #00f5d4; color: #fff; }
-.q-row.appended { border-left: 2px solid #00f5d4; }
+.q-row:hover { border-color: var(--primary); color: var(--text); }
+.q-row.appended { border-left: 2px solid var(--primary); }
 .back-row { margin-top: 24px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
-.back-tab { font-size: 13px; color: #00f5d4; cursor: pointer; font-weight: 700; }
+.back-tab { font-size: 14px; color: var(--primary-text); cursor: pointer; font-weight: 700; }
 .back-tab:hover { text-decoration: underline; }
 </style>

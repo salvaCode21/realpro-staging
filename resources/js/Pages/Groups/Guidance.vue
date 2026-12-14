@@ -22,7 +22,7 @@
         <div class="opt-top">
           <div class="opt-code">{{ opt.code }}</div>
           <div class="opt-name">{{ opt.display_name }}</div>
-          <div v-if="opt.is_anchor" class="anchor-badge">★ Anchor</div>
+          <div v-if="opt.is_anchor" class="anchor-badge"><i class="bi bi-star-fill"></i> Anchor</div>
         </div>
 
         <div v-if="Object.keys(opt.domains).length === 0" class="empty-domain">
@@ -30,7 +30,7 @@
         </div>
 
         <div v-for="(facts, domain) in opt.domains" :key="domain" class="domain-block">
-          <div class="domain-label">⚑ {{ domain }}</div>
+          <div class="domain-label"><i class="bi bi-bookmark"></i> {{ domain }}</div>
 
           <div
             v-for="fact in visibleFacts(opt.code, domain, facts)"
@@ -107,52 +107,52 @@ function isFirstInDomain(facts, fact) {
   min-height: calc(100vh - 60px);
   padding: 24px 20px 60px;
   position: relative;
-  background: #0a0a0a;
-  color: #e8e8e8;
+  background: var(--bg);
+  color: var(--text);
 }
 .glow1 {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.08), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.08), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
 .hdr { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.back { color: #00f5d4; cursor: pointer; font-size: 13px; }
+.back { color: var(--primary-text); cursor: pointer; font-size: 14px; }
 .title { font-size: 20px; font-weight: 600; }
-.title em { color: #00f5d4; font-style: normal; }
+.title em { color: var(--primary-text); font-style: normal; }
 .info-block {
   display: flex; gap: 10px;
-  background: #111; border: 1px solid #1e1e1e; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 14px 16px; margin-bottom: 10px;
 }
 .info-icon { font-size: 18px; }
-.info-text { font-size: 14px; color: #aaa; line-height: 1.5; }
+.info-text { font-size: 15px; color: var(--text-2); line-height: 1.5; }
 .disclaimer {
-  font-size: 12px; color: #666; margin-bottom: 20px; padding: 0 2px;
+  font-size: 13px; color: var(--subtle); margin-bottom: 20px; padding: 0 2px;
 }
 .opt-card {
-  background: #111; border: 1px solid #1e1e1e; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   padding: 18px; margin-bottom: 16px;
 }
 .opt-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.opt-code { color: #00f5d4; font-weight: 700; font-size: 14px; }
+.opt-code { color: var(--primary-text); font-weight: 700; font-size: 15px; }
 .opt-name { font-weight: 600; font-size: 15px; flex: 1; }
 .anchor-badge {
-  font-size: 11px; color: #0a0a0a; background: #00f5d4;
+  font-size: 13px; color: #fff; background: var(--primary);
   padding: 3px 8px; border-radius: 6px; font-weight: 700;
 }
-.empty-domain { color: #666; font-size: 13px; }
-.domain-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid #1e1e1e; }
-.domain-label { font-size: 12px; color: #00f5d4; font-weight: 700; margin-bottom: 8px; letter-spacing: .03em; }
+.empty-domain { color: var(--subtle); font-size: 14px; }
+.domain-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.domain-label { font-size: 13px; color: var(--primary-text); font-weight: 700; margin-bottom: 8px; letter-spacing: .03em; }
 .fact-row { margin-bottom: 8px; }
-.fact-row.specific { padding-left: 10px; border-left: 2px solid #333; }
-.fact-heading { font-size: 13px; font-weight: 600; color: #ddd; margin-bottom: 2px; }
-.fact-text { font-size: 13px; color: #aaa; line-height: 1.55; }
+.fact-row.specific { padding-left: 10px; border-left: 2px solid var(--border); }
+.fact-heading { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.fact-text { font-size: 14px; color: var(--text-2); line-height: 1.55; }
 .more-btn {
-  background: none; border: 1px solid #333; color: #00f5d4;
-  font-size: 12px; padding: 6px 12px; border-radius: 6px; margin-top: 6px; cursor: pointer;
+  background: none; border: 1px solid var(--border); color: var(--primary-text);
+  font-size: 13px; padding: 6px 12px; border-radius: 6px; margin-top: 6px; cursor: pointer;
 }
-.more-btn:hover { border-color: #00f5d4; }
+.more-btn:hover { border-color: var(--primary); }
 </style>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\SmsOtpSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class OtpController extends Controller
 {
-    public function verify(Request $request)
+    public function verify(Request $request, SmsOtpSender $sms)
     {
         $request->validate([
             'phone' => 'required',
@@ -60,11 +61,11 @@ class OtpController extends Controller
                 ]);
                 session()->forget('pending_guest_property_id');
 
-                $sellerOtp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                $sellerOtp = $sms->generateCode($phone);
                 DB::table('users')->where('id', $userModel->id)->update([
                     'otp' => $sellerOtp, 'otp_expires_at' => now()->addMinutes(10), 'updated_at' => now(),
                 ]);
-                \Log::info("Seller listing OTP for property {$pendingPropertyId}: {$sellerOtp}");
+                $sms->send($phone, $sellerOtp);
 
                 return redirect()->route('sell.verify-otp', $pendingPropertyId)
                     ->with('status', 'Welcome back! Verify your mobile to continue your listing.');
@@ -85,7 +86,7 @@ class OtpController extends Controller
         return redirect()->route('dashboard');
     }
 
-    public function resend(Request $request)
+    public function resend(Request $request, SmsOtpSender $sms)
     {
         $request->validate([
             'phone' => 'required',
@@ -93,7 +94,7 @@ class OtpController extends Controller
 
         $phone = '91' . $request->phone;
 
-        $otp = str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otp = $sms->generateCode($phone);
 
         DB::table('users')->where('phone', $phone)->update([
             'otp'            => $otp,
@@ -101,8 +102,9 @@ class OtpController extends Controller
             'updated_at'     => now(),
         ]);
 
-        // TODO: Send via WhatsApp
-        \Log::info("Resend OTP for {$phone}: {$otp}");
+        if (!$sms->send($phone, $otp)) {
+            return back()->withErrors(['otp' => 'We could not resend the OTP by SMS. Please try again.']);
+        }
 
         return back()->with('status', 'OTP resent.');
     }

@@ -40,7 +40,7 @@
             </option>
           </select>
           <input v-model="member.stake_pct" class="input-stake" placeholder="%" type="number" min="1" max="99" />
-          <button class="btn-remove" @click="removeMember(i)" v-if="form.members.length > 2">✕</button>
+          <button class="btn-remove" @click="removeMember(i)" v-if="form.members.length > 2"><i class="bi bi-x-lg"></i></button>
         </div>
 
         <div class="stake-total" :class="{ over: totalStake > 100 }">
@@ -102,28 +102,28 @@ function submit() {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:20px; font-weight:900; color:#fff; letter-spacing:-.02em; }
-.admin-title em { font-style:normal; color:#00f5d4; }
-.form-block { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; margin-bottom:14px; }
-.section-label { font-size:9px; font-weight:700; color:#888; letter-spacing:.1em; margin-bottom:10px; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px; outline:none; box-sizing:border-box; }
-.input:focus { border-color:#00f5d4; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:20px; font-weight: 700; color:var(--text); letter-spacing:-.02em; }
+.admin-title em { font-style:normal; color:var(--primary-text); }
+.form-block { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+.section-label { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.1em; margin-bottom:10px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:8px; outline:none; box-sizing:border-box; }
+.input:focus { border-color:var(--primary); }
 .member-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.mr-label { font-size:11px; font-weight:900; color:#00f5d4; width:24px; flex-shrink:0; }
-.input-sm { flex:1; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:8px 10px; font-size:11px; outline:none; }
-.input-sm:focus { border-color:#00f5d4; }
-.input-stake { width:60px; flex-shrink:0; background:#0a0a0a; border:1px solid #1e1e1e; color:#00f5d4; border-radius:8px; padding:8px; font-size:12px; font-weight:700; outline:none; text-align:center; }
-.input-stake:focus { border-color:#00f5d4; }
-.btn-remove { background:rgba(239,68,68,.1); border:1px solid #ef4444; color:#ef4444; border-radius:6px; padding:4px 8px; font-size:11px; cursor:pointer; flex-shrink:0; }
-.stake-total { font-size:12px; color:#aaa; margin:10px 0; padding:8px 12px; background:#0a0a0a; border-radius:8px; }
-.stake-total.over { color:#ef4444; }
-.unallocated { color:#00f5d4; }
-.over-text { color:#ef4444; font-weight:700; }
-.btn-add-member { background:transparent; border:1px dashed #333; color:#aaa; border-radius:8px; padding:8px; width:100%; font-size:12px; cursor:pointer; margin-top:4px; }
-.btn-add-member:hover { border-color:#00f5d4; color:#00f5d4; }
-.error { font-size:12px; color:#ef4444; margin-bottom:12px; padding:10px 14px; background:rgba(239,68,68,.1); border-radius:8px; }
-.btn-submit { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; }
+.mr-label { font-size:13px; font-weight: 700; color:var(--primary-text); width:24px; flex-shrink:0; }
+.input-sm { flex:1; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:13px; outline:none; }
+.input-sm:focus { border-color:var(--primary); }
+.input-stake { width:60px; flex-shrink:0; background:var(--bg); border:1px solid var(--border); color:var(--primary-text); border-radius:8px; padding:8px; font-size:13px; font-weight:700; outline:none; text-align:center; }
+.input-stake:focus { border-color:var(--primary); }
+.btn-remove { background:rgba(185,28,28,0.1); border:1px solid var(--danger); color:var(--danger); border-radius:6px; padding:4px 8px; font-size:13px; cursor:pointer; flex-shrink:0; }
+.stake-total { font-size:13px; color:var(--text-2); margin:10px 0; padding:8px 12px; background:var(--bg); border-radius:8px; }
+.stake-total.over { color:var(--danger); }
+.unallocated { color:var(--primary-text); }
+.over-text { color:var(--danger); font-weight:700; }
+.btn-add-member { background:transparent; border:1px dashed var(--border); color:var(--text-2); border-radius:8px; padding:8px; width:100%; font-size:13px; cursor:pointer; margin-top:4px; }
+.btn-add-member:hover { border-color:var(--primary); color:var(--primary-text); }
+.error { font-size:13px; color:var(--danger); margin-bottom:12px; padding:10px 14px; background:rgba(185,28,28,0.1); border-radius:8px; }
+.btn-submit { width:100%; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:14px; font-size:15px; font-weight: 700; cursor:pointer; }
 .btn-submit:disabled { opacity:.4; cursor:not-allowed; }
 </style>

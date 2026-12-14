@@ -6,26 +6,6 @@
         <div class="admin-title">Front Page <em>Content</em></div>
       </div>
 
-      <div class="admin-nav">
-        <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/kr-texts')">KR Texts</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
-        <button class="nav-btn active" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
@@ -39,7 +19,12 @@
         <div class="section-heading">{{ sectionLabel(section) }}</div>
         <div v-for="b in blocks" :key="b.id" class="block-row">
           <div class="block-label">{{ b.label }}</div>
-          <textarea v-model="b.value" class="block-input" rows="2"></textarea>
+          <div v-if="isIconField(b)" class="icon-field">
+            <span class="icon-preview"><ContentIcon :name="b.value" /></span>
+            <input v-model="b.value" class="block-input icon-input" placeholder="e.g. bi-buildings" />
+            <a class="icon-help" href="https://icons.getbootstrap.com/" target="_blank" rel="noopener">Browse icon names <i class="bi bi-box-arrow-up-right"></i></a>
+          </div>
+          <textarea v-else v-model="b.value" class="block-input" rows="2"></textarea>
           <label class="show-toggle">
             <input type="checkbox" v-model="b.is_active" /> Show
           </label>
@@ -92,6 +77,9 @@
 </template>
 
 <script setup>
+import ContentIcon from '@/Components/ContentIcon.vue'
+// Icon fields store a Bootstrap Icons class name (see migration 2026_12_09_000002).
+const isIconField = (b) => /_(icon|emoji)$/.test(b.block_key || '')
 import { reactive, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
@@ -135,27 +123,31 @@ function deleteTestimonial(id) {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:20px; font-weight:900; color:#fff; }
-.admin-title em { font-style:normal; color:#00f5d4; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:20px; font-weight: 700; color:var(--text); }
+.admin-title em { font-style:normal; color:var(--primary-text); }
 .admin-nav { display:flex; gap:6px; margin-bottom:16px; overflow-x:auto; scrollbar-width:none; }
 .admin-nav::-webkit-scrollbar { display:none; }
-.nav-btn { flex-shrink:0; background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; }
-.nav-btn.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.note { font-size:11.5px; color:#888; line-height:1.6; margin-bottom:16px; background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:12px 14px; }
-.section-card { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:16px; margin-bottom:14px; }
-.section-heading { font-size:13px; font-weight:800; color:#00f5d4; margin-bottom:12px; text-transform:uppercase; letter-spacing:.05em; }
-.block-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #1a1a1a; }
-.block-label { width:170px; flex-shrink:0; font-size:11px; color:#aaa; padding-top:8px; }
-.block-input { flex:1; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:8px 10px; font-size:12px; font-family:inherit; resize:vertical; }
-.show-toggle { font-size:10px; color:#888; display:flex; align-items:center; gap:4px; flex-shrink:0; padding-top:8px; }
-.btn-save { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:13px; font-weight:900; cursor:pointer; margin-bottom:20px; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:9px 11px; font-size:12px; margin-bottom:8px; font-family:inherit; box-sizing:border-box; }
+.nav-btn { flex-shrink:0; background:var(--surface); border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.nav-btn.active { background:rgba(15,118,110,0.1); border-color:var(--primary); color:var(--primary-text); }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
+.note { font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+.section-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:14px; }
+.section-heading { font-size:14px; font-weight: 700; color:var(--primary-text); margin-bottom:12px; text-transform:uppercase; letter-spacing:.05em; }
+.block-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.block-label { width:170px; flex-shrink:0; font-size:13px; color:var(--text-2); padding-top:8px; }
+.block-input { flex:1; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:13px; font-family: var(--font); resize:vertical; }
+.show-toggle { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:4px; flex-shrink:0; padding-top:8px; }
+.btn-save { width:100%; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight: 700; cursor:pointer; margin-bottom:20px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font-size:13px; margin-bottom:8px; font-family: var(--font); box-sizing:border-box; }
 .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.testimonial-row { border:1px solid #1e1e1e; border-radius:10px; padding:12px; margin-bottom:10px; }
-.testimonial-row.new { border-color:#00f5d4; background:rgba(0,245,212,.04); }
-.btn-small { background:transparent; border:1px solid #00f5d4; color:#00f5d4; border-radius:6px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; }
-.btn-small.danger { border-color:#ef4444; color:#ef4444; }
+.testimonial-row { border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+.testimonial-row.new { border-color:var(--primary); background:rgba(15,118,110,0.04); }
+.btn-small { background:transparent; border:1px solid var(--primary); color:var(--primary-text); border-radius:6px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.btn-small.danger { border-color:var(--danger); color:var(--danger); }
+.icon-field { display: flex; align-items: center; gap: 10px; flex: 1; flex-wrap: wrap; }
+.icon-preview { width: 40px; height: 40px; border-radius: var(--radius); background: var(--primary-soft); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.icon-input { max-width: 260px; height: 40px; }
+.icon-help { font-size: 13px; }
 </style>

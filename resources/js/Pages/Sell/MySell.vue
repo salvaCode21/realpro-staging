@@ -46,21 +46,21 @@ function openRow(p) {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:10px; flex-wrap:wrap; }
-.title { font-size:18px; font-weight:900; color:#fff; }
-.btn-main-sm { background:#00f5d4; color:#0a0a0a; border:none; border-radius:8px; padding:8px 14px; font-size:12px; font-weight:900; cursor:pointer; }
+.title { font-size:18px; font-weight: 700; color:var(--text); }
+.btn-main-sm { background:var(--primary); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:13px; font-weight: 700; cursor:pointer; }
 .tabs { display:flex; gap:6px; margin-bottom:16px; }
-.tab { flex:1; background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:8px; font-size:12px; font-weight:700; cursor:pointer; }
-.tab.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
+.tab { flex:1; background:var(--surface); border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:8px; font-size:13px; font-weight:700; cursor:pointer; }
+.tab.active { background:rgba(15,118,110,0.1); border-color:var(--primary); color:var(--primary-text); }
 .list { display:flex; flex-direction:column; gap:10px; }
-.card { background:#111; border:1px solid #1e1e1e; border-radius:12px; padding:14px; cursor:pointer; }
-.card:hover { border-color:#00f5d4; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; cursor:pointer; }
+.card:hover { border-color:var(--primary); }
 .card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
-.card-title { font-size:14px; font-weight:700; color:#fff; text-transform:capitalize; }
-.badge { font-size:10px; font-weight:700; padding:2px 10px; border-radius:10px; text-transform:capitalize; }
-.badge.pending { background:rgba(245,158,11,.1); color:#f59e0b; }
-.badge.approved { background:rgba(0,245,212,.1); color:#00f5d4; }
-.badge.rejected { background:rgba(239,68,68,.1); color:#ef4444; }
-.card-price { font-size:13px; color:#00f5d4; font-weight:700; }
-.card-meta { font-size:11px; color:#555; margin-top:4px; }
-.empty { text-align:center; padding:40px; font-size:13px; color:#555; background:#111; border:1px solid #1e1e1e; border-radius:12px; }
+.card-title { font-size:15px; font-weight:700; color:var(--text); text-transform:capitalize; }
+.badge { font-size:12px; font-weight:700; padding:2px 10px; border-radius:10px; text-transform:capitalize; }
+.badge.pending { background:rgba(180,83,9,0.1); color:var(--warning); }
+.badge.approved { background:rgba(15,118,110,0.1); color:var(--primary-text); }
+.badge.rejected { background:rgba(185,28,28,0.1); color:var(--danger); }
+.card-price { font-size:14px; color:var(--primary-text); font-weight:700; }
+.card-meta { font-size:13px; color:var(--subtle); margin-top:4px; }
+.empty { text-align:center; padding:40px; font-size:14px; color:var(--subtle); background:var(--surface); border:1px solid var(--border); border-radius:12px; }
 </style>

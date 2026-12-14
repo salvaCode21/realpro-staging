@@ -6,27 +6,6 @@
         <div class="admin-title">Visit <em>Requests</em></div>
       </div>
 
-      <div class="admin-nav">
-        <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Properties</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/kr-texts')">KR Texts</button>
-        <button class="nav-btn" @click="router.visit('/admin/analytics')">Analytics</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn active">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn" @click="router.visit('/admin/self-formed-groups')">Self-Formed Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
@@ -91,32 +70,32 @@ function respond(id, status) {
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .admin-hdr { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
-.back { font-size:12px; color:#aaa; cursor:pointer; }
-.back:hover { color:#00f5d4; }
-.admin-title { font-size:18px; font-weight:900; color:#fff; flex:1; }
+.back { font-size:13px; color:var(--text-2); cursor:pointer; }
+.back:hover { color:var(--primary-text); }
+.admin-title { font-size:18px; font-weight: 700; color:var(--text); flex:1; }
 .admin-nav { display:flex; gap:6px; overflow-x:auto; margin-bottom:16px; padding-bottom:4px; }
-.nav-btn { flex-shrink:0; background:#111; border:1px solid #1e1e1e; color:#aaa; border-radius:8px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; }
-.nav-btn.active { background:rgba(0,245,212,.1); border-color:#00f5d4; color:#00f5d4; }
-.flash { background:rgba(0,245,212,.1); border:1px solid #00f5d4; color:#00f5d4; border-radius:8px; padding:8px 12px; font-size:12px; margin-bottom:12px; }
-.section-label { font-size:10px; font-weight:700; color:#888; letter-spacing:.08em; margin-bottom:10px; }
+.nav-btn { flex-shrink:0; background:var(--surface); border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.nav-btn.active { background:rgba(15,118,110,0.1); border-color:var(--primary); color:var(--primary-text); }
+.flash { background:rgba(15,118,110,0.1); border:1px solid var(--primary); color:var(--primary-text); border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:12px; }
+.section-label { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.08em; margin-bottom:10px; }
 .list { display:flex; flex-direction:column; gap:10px; }
-.row { background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:12px; }
+.row { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
 .row-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
-.user { font-size:13px; font-weight:700; color:#fff; }
-.phone { font-size:11px; color:#888; font-weight:400; }
-.status { font-size:10px; font-weight:700; padding:3px 10px; border-radius:10px; text-transform:capitalize; }
-.status.pending { background:rgba(245,158,11,.1); color:#f59e0b; }
-.status.confirmed { background:rgba(0,245,212,.1); color:#00f5d4; }
-.status.countered { background:rgba(96,165,250,.1); color:#60a5fa; }
-.status.declined { background:rgba(248,113,113,.1); color:#f87171; }
-.property { font-size:12px; color:#ccc; }
-.address, .requested, .note { font-size:11px; color:#888; margin-top:2px; }
+.user { font-size:14px; font-weight:700; color:var(--text); }
+.phone { font-size:13px; color:var(--muted); font-weight:400; }
+.status { font-size:12px; font-weight:700; padding:3px 10px; border-radius:10px; text-transform:capitalize; }
+.status.pending { background:rgba(180,83,9,0.1); color:var(--warning); }
+.status.confirmed { background:rgba(15,118,110,0.1); color:var(--primary-text); }
+.status.countered { background:rgba(29,78,216,0.1); color:var(--info); }
+.status.declined { background:rgba(185,28,28,0.1); color:var(--danger); }
+.property { font-size:13px; color:var(--text-2); }
+.address, .requested, .note { font-size:13px; color:var(--muted); margin-top:2px; }
 .respond-form { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
-.input { background:#0a0a0a; border:1px solid #1e1e1e; border-radius:7px; padding:7px 10px; font-size:11px; color:#fff; }
+.input { background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:7px 10px; font-size:13px; color:var(--text); }
 .actions { display:flex; gap:6px; }
-.btn-approve { background:#00f5d4; color:#0a0a0a; border:none; border-radius:7px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; }
-.btn-counter { background:transparent; border:1px solid #60a5fa; color:#60a5fa; border-radius:7px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; }
-.btn-reject { background:transparent; border:1px solid #f87171; color:#f87171; border-radius:7px; padding:7px 12px; font-size:11px; font-weight:700; cursor:pointer; }
-.resolved { font-size:11px; color:#aaa; margin-top:8px; }
-.empty-state { font-size:12px; color:#666; text-align:center; padding:30px 0; }
+.btn-approve { background:var(--primary); color:#fff; border:none; border-radius:7px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.btn-counter { background:transparent; border:1px solid var(--info); color:var(--info); border-radius:7px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.btn-reject { background:transparent; border:1px solid var(--danger); color:var(--danger); border-radius:7px; padding:7px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.resolved { font-size:13px; color:var(--text-2); margin-top:8px; }
+.empty-state { font-size:13px; color:var(--subtle); text-align:center; padding:30px 0; }
 </style>

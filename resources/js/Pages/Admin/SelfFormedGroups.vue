@@ -6,26 +6,6 @@
         <div class="admin-title">Self-Formed <em>Groups</em></div>
       </div>
 
-      <div class="admin-nav">
-        <button class="nav-btn" @click="router.visit('/admin')">Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/users')">Users</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-interests')">Interests</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-links')">Property Links</button>
-        <button class="nav-btn" @click="router.visit('/admin/property-listings')">Listings</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/finance')">Finance Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/legal')">Legal Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/broker')">Broker Agents</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/developer')">Developers</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/channel-partner')">Channel Partners</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-fund')">Financial Funds</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-providers/financial-institution')">Financial Institutions</button>
-        <button class="nav-btn" @click="router.visit('/admin/resource-provider-queries')">Provider Queries</button>
-        <button class="nav-btn" @click="router.visit('/admin/visit-requests')">Visits</button>
-        <button class="nav-btn" @click="router.visit('/admin/accord-documents')">Accord Docs</button>
-        <button class="nav-btn" @click="router.visit('/admin/question-proposals')">Question Proposals</button>
-        <button class="nav-btn active">Self-Formed Groups</button>
-        <button class="nav-btn" @click="router.visit('/admin/landing-content')">Front Page</button>
-      </div>
 
       <div v-if="$page.props.flash?.status" class="flash">{{ $page.props.flash.status }}</div>
 
@@ -49,7 +29,7 @@
                 <td>{{ m.mobile }}</td>
                 <td>{{ m.email || '—' }}</td>
                 <td>{{ m.pledged_stake_pct }}%</td>
-                <td :class="m.matched ? 'ok' : 'bad'">{{ m.matched ? '✓ registered' : '✕ not found' }}</td>
+                <td :class="m.matched ? 'ok' : 'bad'">{{ m.matched ? 'Registered' : 'Not found' }}</td>
               </tr>
             </tbody>
           </table>
@@ -108,43 +88,43 @@ function admitAdditional(id) {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .admin-hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.admin-title { font-size: 20px; font-weight: 900; color: #fff; flex: 1; }
-.admin-title em { font-style: normal; color: #00f5d4; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.admin-title { font-size: 20px; font-weight: 700; color: var(--text); flex: 1; }
+.admin-title em { font-style: normal; color: var(--primary-text); }
 .admin-nav { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
 .admin-nav::-webkit-scrollbar { display: none; }
-.nav-btn { flex-shrink: 0; background: #111; border: 1px solid #1e1e1e; color: #aaa; border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; }
-.nav-btn.active { background: rgba(0,245,212,.1); border-color: #00f5d4; color: #00f5d4; }
-.flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
-.section-label { font-size: 9px; font-weight: 700; color: #888; letter-spacing: .1em; margin-bottom: 10px; }
+.nav-btn { flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.nav-btn.active { background: rgba(15,118,110,0.1); border-color: var(--primary); color: var(--primary-text); }
+.flash { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-text); margin-bottom: 16px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .1em; margin-bottom: 10px; }
 .list { display: flex; flex-direction: column; gap: 10px; }
-.row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; }
+.row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .row-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 10px; }
-.user { font-size: 13px; font-weight: 700; color: #fff; }
-.status-badge { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: rgba(245,158,11,.1); color: #f59e0b; text-transform: uppercase; flex-shrink: 0; }
-.status-badge.approved { background: rgba(0,245,212,.1); color: #00f5d4; }
-.status-badge.rejected { background: rgba(239,68,68,.1); color: #ef4444; }
-.status-badge.in_progress { background: rgba(0,245,212,.1); color: #00f5d4; }
-.status-badge.warned { background: rgba(245,158,11,.1); color: #f59e0b; }
-.status-badge.eliminated { background: rgba(239,68,68,.1); color: #ef4444; }
-.status-badge.completed { background: rgba(34,197,94,.1); color: #22c55e; }
-.phone { font-size: 11px; color: #888; font-weight: 400; margin-left: 4px; }
-.property { font-size: 12px; color: #aaa; margin-bottom: 4px; }
-.group-note { font-size: 11px; color: #888; margin-bottom: 10px; }
-.group-note.warn { color: #ef4444; font-weight: 700; }
-.members { width: 100%; margin-bottom: 10px; font-size: 12px; border-collapse: collapse; }
-.members th { text-align: left; color: #666; font-size: 10px; text-transform: uppercase; padding: 4px 8px; }
-.members td { padding: 4px 8px; border-top: 1px solid #1e1e1e; color: #ccc; }
-.members td.ok { color: #00f5d4; }
-.members td.bad { color: #ef4444; }
+.user { font-size: 14px; font-weight: 700; color: var(--text); }
+.status-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: rgba(180,83,9,0.1); color: var(--warning); text-transform: uppercase; flex-shrink: 0; }
+.status-badge.approved { background: rgba(15,118,110,0.1); color: var(--primary-text); }
+.status-badge.rejected { background: rgba(185,28,28,0.1); color: var(--danger); }
+.status-badge.in_progress { background: rgba(15,118,110,0.1); color: var(--primary-text); }
+.status-badge.warned { background: rgba(180,83,9,0.1); color: var(--warning); }
+.status-badge.eliminated { background: rgba(185,28,28,0.1); color: var(--danger); }
+.status-badge.completed { background: rgba(21,128,61,0.1); color: var(--success); }
+.phone { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.property { font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
+.group-note { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.group-note.warn { color: var(--danger); font-weight: 700; }
+.members { width: 100%; margin-bottom: 10px; font-size: 13px; border-collapse: collapse; }
+.members th { text-align: left; color: var(--subtle); font-size: 12px; text-transform: uppercase; padding: 4px 8px; }
+.members td { padding: 4px 8px; border-top: 1px solid var(--border); color: var(--text-2); }
+.members td.ok { color: var(--primary-text); }
+.members td.bad { color: var(--danger); }
 .actions { display: flex; gap: 8px; }
-.btn-approve { flex: 1; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 900; cursor: pointer; }
-.btn-reject { flex: 1; background: transparent; border: 1px solid #ef4444; color: #ef4444; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-approve { flex: 1; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-reject { flex: 1; background: transparent; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .btn-approve:disabled, .btn-reject:disabled { opacity: .4; cursor: not-allowed; }
-.empty-state { text-align: center; padding: 40px; font-size: 13px; color: #555; background: #111; border: 1px solid #1e1e1e; border-radius: 12px; }
+.empty-state { text-align: center; padding: 40px; font-size: 14px; color: var(--subtle); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .actions-list { margin-top: 6px; }
-.action-item { display: flex; gap: 10px; align-items: center; font-size: 11px; color: #ccc; padding: 6px 0; border-top: 1px solid #1e1e1e; }
-.action-item .atype { text-transform: capitalize; font-weight: 700; color: #fff; flex: 1; }
-.members-complete { color: #888; margin-left: auto; }
+.action-item { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--text-2); padding: 6px 0; border-top: 1px solid var(--border); }
+.action-item .atype { text-transform: capitalize; font-weight: 700; color: var(--text); flex: 1; }
+.members-complete { color: var(--muted); margin-left: auto; }
 </style>

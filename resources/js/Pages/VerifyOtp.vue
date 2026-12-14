@@ -6,7 +6,7 @@
 
       <div class="inner">
         <div class="title">Verify your<br><em>number</em></div>
-        <div class="sub">OTP sent to <em>+91 {{ phone }}</em> via WhatsApp</div>
+        <div class="sub">OTP sent to <em>+91 {{ phone }}</em> via SMS</div>
 
         <form @submit.prevent="submit">
           <div class="otp-wrap">
@@ -106,7 +106,8 @@ function submit() {
 
 function resend() {
   router.post('/resend-otp', { phone: props.phone }, {
-    onSuccess: () => startCountdown()
+    onSuccess: () => startCountdown(),
+    onError: (errors) => { error.value = errors.otp || 'Could not resend the OTP. Please try again.' }
   })
 }
 </script>
@@ -125,7 +126,7 @@ function resend() {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.1), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.1), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
@@ -133,7 +134,7 @@ function resend() {
   position: absolute;
   width: 200px; height: 200px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.06), transparent 70%);
   bottom: -60px; left: -60px;
   pointer-events: none;
 }
@@ -144,77 +145,85 @@ function resend() {
 }
 .title {
   font-size: 32px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.03em;
   line-height: 1.1;
   margin-bottom: 8px;
 }
-.title em { font-style: normal; color: #00f5d4; }
+.title em { font-style: normal; color: var(--primary-text); }
 .sub {
-  font-size: 13px;
-  color: #555;
+  font-size: 14px;
+  color: var(--subtle);
   margin-bottom: 28px;
 }
-.sub em { font-style: normal; color: #00f5d4; }
+.sub em { font-style: normal; color: var(--primary-text); }
 .otp-wrap {
   display: flex;
+  justify-content: space-between;
   gap: 8px;
   margin-bottom: 16px;
 }
 .otp-box {
-  flex: 1;
-  background: #111;
-  border: 1px solid #1e1e1e;
+  /* min-width/width 0 lets the six boxes share the row; without it each
+     <input> keeps its ~150px intrinsic width and the row overflows. */
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  max-width: 52px;
+  height: 56px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 14px 0;
+  padding: 0;
+  font-family: inherit;
   font-size: 22px;
-  font-weight: 900;
-  color: #888;
+  font-weight: 700;
+  color: var(--muted);
   text-align: center;
   outline: none;
   transition: border-color .2s, color .2s;
 }
 .otp-box.active {
-  border-color: #00f5d4;
-  color: #fff;
+  border-color: var(--primary);
+  color: var(--text);
 }
 .otp-box.filled {
-  border-color: #1a3330;
-  color: #00f5d4;
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 .btn {
   width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
+  background: var(--primary);
+  color: #fff;
   border: none;
   border-radius: 10px;
   padding: 14px;
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
   transition: opacity .2s;
 }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .err {
-  font-size: 11px;
-  color: #ef4444;
+  font-size: 13px;
+  color: var(--danger);
   margin-bottom: 10px;
   text-align: center;
 }
 .resend {
-  font-size: 12px;
-  color: #444;
+  font-size: 13px;
+  color: var(--subtle);
   text-align: center;
   margin-top: 16px;
 }
-.resend em { font-style: normal; color: #00f5d4; }
-.resend a { color: #00f5d4; text-decoration: none; }
+.resend em { font-style: normal; color: var(--primary-text); }
+.resend a { color: var(--primary-text); text-decoration: none; }
 .change {
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
   margin-top: 12px;
 }
-.change a { color: #333; text-decoration: none; }
-.change a:hover { color: #555; }
+.change a { color: var(--text); text-decoration: none; }
+.change a:hover { color: var(--subtle); }
 </style>

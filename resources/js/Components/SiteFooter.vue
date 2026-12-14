@@ -1,72 +1,46 @@
 <template>
   <footer class="site-footer">
-    <div class="footer-grid">
-      <div class="footer-col">
-        <div class="footer-heading">Our Products</div>
-        <template v-for="item in ourProducts" :key="item.label">
-          <div v-if="item.dropdown" class="footer-dropdown">
-            <a class="footer-link">{{ item.label }} ▾</a>
-            <div class="footer-dropdown-menu">
-              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
-            </div>
-          </div>
-          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
-        </template>
-      </div>
-      <div class="footer-col">
-        <div class="footer-heading">About Us</div>
-        <template v-for="item in aboutUs" :key="item.label">
-          <div v-if="item.dropdown" class="footer-dropdown">
-            <a class="footer-link">{{ item.label }} ▾</a>
-            <div class="footer-dropdown-menu">
-              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
-            </div>
-          </div>
-          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
-        </template>
-      </div>
-      <div class="footer-col">
-        <div class="footer-heading">Resources</div>
-        <template v-for="item in resources" :key="item.label">
-          <div v-if="item.dropdown" class="footer-dropdown">
-            <a class="footer-link">{{ item.label }} ▾</a>
-            <div class="footer-dropdown-menu">
-              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
-            </div>
-          </div>
-          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
-        </template>
-      </div>
-      <div class="footer-col">
-        <div class="footer-heading">Services</div>
-        <a v-for="item in services" :key="item.label" :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">
-          {{ item.label }}
-        </a>
-      </div>
-      <!-- 28 Oct 2026, owner's own link list: a 5th column, right of Services, for the real
-           project social links + Contact Us. External links -- real <a> tags, not router.visit,
-           since these leave the app entirely. Corrected same day (ii): tappable icon tiles,
-           not a text-link list -- the name is still readable via the native title tooltip. -->
-      <div class="footer-col">
-        <div class="footer-heading">Connect With Us</div>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="fb-logo">
+          <img src="/images/logo.jpg" alt="" />
+          <span>We<em>Grow</em>Togetherr</span>
+        </div>
+        <p class="fb-tag">Fractional property co-ownership for India. Choose the property, choose your partners, agree the rules before you buy.</p>
         <div class="social-row">
           <a
             v-for="item in social"
             :key="item.label"
-            class="social-icon"
+            :class="['social-icon', item.key]"
             :href="item.href"
             :target="item.label === 'Contact Us' ? undefined : '_blank'"
             :rel="item.label === 'Contact Us' ? undefined : 'noopener'"
             :title="item.label"
             :aria-label="item.label"
-            v-html="item.svg"
-          ></a>
+          ><i :class="['bi', item.icon]"></i></a>
         </div>
+      </div>
+
+      <div v-for="col in columns" :key="col.heading" class="footer-col">
+        <div class="footer-heading">{{ col.heading }}</div>
+        <template v-for="item in col.items" :key="item.label">
+          <div v-if="item.dropdown" class="footer-dropdown">
+            <a class="footer-link">{{ item.label }} <i class="bi bi-chevron-up"></i></a>
+            <div class="footer-dropdown-menu">
+              <a v-for="d in item.dropdown" :key="d.label" @click="go(d.href)">{{ d.label }}</a>
+            </div>
+          </div>
+          <a v-else :class="['footer-link', { inert: !item.href }]" @click="go(item.href)">{{ item.label }}</a>
+        </template>
       </div>
     </div>
     <div class="footer-bottom">
-      <span class="footer-logo">We<em>Grow</em>Togetherr</span>
-      <span class="footer-copy">© {{ year }} WeGrowTogetherr · Fractional co-ownership, done right.</span>
+      <span>&copy; {{ year }} WeGrowTogetherr. All rights reserved.</span>
+      <span class="fb-links">
+        <a @click="go('/about-us')">About</a>
+        <a @click="go('/faq')">FAQ</a>
+        <a @click="go('/contact')">Contact</a>
+      </span>
     </div>
   </footer>
 </template>
@@ -130,35 +104,40 @@ const services = [
   { label: 'Valuation', href: '/resources/finance' },
   { label: 'Innovative Financing', href: '/resources/finance' },
 ]
-// 28 Oct 2026 -- the owner's own real social-site links, given directly, verbatim. Hand-drawn
-// minimal glyphs (no external icon font/CDN -- same local-asset convention this app already
-// uses, e.g. StepsToGrowDeck's own SVG illustrations), 0 0 24 24 viewBox, currentColor fill/
-// stroke so they pick up .social-icon's own color/hover styling.
+// 28 Oct 2026 -- the owner's own real social-site links, given directly, verbatim.
+// 9 Dec 2026 -- icons now come from the Bootstrap Icons font (bundled locally via npm).
 const social = [
   {
-    label: 'Facebook', href: 'https://www.facebook.com/WeGrowTogetherr',
-    svg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13.5 21v-7.5h2.5l.4-3H13.5V8.5c0-.87.24-1.46 1.49-1.46H16.5V4.35C16.22 4.31 15.27 4.23 14.16 4.23c-2.32 0-3.91 1.42-3.91 4.02V10.5H7.75v3H10.25V21h3.25z"/></svg>',
+    key: 'facebook', label: 'Facebook', href: 'https://www.facebook.com/WeGrowTogetherr',
+    icon: 'bi-facebook',
   },
   {
-    label: 'Instagram', href: 'https://www.instagram.com/wegrowtogetherr/?hl=en',
-    svg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>',
+    key: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/wegrowtogetherr/?hl=en',
+    icon: 'bi-instagram',
   },
   {
-    label: 'YouTube', href: 'https://www.youtube.com/@prasingh6318',
-    svg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.3 9.3v5.4l5-2.7z" fill="currentColor" stroke="none"/></svg>',
+    key: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@prasingh6318',
+    icon: 'bi-youtube',
   },
   {
-    label: 'X', href: 'https://x.com/WeGrowTogetherr',
-    svg: '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M18.3 3h3l-6.6 7.6L22.5 21h-6.1l-4.8-6.3L6.1 21H3.1l7.1-8.1L2 3h6.3l4.3 5.8zM17.2 19.2h1.7L7.9 4.7H6.1z"/></svg>',
+    key: 'x', label: 'X', href: 'https://x.com/WeGrowTogetherr',
+    icon: 'bi-twitter-x',
   },
   {
-    label: 'Blog', href: 'https://15.252.22.135/wp-admin',
-    svg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V4.5A1 1 0 0 1 5 3.5h14a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+    key: 'blog', label: 'Blog', href: 'https://15.252.22.135/wp-admin',
+    icon: 'bi-journal-text',
   },
   {
-    label: 'Contact Us', href: 'mailto:realpra59@gmail.com',
-    svg: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M4 6.5l8 6.5 8-6.5"/></svg>',
+    key: 'email', label: 'Contact Us', href: 'mailto:ContactUs@WeGrowTogetherr.com',
+    icon: 'bi-envelope',
   },
+]
+
+const columns = [
+  { heading: 'Our Products', items: ourProducts },
+  { heading: 'About Us', items: aboutUs },
+  { heading: 'Resources', items: resources },
+  { heading: 'Services', items: services },
 ]
 
 const year = new Date().getFullYear()
@@ -169,67 +148,63 @@ function go(href) {
 </script>
 
 <style scoped>
-.site-footer {
-  border-top: 1px solid #1a1a1a;
-  margin-top: 40px;
-  padding: 32px 20px 24px;
-  background: #0a0a0a;
+.site-footer { background: var(--brand-navy); color: #cbd5e1; margin-top: 64px; }
+.footer-inner {
+  max-width: 1280px; margin: 0 auto; padding: 48px 24px 32px;
+  display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); gap: 32px;
 }
-.footer-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 16px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-@media (min-width: 720px) {
-  .footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (min-width: 1000px) {
-  .footer-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-.footer-col { display: flex; flex-direction: column; gap: 8px; }
-.footer-heading {
-  font-size: 10px;
-  font-weight: 700;
-  color: #00f5d4;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
-.footer-link {
-  font-size: 12px;
-  color: #aaa;
-  cursor: pointer;
-  width: fit-content;
-}
-.footer-link:hover { color: #00f5d4; }
-.footer-link.inert {
-  color: #444;
-  cursor: default;
-}
-.footer-link.inert:hover { color: #444; }
+.fb-logo { display: flex; align-items: center; gap: 10px; }
+.fb-logo img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.fb-logo span { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: -.02em; }
+.fb-logo em { font-style: normal; color: #5eead4; }
+.fb-tag { color: #94a3b8; font-size: 14px; line-height: 1.6; margin: 14px 0 18px; max-width: 300px; }
 .social-row { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Each icon sits on its own brand colour; hover lifts it with a matching glow. */
 .social-icon {
-  width: 36px; height: 36px; border-radius: 50%; background: #111; border: 1px solid #1e1e1e;
-  color: #aaa; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  --brand: #475569;
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--brand); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+  text-decoration: none !important;
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
 }
-.social-icon:hover { color: #00f5d4; border-color: #00f5d4; }
+.social-icon:hover { color: #fff; transform: translateY(-3px) scale(1.08); box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 55%, transparent); filter: brightness(1.08); }
+.social-icon.facebook { --brand: #1877f2; }
+.social-icon.instagram { --brand: #d62976; background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
+.social-icon.youtube { --brand: #ff0000; }
+/* X's brand colour is black; a thin ring keeps it visible on the navy footer. */
+.social-icon.x { --brand: #000000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.social-icon.x:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4), 0 6px 16px rgba(0, 0, 0, .5); }
+.social-icon.blog { --brand: #21759b; } /* WordPress blue -- the blog runs on WordPress */
+.social-icon.email { --brand: #ea4335; } /* Gmail red -- the contact address is Gmail */
+
+.footer-col { display: flex; flex-direction: column; gap: 10px; }
+.footer-heading { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+.footer-link { font-size: 14px; color: #94a3b8; cursor: pointer; width: fit-content; text-decoration: none !important; }
+.footer-link:hover { color: #fff; }
+.footer-link .bi { font-size: 10px; margin-left: 2px; }
+.footer-link.inert { color: #475569; cursor: default; }
+
 .footer-dropdown { position: relative; width: fit-content; }
-.footer-dropdown-menu { display: none; position: absolute; bottom: 100%; left: 0; background: #111; border: 1px solid #1e1e1e; border-radius: 8px; padding: 6px; min-width: 170px; flex-direction: column; z-index: 10; margin-bottom: 4px; }
-.footer-dropdown:hover .footer-dropdown-menu { display: flex; }
-.footer-dropdown-menu a { font-size: 12px; color: #aaa; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-.footer-dropdown-menu a:hover { background: #1a1a1a; color: #00f5d4; }
-.footer-bottom {
-  max-width: 1100px;
-  margin: 28px auto 0;
-  padding-top: 16px;
-  border-top: 1px solid #1a1a1a;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.footer-dropdown-menu {
+  display: none; position: absolute; bottom: 100%; left: 0; z-index: 10;
+  flex-direction: column; min-width: 190px; padding: 6px; margin-bottom: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
 }
-.footer-logo { font-size: 13px; font-weight: 900; color: #fff; }
-.footer-logo em { font-style: normal; color: #00f5d4; }
-.footer-copy { font-size: 10px; color: #555; }
+.footer-dropdown:hover .footer-dropdown-menu { display: flex; }
+.footer-dropdown-menu a { font-size: 14px; color: var(--text); padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; text-decoration: none !important; }
+.footer-dropdown-menu a:hover { background: var(--surface-2); color: var(--primary-text); }
+
+.footer-bottom {
+  max-width: 1280px; margin: 0 auto; padding: 18px 24px 28px;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 13px; color: #64748b;
+}
+.fb-links { display: flex; gap: 20px; }
+.fb-links a { color: #94a3b8; cursor: pointer; }
+.fb-links a:hover { color: #fff; text-decoration: none; }
+
+@media (max-width: 1000px) { .footer-inner { grid-template-columns: repeat(3, minmax(0, 1fr)); } .footer-brand { grid-column: 1 / -1; } }
+@media (max-width: 620px) { .footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 36px 16px 24px; } }
 </style>

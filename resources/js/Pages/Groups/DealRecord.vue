@@ -65,7 +65,7 @@
           <template v-else-if="pdfUrl">
             <input v-model="signedName" type="text" placeholder="Type your full legal name" class="text-input" />
             <label class="agree-row"><input type="checkbox" v-model="agreed" /> I agree to the terms recorded in this document.</label>
-            <button class="btn-main" :disabled="signing || !agreed || !signedName" @click="sign">{{ signing ? 'Signing...' : '✍️ Sign the Deal Record' }}</button>
+            <button class="btn-main" :disabled="signing || !agreed || !signedName" @click="sign">{{ signing ? 'Signing...' : 'Sign the Deal Record' }}</button>
           </template>
           <div v-if="signatures.length" class="sig-list">
             <div class="sig-list-title">SIGNED SO FAR ({{ signatures.length }})</div>
@@ -113,8 +113,8 @@ const form = reactive({
 
 function statusLabel(s) {
   if (s === 'succeeded') return '✓ Succeeded'
-  if (s === 'failed') return '✗ Failed'
-  return '⏳ In Process'
+  if (s === 'failed') return 'Failed'
+  return 'In process'
 }
 
 function submit() {
@@ -144,36 +144,36 @@ function sign() {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-.back { font-size: 12px; color: #aaa; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 18px; font-weight: 900; color: #fff; flex: 1; }
-.title em { font-style: normal; color: #00f5d4; }
-.flash { background: rgba(0,245,212,.1); border: 1px solid rgba(0,245,212,.3); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #00f5d4; margin-bottom: 16px; }
-.sub-note { font-size: 11px; color: #777; line-height: 1.5; margin-bottom: 14px; }
-.warn-box { background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.3); border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #f87171; margin-bottom: 14px; }
-.status-card, .form-card, .sign-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-.status-title, .form-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 10px; }
-.status-pill { display: inline-block; font-size: 13px; font-weight: 700; border-radius: 8px; padding: 6px 14px; }
-.status-pill.in_process { background: rgba(245,158,11,.1); color: #f59e0b; border: 1px solid rgba(245,158,11,.3); }
-.status-pill.succeeded { background: rgba(0,245,212,.1); color: #00f5d4; border: 1px solid rgba(0,245,212,.3); }
-.status-pill.failed { background: rgba(239,68,68,.1); color: #ef4444; border: 1px solid rgba(239,68,68,.3); }
-.status-meta { font-size: 11px; color: #555; margin-top: 8px; }
+.back { font-size: 13px; color: var(--text-2); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 18px; font-weight: 700; color: var(--text); flex: 1; }
+.title em { font-style: normal; color: var(--primary-text); }
+.flash { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-text); margin-bottom: 16px; }
+.sub-note { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.warn-box { background: rgba(185,28,28,0.08); border: 1px solid rgba(185,28,28,0.35); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--danger); margin-bottom: 14px; }
+.status-card, .form-card, .sign-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.status-title, .form-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 10px; }
+.status-pill { display: inline-block; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 6px 14px; }
+.status-pill.in_process { background: rgba(180,83,9,0.1); color: var(--warning); border: 1px solid rgba(180,83,9,0.35); }
+.status-pill.succeeded { background: rgba(15,118,110,0.1); color: var(--primary-text); border: 1px solid rgba(15,118,110,0.35); }
+.status-pill.failed { background: rgba(185,28,28,0.1); color: var(--danger); border: 1px solid rgba(185,28,28,0.35); }
+.status-meta { font-size: 13px; color: var(--subtle); margin-top: 8px; }
 .tap-row { display: flex; gap: 8px; margin-bottom: 14px; }
-.tap-btn { flex: 1; background: #0a0a0a; border: 1px solid #1e1e1e; color: #aaa; border-radius: 8px; padding: 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
-.tap-btn.active { border-color: #00f5d4; color: #00f5d4; background: rgba(0,245,212,.08); }
-.tap-btn.go.active { border-color: #00f5d4; color: #0a0a0a; background: #00f5d4; }
-.field-label { font-size: 11px; color: #888; margin: 10px 0 6px; }
-.text-input, .select-input, .textarea-input, .file-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; color: #fff; padding: 10px; font-size: 13px; box-sizing: border-box; margin-bottom: 4px; }
-.textarea-input { min-height: 70px; resize: vertical; font-family: inherit; }
-.btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 900; cursor: pointer; margin-top: 12px; }
+.tap-btn { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text-2); border-radius: 8px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.tap-btn.active { border-color: var(--primary); color: var(--primary-text); background: rgba(15,118,110,0.08); }
+.tap-btn.go.active { border-color: var(--primary); color: #fff; background: var(--primary); }
+.field-label { font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+.text-input, .select-input, .textarea-input, .file-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px; font-size: 14px; box-sizing: border-box; margin-bottom: 4px; }
+.textarea-input { min-height: 70px; resize: vertical; font-family: var(--font); }
+.btn-main { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 12px; }
 .btn-main:disabled { opacity: .4; cursor: not-allowed; }
-.kv-row { display: flex; justify-content: space-between; font-size: 12px; color: #ccc; padding: 6px 0; border-bottom: 1px solid #0f0f0f; }
+.kv-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); padding: 6px 0; border-bottom: 1px solid var(--border); }
 .kv-row:last-child { border-bottom: none; }
-.already-signed { font-size: 12px; color: #00f5d4; padding: 10px 0; }
-.agree-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; margin: 10px 0; }
-.sig-list { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; }
-.sig-list-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 6px; }
-.sig-list-row { font-size: 11px; color: #aaa; padding: 3px 0; }
-.btn-outline { display: block; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 10px; padding: 14px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; margin-bottom: 12px; }
+.already-signed { font-size: 13px; color: var(--primary-text); padding: 10px 0; }
+.agree-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin: 10px 0; }
+.sig-list { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sig-list-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 6px; }
+.sig-list-row { font-size: 13px; color: var(--text-2); padding: 3px 0; }
+.btn-outline { display: block; background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; margin-bottom: 12px; }
 .next-btn { margin-top: 4px; }
 </style>

@@ -15,7 +15,7 @@
 
         <!-- Swipe indicators -->
         <div class="ind-nope" :style="{ opacity: swipeX < -30 ? Math.min(1, Math.abs(swipeX)/100) : 0 }">SKIP</div>
-        <div class="ind-love" :style="{ opacity: swipeX > 30 ? Math.min(1, swipeX/100) : 0 }">INVEST ♥</div>
+        <div class="ind-love" :style="{ opacity: swipeX > 30 ? Math.min(1, swipeX/100) : 0 }">INVEST <i class="bi bi-heart-fill"></i></div>
 
         <!-- Property cards -->
         <div v-for="(card, i) in visibleCards" :key="card.id"
@@ -29,12 +29,12 @@
           <div class="pc-img" :style="{ background: card.gradient }">
             <span class="pc-type-badge">{{ card.type }}</span>
             <span v-if="card.member_count" class="pc-slots">{{ card.member_count }} already in</span>
-            <div class="pc-emoji">{{ card.emoji }}</div>
+            <div class="pc-emoji"><i :class="['bi', card.emoji]"></i></div>
           </div>
 
           <!-- Card body -->
           <div class="pc-body">
-            <div class="pc-loc">📍 {{ card.location }}</div>
+            <div class="pc-loc"><i class="bi bi-geo-alt"></i> {{ card.location }}</div>
             <div class="pc-name">{{ card.name }}</div>
             <div class="pc-yield-row">
               <span v-if="card.yield" class="pc-yield">{{ card.yield }}% yield</span>
@@ -44,7 +44,7 @@
             <div class="pc-compat">
               <div class="pc-compat-lbl">
                 <span>Stake already interested</span>
-                <span :style="{ color: card.interestPct >= 90 ? '#00f5d4' : '#888' }">{{ card.interestPct }}%</span>
+                <span :style="{ color: card.interestPct >= 90 ? '#0f766e' : '#888' }">{{ card.interestPct }}%</span>
               </div>
               <div class="pc-compat-track">
                 <div class="pc-compat-fill" :style="{ width: Math.min(100, card.interestPct) + '%' }"></div>
@@ -56,7 +56,7 @@
 
         <!-- Empty state -->
         <div v-if="visibleCards.length === 0" class="empty-cards">
-          <div class="empty-icon">🏢</div>
+          <div class="empty-icon"><i class="bi bi-buildings"></i></div>
           <div class="empty-title">No more properties</div>
           <div class="empty-sub">Check back soon for new listings</div>
           <button class="btn-reset" @click="resetCards">See again →</button>
@@ -65,9 +65,9 @@
 
       <!-- Action buttons -->
       <div class="actions" v-if="visibleCards.length > 0">
-        <button class="act-btn pass" @click="doSwipe('left')" title="Skip">✕</button>
+        <button class="act-btn pass" @click="doSwipe('left')" title="Skip"><i class="bi bi-x-lg"></i></button>
         <button class="act-btn info" @click="showInfo" title="Info">ℹ</button>
-        <button class="act-btn like" @click="doSwipe('right')" title="Invest">♥</button>
+        <button class="act-btn like" @click="doSwipe('right')" title="Invest"><i class="bi bi-heart-fill"></i></button>
       </div>
 
       <div class="swipe-hint">← drag or use buttons</div>
@@ -75,7 +75,7 @@
       <!-- Express-interest overlay -->
       <div :class="['match-overlay', { show: showMatch }]">
         <div class="match-inner">
-          <div class="match-icon">🤝</div>
+          <div class="match-icon"><i class="bi bi-people-fill"></i></div>
           <div class="match-title">Express Interest</div>
           <div class="match-sub"><em>{{ matchedCard?.name }}</em></div>
           <div class="match-detail">{{ matchedCard?.yield ? matchedCard.yield + '% yield · ' : '' }}{{ matchedCard?.location }}</div>
@@ -109,14 +109,14 @@ const GRADIENTS = {
   commercial: 'linear-gradient(135deg, #0a1a3e, #1a3a8f)',
   mixed: 'linear-gradient(135deg, #1e1b4b, #3730a3)',
 }
-const EMOJIS = { residential: '🏠', commercial: '🏢', mixed: '🏗' }
+const EMOJIS = { residential: 'bi-house', commercial: 'bi-building', mixed: 'bi-buildings' }
 
 const allCards = computed(() => props.properties.map(p => ({
   id: p.id,
   name: p.property_address || `${p.property_type || 'Property'} — ${p.city || ''}`,
   location: p.city || '—',
   type: p.property_type ? p.property_type.charAt(0).toUpperCase() + p.property_type.slice(1) : 'Property',
-  emoji: EMOJIS[p.property_type] || '🏢',
+  emoji: EMOJIS[p.property_type] || 'bi-building',
   gradient: GRADIENTS[p.property_type] || GRADIENTS.mixed,
   yield: p.gross_yield_pct,
   priceLacs: p.expected_price_lacs,
@@ -249,7 +249,7 @@ function submitInterest() {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.08), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.08), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
@@ -257,21 +257,21 @@ function submitInterest() {
   position: absolute;
   width: 200px; height: 200px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.05), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.05), transparent 70%);
   bottom: 100px; left: -60px;
   pointer-events: none;
 }
 .hdr { margin-bottom: 12px; position: relative; }
 .hdr-title {
   font-size: 26px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.03em;
   line-height: 1.1;
   margin-bottom: 4px;
 }
-.hdr-title em { font-style: normal; color: #00f5d4; }
-.hdr-sub { font-size: 12px; color: #aaa; }
+.hdr-title em { font-style: normal; color: var(--primary-text); }
+.hdr-sub { font-size: 13px; color: var(--text-2); }
 
 .prefs {
   display: flex;
@@ -283,21 +283,21 @@ function submitInterest() {
 }
 .prefs::-webkit-scrollbar { display: none; }
 .pref-chip {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   padding: 4px 12px;
   border-radius: 20px;
-  border: 1px solid #222;
-  color: #bbb;
+  border: 1px solid var(--border);
+  color: var(--text-2);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
   transition: all .15s;
 }
 .pref-chip.on {
-  background: rgba(0,245,212,.1);
-  border-color: #00f5d4;
-  color: #00f5d4;
+  background: rgba(15,118,110,0.1);
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 
 .card-arena {
@@ -315,12 +315,12 @@ function submitInterest() {
   top: 50%;
   transform: translateY(-50%);
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   padding: 6px 14px;
   border-radius: 8px;
-  background: rgba(239,68,68,.15);
-  border: 2px solid #ef4444;
-  color: #ef4444;
+  background: rgba(185,28,28,0.15);
+  border: 2px solid var(--danger);
+  color: var(--danger);
   pointer-events: none;
   z-index: 20;
   transition: opacity .1s;
@@ -331,12 +331,12 @@ function submitInterest() {
   top: 50%;
   transform: translateY(-50%);
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   padding: 6px 14px;
   border-radius: 8px;
-  background: rgba(0,245,212,.15);
-  border: 2px solid #00f5d4;
-  color: #00f5d4;
+  background: rgba(15,118,110,0.15);
+  border: 2px solid var(--primary);
+  color: var(--primary-text);
   pointer-events: none;
   z-index: 20;
   transition: opacity .1s;
@@ -347,7 +347,7 @@ function submitInterest() {
   width: 260px;
   border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0,0,0,.6);
+  box-shadow: 0 20px 60px rgba(15,23,42,0.12);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -366,53 +366,53 @@ function submitInterest() {
   position: absolute;
   top: 10px;
   left: 10px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 10px;
-  background: rgba(0,245,212,.9);
-  color: #0a0a0a;
+  background: rgba(15,118,110,0.9);
+  color: var(--text);
 }
 .pc-slots {
   position: absolute;
   bottom: 10px;
   right: 10px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 10px;
   background: rgba(0,0,0,.6);
-  color: #00f5d4;
+  color: var(--primary-text);
 }
 .pc-body {
-  background: #111;
+  background: var(--surface);
   padding: 14px;
 }
-.pc-loc { font-size: 10px; color: #bbb; margin-bottom: 4px; }
-.pc-name { font-size: 15px; font-weight: 900; color: #fff; margin-bottom: 6px; letter-spacing: -.02em; }
+.pc-loc { font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+.pc-name { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; letter-spacing: -.02em; }
 .pc-yield-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
-.pc-yield { font-size: 16px; font-weight: 900; color: #00f5d4; }
-.pc-yield-lbl { font-size: 10px; color: #aaa; }
+.pc-yield { font-size: 16px; font-weight: 700; color: var(--primary-text); }
+.pc-yield-lbl { font-size: 12px; color: var(--text-2); }
 .pc-compat { margin-bottom: 8px; }
-.pc-compat-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #aaa; margin-bottom: 4px; }
-.pc-compat-track { height: 4px; background: #1e1e1e; border-radius: 2px; overflow: hidden; }
-.pc-compat-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7c3aed, #00f5d4); }
-.pc-agent { font-size: 9px; color: #888; }
+.pc-compat-lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+.pc-compat-track { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.pc-compat-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, #6d28d9, var(--primary)); }
+.pc-agent { font-size: 12px; color: var(--muted); }
 
 .empty-cards {
   text-align: center;
   padding: 40px 20px;
 }
 .empty-icon { font-size: 40px; margin-bottom: 12px; }
-.empty-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px; }
-.empty-sub { font-size: 12px; color: #aaa; margin-bottom: 16px; }
+.empty-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.empty-sub { font-size: 13px; color: var(--text-2); margin-bottom: 16px; }
 .btn-reset {
   background: transparent;
-  border: 1px solid #00f5d4;
-  color: #00f5d4;
+  border: 1px solid var(--primary);
+  color: var(--primary-text);
   border-radius: 8px;
   padding: 8px 20px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -437,16 +437,16 @@ function submitInterest() {
   transition: transform .2s;
 }
 .act-btn:hover { transform: scale(1.1); }
-.pass { background: #ef4444; color: #fff; }
-.info { background: #2563eb; color: #fff; width: 40px; height: 40px; font-size: 16px; }
-.like { background: #00f5d4; color: #0a0a0a; }
+.pass { background: var(--danger); color: #fff; }
+.info { background: var(--info); color: #fff; width: 40px; height: 40px; font-size: 16px; }
+.like { background: var(--primary); color: #fff; }
 
-.swipe-hint { font-size: 10px; color: #222; text-align: center; padding-bottom: 16px; }
+.swipe-hint { font-size: 12px; color: var(--text); text-align: center; padding-bottom: 16px; }
 
 .match-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10,10,10,.92);
+  background: rgba(15,23,42,0.92);
   display: none;
   align-items: center;
   justify-content: center;
@@ -461,26 +461,26 @@ function submitInterest() {
 .match-icon { font-size: 64px; margin-bottom: 12px; }
 .match-title {
   font-size: 28px;
-  font-weight: 900;
-  color: #00f5d4;
+  font-weight: 700;
+  color: var(--primary-text);
   letter-spacing: -.03em;
   margin-bottom: 8px;
 }
-.match-sub { font-size: 14px; color: #888; margin-bottom: 4px; }
-.match-sub em { font-style: normal; color: #fff; }
-.match-detail { font-size: 12px; color: #bbb; margin-bottom: 24px; }
-.match-error { font-size: 11px; color: #ef4444; margin-bottom: 10px; }
-.match-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 12px; font-size: 13px; margin-bottom: 10px; outline: none; box-sizing: border-box; font-family: inherit; text-align: center; }
-.match-input:focus { border-color: #00f5d4; }
+.match-sub { font-size: 15px; color: var(--muted); margin-bottom: 4px; }
+.match-sub em { font-style: normal; color: var(--text); }
+.match-detail { font-size: 13px; color: var(--text-2); margin-bottom: 24px; }
+.match-error { font-size: 13px; color: var(--danger); margin-bottom: 10px; }
+.match-input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 12px; font-size: 14px; margin-bottom: 10px; outline: none; box-sizing: border-box; font-family: var(--font); text-align: center; }
+.match-input:focus { border-color: var(--primary); }
 .match-btn {
   width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
+  background: var(--primary);
+  color: #fff;
   border: none;
   border-radius: 10px;
   padding: 14px;
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
   margin-bottom: 10px;
 }
@@ -488,8 +488,8 @@ function submitInterest() {
 .match-skip {
   background: transparent;
   border: none;
-  color: #aaa;
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: 13px;
   cursor: pointer;
   width: 100%;
   padding: 8px;

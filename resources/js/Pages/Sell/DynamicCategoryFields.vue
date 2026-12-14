@@ -47,12 +47,12 @@ function emitUpdate() {
 </script>
 
 <style scoped>
-.section-label { font-size:9px; font-weight:700; color:#444; letter-spacing:.1em; margin:18px 0 8px; }
-.cat-block { background:#111; border:1px solid #1e1e1e; border-radius:10px; padding:12px; margin-bottom:10px; }
-.cat-name { font-size:11px; font-weight:700; color:#00f5d4; margin-bottom:8px; }
+.section-label { font-size:12px; font-weight:700; color:var(--subtle); letter-spacing:.1em; margin:18px 0 8px; }
+.cat-block { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+.cat-name { font-size:13px; font-weight:700; color:var(--primary-text); margin-bottom:8px; }
 .cat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; }
 .cat-field { display:flex; align-items:center; }
-.input { width:100%; background:#0a0a0a; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:9px 11px; font-size:12px; outline:none; box-sizing:border-box; font-family:inherit; }
-.input:focus { border-color:#00f5d4; }
-.check { font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; }
+.input { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 11px; font-size:13px; outline:none; box-sizing:border-box; font-family: var(--font); }
+.input:focus { border-color:var(--primary); }
+.check { font-size:13px; color:var(--text-2); display:flex; align-items:center; gap:6px; }
 </style>

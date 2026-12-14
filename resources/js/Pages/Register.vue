@@ -60,7 +60,7 @@
           </button>
         </form>
 
-        <div class="note">OTP sent via <em>WhatsApp</em></div>
+        <div class="note">OTP sent via <em>SMS</em></div>
 
         <div class="login-link">
           Already have an account?<br />
@@ -105,7 +105,7 @@ const submit = () => {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.1), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.1), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
@@ -113,7 +113,7 @@ const submit = () => {
   position: absolute;
   width: 200px; height: 200px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.06), transparent 70%);
   bottom: -60px; left: -60px;
   pointer-events: none;
 }
@@ -127,32 +127,32 @@ const submit = () => {
    visible pill buttons instead of faint text links. */
 .back-home {
   display: inline-block;
-  font-size: 14px;
-  color: #ccc;
-  background: #111;
-  border: 1px solid #1e1e1e;
+  font-size: 15px;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 10px 18px;
   cursor: pointer;
   margin-bottom: 22px;
   font-weight: 700;
 }
-.back-home:hover { color: #00f5d4; border-color: #00f5d4; }
+.back-home:hover { color: var(--primary-text); border-color: var(--primary); }
 .title {
   font-size: 32px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.03em;
   line-height: 1.1;
   margin-bottom: 8px;
 }
 .title em {
   font-style: normal;
-  color: #00f5d4;
+  color: var(--primary-text);
 }
 .sub {
-  font-size: 13px;
-  color: #555;
+  font-size: 14px;
+  color: var(--subtle);
   margin-bottom: 28px;
 }
 .field-wrap {
@@ -160,23 +160,23 @@ const submit = () => {
 }
 .field {
   width: 100%;
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 13px 16px;
-  font-size: 14px;
-  color: #888;
+  font-size: 15px;
+  color: var(--muted);
   outline: none;
   transition: border-color .2s, color .2s;
   box-sizing: border-box;
 }
 .field.active {
-  border-color: #00f5d4;
-  color: #fff;
+  border-color: var(--primary);
+  color: var(--text);
 }
 .field.filled {
-  border-color: #1a3330;
-  color: #00f5d4;
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 .phone-field {
   display: flex;
@@ -188,28 +188,28 @@ const submit = () => {
   background: none;
   border: none;
   outline: none;
-  font-size: 14px;
+  font-size: 15px;
   color: inherit;
   flex: 1;
   padding: 13px 0;
 }
 .prefix {
-  font-size: 14px;
-  color: #555;
+  font-size: 15px;
+  color: var(--subtle);
   font-weight: 500;
   flex-shrink: 0;
 }
-.phone-field.active .prefix { color: #00f5d4; }
-.phone-field.filled .prefix { color: #00a898; }
+.phone-field.active .prefix { color: var(--primary-text); }
+.phone-field.filled .prefix { color: var(--primary-text); }
 .btn {
   width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
+  background: var(--primary);
+  color: #fff;
   border: none;
   border-radius: 10px;
   padding: 14px;
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: -.01em;
   cursor: pointer;
   margin-top: 8px;
@@ -218,31 +218,31 @@ const submit = () => {
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn:hover:not(:disabled) { opacity: .9; }
 .note {
-  font-size: 11px;
-  color: #333;
+  font-size: 13px;
+  color: var(--text);
   text-align: center;
   margin-top: 12px;
 }
-.note em { font-style: normal; color: #00f5d4; }
+.note em { font-style: normal; color: var(--primary-text); }
 .err {
-  font-size: 11px;
-  color: #ef4444;
+  font-size: 13px;
+  color: var(--danger);
   margin-top: 4px;
   padding-left: 4px;
 }
 .login-link {
-  font-size: 13px;
-  color: #888;
+  font-size: 14px;
+  color: var(--muted);
   text-align: center;
   margin-top: 20px;
 }
 .login-link-btn {
   display: inline-block;
-  color: #04110f;
-  background: #00f5d4;
+  color: #fff;
+  background: var(--primary);
   text-decoration: none;
-  font-weight: 800;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 15px;
   padding: 9px 18px;
   border-radius: 999px;
   margin-top: 8px;

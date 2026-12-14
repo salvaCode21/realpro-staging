@@ -30,11 +30,11 @@ function submit() {
 
 <style scoped>
 .screen { min-height:calc(100vh - 60px); padding:40px 20px; max-width:400px; margin:0 auto; }
-.title { font-size:20px; font-weight:900; color:#fff; margin-bottom:8px; text-align:center; }
-.sub { font-size:13px; color:#888; margin-bottom:24px; text-align:center; }
-.flash { background:rgba(0,245,212,.1); color:#00f5d4; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
-.flash.error { background:rgba(239,68,68,.1); color:#ef4444; }
-.input { width:100%; background:#111; border:1px solid #1e1e1e; color:#fff; border-radius:8px; padding:14px; font-size:20px; letter-spacing:.3em; text-align:center; margin-bottom:16px; outline:none; box-sizing:border-box; }
-.input:focus { border-color:#00f5d4; }
-.btn-main { width:100%; background:#00f5d4; color:#0a0a0a; border:none; border-radius:10px; padding:14px; font-size:14px; font-weight:900; cursor:pointer; }
+.title { font-size:20px; font-weight: 700; color:var(--text); margin-bottom:8px; text-align:center; }
+.sub { font-size:14px; color:var(--muted); margin-bottom:24px; text-align:center; }
+.flash { background:rgba(15,118,110,0.1); color:var(--primary-text); padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
+.flash.error { background:rgba(185,28,28,0.1); color:var(--danger); }
+.input { width:100%; background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:14px; font-size:20px; letter-spacing:.3em; text-align:center; margin-bottom:16px; outline:none; box-sizing:border-box; }
+.input:focus { border-color:var(--primary); }
+.btn-main { width:100%; background:var(--primary); color:#fff; border:none; border-radius:10px; padding:14px; font-size:15px; font-weight: 700; cursor:pointer; }
 </style>

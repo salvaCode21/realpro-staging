@@ -45,7 +45,7 @@
           <input v-model="m.mobile" class="input" placeholder="Mobile" />
           <input v-model="m.email" class="input" type="email" placeholder="Email" />
           <input v-model.number="m.pledged_stake_pct" class="input pct" type="number" min="0" max="100" placeholder="%" />
-          <button type="button" class="btn-del" @click="form.members.splice(i, 1)">✕</button>
+          <button type="button" class="btn-del" @click="form.members.splice(i, 1)"><i class="bi bi-x-lg"></i></button>
         </div>
         <button type="button" class="btn-add" @click="form.members.push({ name: '', mobile: '', email: '', pledged_stake_pct: null })">+ Add co-owner slot</button>
 
@@ -93,23 +93,23 @@ function submit() {
 <style scoped>
 .screen { min-height: calc(100vh - 60px); padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 16px; font-weight: 900; color: #fff; flex: 1; }
-.flash { background: rgba(0,245,212,.1); color: #00f5d4; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
-.section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 8px; }
-.hint { font-size: 12px; color: #666; margin: 0 0 12px; line-height: 1.5; }
-.input { width: 100%; background: #111; border: 1px solid #1e1e1e; color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 13px; outline: none; box-sizing: border-box; font-family: inherit; margin-bottom: 8px; }
-.input:focus { border-color: #00f5d4; }
+.back { font-size: 13px; color: var(--subtle); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 16px; font-weight: 700; color: var(--text); flex: 1; }
+.flash { background: rgba(15,118,110,0.1); color: var(--primary-text); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin: 18px 0 8px; }
+.hint { font-size: 13px; color: var(--subtle); margin: 0 0 12px; line-height: 1.5; }
+.input { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 10px 12px; font-size: 14px; outline: none; box-sizing: border-box; font-family: var(--font); margin-bottom: 8px; }
+.input:focus { border-color: var(--primary); }
 .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 8px; }
-.readonly-field { background: #0d0d0d; border: 1px solid #1e1e1e; color: #00f5d4; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 700; box-sizing: border-box; }
+.readonly-field { background: var(--surface); border: 1px solid var(--border); color: var(--primary-text); border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 700; box-sizing: border-box; }
 .member-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
 .member-row .input.pct { max-width: 70px; flex-shrink: 0; }
-.btn-del { background: rgba(239,68,68,.1); border: 1px solid #ef4444; color: #ef4444; border-radius: 6px; padding: 8px 10px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+.btn-del { background: rgba(185,28,28,0.1); border: 1px solid var(--danger); color: var(--danger); border-radius: 6px; padding: 8px 10px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
 .btn-del:disabled { opacity: .3; cursor: not-allowed; }
-.btn-add { background: transparent; border: 1px dashed #1e1e1e; color: #00f5d4; border-radius: 8px; padding: 8px; font-size: 12px; cursor: pointer; width: 100%; margin-bottom: 12px; }
-.total-row { font-size: 12px; color: #aaa; margin: 10px 0; }
-.total-row.over { color: #ef4444; font-weight: 700; }
-.btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 900; cursor: pointer; margin-top: 10px; }
+.btn-add { background: transparent; border: 1px dashed var(--border); color: var(--primary-text); border-radius: 8px; padding: 8px; font-size: 13px; cursor: pointer; width: 100%; margin-bottom: 12px; }
+.total-row { font-size: 13px; color: var(--text-2); margin: 10px 0; }
+.total-row.over { color: var(--danger); font-weight: 700; }
+.btn-main { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 10px; }
 .btn-main:disabled { opacity: .4; cursor: not-allowed; }
 </style>

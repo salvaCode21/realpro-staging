@@ -19,7 +19,7 @@
             <div v-for="opt in liquidityOptions" :key="opt.value"
               :class="['tile', { selected: form.liquidity_tier === opt.value }]"
               @click="form.liquidity_tier = opt.value">
-              <div class="tile-icon">{{ opt.icon }}</div>
+              <div class="tile-icon"><i :class="['bi', opt.icon]"></i></div>
               <div class="tile-name">{{ opt.label }}</div>
               <div class="tile-sub">{{ opt.sub }}</div>
             </div>
@@ -35,7 +35,7 @@
             <div v-for="opt in interestOptions" :key="opt.value"
               :class="['tile', { selected: form.investment_interest === opt.value }]"
               @click="form.investment_interest = opt.value">
-              <div class="tile-icon">{{ opt.icon }}</div>
+              <div class="tile-icon"><i :class="['bi', opt.icon]"></i></div>
               <div class="tile-name">{{ opt.label }}</div>
               <div class="tile-sub">{{ opt.sub }}</div>
             </div>
@@ -54,7 +54,7 @@
             <div v-for="opt in jointOptions" :key="opt.value"
               :class="['tile', { selected: form.joint_preference === opt.value }]"
               @click="form.joint_preference = opt.value">
-              <div class="tile-icon">{{ opt.icon }}</div>
+              <div class="tile-icon"><i :class="['bi', opt.icon]"></i></div>
               <div class="tile-name">{{ opt.label }}</div>
               <div class="tile-sub">{{ opt.sub }}</div>
             </div>
@@ -73,7 +73,7 @@
             <div v-for="opt in flowOptions" :key="opt.value"
               :class="['tile', { selected: form.ui_flow_preference === opt.value }]"
               @click="form.ui_flow_preference = opt.value">
-              <div class="tile-icon">{{ opt.icon }}</div>
+              <div class="tile-icon"><i :class="['bi', opt.icon]"></i></div>
               <div class="tile-name">{{ opt.label }}</div>
               <div class="tile-sub">{{ opt.sub }}</div>
             </div>
@@ -109,27 +109,27 @@ const form = useForm({
 const errors = ref({})
 
 const liquidityOptions = [
-  { value: 1, icon: '🌱', label: 'Under ₹10L', sub: 'Starting out' },
-  { value: 2, icon: '📈', label: '₹10L – ₹25L', sub: 'Growing portfolio' },
-  { value: 3, icon: '💼', label: '₹25L – ₹50L', sub: 'Serious investor' },
-  { value: 4, icon: '🏦', label: 'Above ₹50L', sub: 'High net worth' },
+  { value: 1, icon: 'bi-flower1', label: 'Under ₹10L', sub: 'Starting out' },
+  { value: 2, icon: 'bi-graph-up-arrow', label: '₹10L – ₹25L', sub: 'Growing portfolio' },
+  { value: 3, icon: 'bi-briefcase', label: '₹25L – ₹50L', sub: 'Serious investor' },
+  { value: 4, icon: 'bi-bank', label: 'Above ₹50L', sub: 'High net worth' },
 ]
 
 const interestOptions = [
-  { value: 1, icon: '🚀', label: 'Capital growth', sub: 'Property value appreciation' },
-  { value: 2, icon: '💰', label: 'Rental income', sub: 'Monthly passive income' },
-  { value: 3, icon: '⚖️', label: 'Both', sub: 'Growth and income' },
+  { value: 1, icon: 'bi-rocket-takeoff', label: 'Capital growth', sub: 'Property value appreciation' },
+  { value: 2, icon: 'bi-cash-coin', label: 'Rental income', sub: 'Monthly passive income' },
+  { value: 3, icon: 'bi-pie-chart', label: 'Both', sub: 'Growth and income' },
 ]
 
 const jointOptions = [
-  { value: 1, icon: '🤝', label: 'Yes — open to anyone', sub: 'Platform matches me' },
-  { value: 2, icon: '🔍', label: 'I want to know more', sub: 'Tell me about the process' },
-  { value: 3, icon: '👥', label: 'Flexible', sub: 'Depends on the property' },
+  { value: 1, icon: 'bi-people', label: 'Yes — open to anyone', sub: 'Platform matches me' },
+  { value: 2, icon: 'bi-search', label: 'I want to know more', sub: 'Tell me about the process' },
+  { value: 3, icon: 'bi-person-gear', label: 'Flexible', sub: 'Depends on the property' },
 ]
 
 const flowOptions = [
-  { value: 'swipe', icon: '💫', label: 'Swipe cards', sub: 'Quick, gamified browsing' },
-  { value: 'classic', icon: '📋', label: 'Classic list', sub: 'Plain, detailed listings' },
+  { value: 'swipe', icon: 'bi-hand-index-thumb', label: 'Swipe cards', sub: 'Quick, gamified browsing' },
+  { value: 'classic', icon: 'bi-list-ul', label: 'Classic list', sub: 'Plain, detailed listings' },
 ]
 
 function submit() {
@@ -153,7 +153,7 @@ function submit() {
   position: absolute;
   width: 300px; height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.1), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.1), transparent 70%);
   top: -80px; right: -80px;
   pointer-events: none;
 }
@@ -161,7 +161,7 @@ function submit() {
   position: absolute;
   width: 200px; height: 200px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0,245,212,.06), transparent 70%);
+  background: radial-gradient(circle, rgba(15,118,110,0.06), transparent 70%);
   bottom: -60px; left: -60px;
   pointer-events: none;
 }
@@ -179,29 +179,29 @@ function submit() {
   height: 3px;
   flex: 1;
   border-radius: 2px;
-  background: #1e1e1e;
+  background: var(--surface-2);
   transition: background .4s;
 }
-.pill.active { background: #00f5d4; }
-.pill.done { background: #00a898; }
+.pill.active { background: var(--primary); }
+.pill.done { background: var(--primary); }
 .title {
   font-size: 32px;
-  font-weight: 900;
-  color: #fff;
+  font-weight: 700;
+  color: var(--text);
   letter-spacing: -.03em;
   line-height: 1.1;
   margin-bottom: 8px;
 }
-.title em { font-style: normal; color: #00f5d4; }
+.title em { font-style: normal; color: var(--primary-text); }
 .sub {
-  font-size: 13px;
-  color: #555;
+  font-size: 14px;
+  color: var(--subtle);
   margin-bottom: 24px;
 }
 .q-label {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  color: #888;
+  color: var(--muted);
   margin-bottom: 12px;
 }
 .tiles {
@@ -211,36 +211,36 @@ function submit() {
   margin-bottom: 16px;
 }
 .tile {
-  background: #111;
-  border: 1px solid #1e1e1e;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px 14px;
   cursor: pointer;
   transition: border-color .2s, background .2s;
 }
-.tile:hover { border-color: #333; }
+.tile:hover { border-color: var(--border); }
 .tile.selected {
-  border-color: #00f5d4;
-  background: rgba(0,245,212,.06);
+  border-color: var(--primary);
+  background: rgba(15,118,110,0.06);
 }
 .tile-icon { font-size: 22px; margin-bottom: 6px; }
 .tile-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
   margin-bottom: 2px;
 }
-.tile.selected .tile-name { color: #00f5d4; }
-.tile-sub { font-size: 11px; color: #444; }
+.tile.selected .tile-name { color: var(--primary-text); }
+.tile-sub { font-size: 13px; color: var(--subtle); }
 .btn {
   width: 100%;
-  background: #00f5d4;
-  color: #0a0a0a;
+  background: var(--primary);
+  color: #fff;
   border: none;
   border-radius: 10px;
   padding: 14px;
-  font-size: 14px;
-  font-weight: 900;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
   transition: opacity .2s;
 }
@@ -250,18 +250,18 @@ function submit() {
   gap: 10px;
 }
 .btn-back {
-  background: #111;
-  border: 1px solid #1e1e1e;
-  color: #555;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--subtle);
   border-radius: 10px;
   padding: 14px 20px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
 }
 .err {
-  font-size: 11px;
-  color: #ef4444;
+  font-size: 13px;
+  color: var(--danger);
   margin-bottom: 8px;
 }
 </style>

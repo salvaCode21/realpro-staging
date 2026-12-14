@@ -104,7 +104,7 @@
       <div v-for="e in pending_exits" :key="'doc-' + e.id" class="doc-card">
         <div class="doc-head">
           <div class="name">{{ e.exiting_label }}'s exit — {{ e.stake_pct }}%</div>
-          <div :class="['doc-status', e.status]">{{ e.status === 'completed' ? '✓ Completed' : '⏳ Pending signatures' }}</div>
+          <div :class="['doc-status', e.status]">{{ e.status === 'completed' ? 'Completed' : 'Pending signatures' }}</div>
         </div>
         <div class="sub">{{ e.channel_label }}</div>
 
@@ -135,7 +135,7 @@
             <input v-model="signName[e.id]" type="text" placeholder="Type your full legal name" class="text-input" />
             <label class="agree-row"><input type="checkbox" v-model="signAgree[e.id]" /> I agree to the terms recorded in this document.</label>
             <button class="btn-main" :disabled="signing === e.id || !signAgree[e.id] || !signName[e.id]" @click="sign(e.id)">
-              {{ signing === e.id ? 'Signing...' : '✍️ Sign the Minutes of Sale' }}
+              {{ signing === e.id ? 'Signing...' : 'Sign the Minutes of Sale' }}
             </button>
           </template>
         </div>
@@ -207,51 +207,51 @@ function sign(exitId) {
 <style scoped>
 .screen { padding: 16px 20px 80px; }
 .hdr { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.back { font-size: 12px; color: #444; cursor: pointer; }
-.back:hover { color: #00f5d4; }
-.title { font-size: 16px; font-weight: 900; color: #fff; flex: 1; }
-.flash { background: rgba(0,245,212,.1); color: #00f5d4; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
-.my-stake { font-size: 13px; color: #aaa; margin-bottom: 14px; }
-.my-stake strong { color: #00f5d4; }
-.warn-box { background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.35); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #f59e0b; line-height: 1.6; margin-bottom: 16px; }
-.terms-box { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 16px; }
-.term-row { font-size: 12px; color: #ccc; margin-bottom: 6px; line-height: 1.5; }
-.term-row span { color: #888; }
-.term-row strong { color: #00f5d4; }
+.back { font-size: 13px; color: var(--subtle); cursor: pointer; }
+.back:hover { color: var(--primary-text); }
+.title { font-size: 16px; font-weight: 700; color: var(--text); flex: 1; }
+.flash { background: rgba(15,118,110,0.1); color: var(--primary-text); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+.my-stake { font-size: 14px; color: var(--text-2); margin-bottom: 14px; }
+.my-stake strong { color: var(--primary-text); }
+.warn-box { background: rgba(180,83,9,0.08); border: 1px solid rgba(180,83,9,0.35); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--warning); line-height: 1.6; margin-bottom: 16px; }
+.terms-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+.term-row { font-size: 13px; color: var(--text-2); margin-bottom: 6px; line-height: 1.5; }
+.term-row span { color: var(--muted); }
+.term-row strong { color: var(--primary-text); }
 .price-split { display: flex; gap: 10px; margin-top: 12px; }
-.price-col { flex: 1; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 10px; padding: 10px 12px; }
-.price-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
-.price-val { font-size: 17px; font-weight: 900; color: #00f5d4; }
-.price-val.penalty { color: #f59e0b; }
-.price-note { font-size: 10.5px; color: #777; margin-top: 4px; line-height: 1.5; }
-.status-box { background: #111; border: 1px solid #1e1e1e; border-radius: 10px; padding: 12px 14px; font-size: 12px; color: #aaa; margin-bottom: 16px; }
+.price-col { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.price-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+.price-val { font-size: 17px; font-weight: 700; color: var(--primary-text); }
+.price-val.penalty { color: var(--warning); }
+.price-note { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.status-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--text-2); margin-bottom: 16px; }
 .relist-row { margin-top: 10px; }
-.relist-note { margin-top: 10px; font-size: 11.5px; color: #888; line-height: 1.6; }
-.relist-note strong { color: #00f5d4; }
-.btn-main { width: 100%; background: #00f5d4; color: #0a0a0a; border: none; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 900; cursor: pointer; margin-bottom: 16px; }
-.section-label { font-size: 9px; font-weight: 700; color: #444; letter-spacing: .1em; margin: 18px 0 10px; }
-.row { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+.relist-note { margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.relist-note strong { color: var(--primary-text); }
+.btn-main { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 16px; }
+.section-label { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin: 18px 0 10px; }
+.row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
 .row-top { display: flex; justify-content: space-between; align-items: baseline; }
-.name { font-size: 13px; font-weight: 700; color: #fff; }
-.pct { font-size: 15px; font-weight: 900; color: #00f5d4; }
-.sub { font-size: 11px; color: #888; margin-top: 4px; }
-.btn-outline { margin-top: 10px; width: 100%; background: transparent; border: 1px solid #00f5d4; color: #00f5d4; border-radius: 8px; padding: 9px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: block; }
-.doc-card { background: #111; border: 1px solid #1e1e1e; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.name { font-size: 14px; font-weight: 700; color: var(--text); }
+.pct { font-size: 15px; font-weight: 700; color: var(--primary-text); }
+.sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.btn-outline { margin-top: 10px; width: 100%; background: transparent; border: 1px solid var(--primary); color: var(--primary-text); border-radius: 8px; padding: 9px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; display: block; }
+.doc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
 .doc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
-.doc-status { font-size: 11px; font-weight: 700; }
-.doc-status.completed { color: #00f5d4; }
-.doc-status.pending_signatures { color: #f59e0b; }
-.breakdown-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .08em; margin: 12px 0 6px; }
-.kv-row { display: flex; justify-content: space-between; font-size: 12px; color: #ccc; padding: 5px 0; border-bottom: 1px solid #0f0f0f; }
+.doc-status { font-size: 13px; font-weight: 700; }
+.doc-status.completed { color: var(--primary-text); }
+.doc-status.pending_signatures { color: var(--warning); }
+.breakdown-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .08em; margin: 12px 0 6px; }
+.kv-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); padding: 5px 0; border-bottom: 1px solid var(--border); }
 .kv-row:last-child { border-bottom: none; }
-.my-part { background: rgba(0,245,212,.06); border: 1px solid rgba(0,245,212,.25); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 12px; color: #ccc; line-height: 1.6; }
-.my-part-title { font-size: 9px; font-weight: 700; color: #00f5d4; letter-spacing: .08em; margin-bottom: 6px; }
-.sign-block { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; }
-.sign-progress { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; font-size: 11px; color: #777; }
-.already-signed { font-size: 12px; color: #00f5d4; }
-.text-input { width: 100%; background: #0a0a0a; border: 1px solid #1e1e1e; border-radius: 8px; color: #fff; padding: 10px; font-size: 13px; box-sizing: border-box; margin-bottom: 6px; }
-.agree-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ccc; margin: 6px 0 10px; }
-.sig-list { margin-top: 12px; border-top: 1px solid #0f0f0f; padding-top: 10px; }
-.sig-list-title { font-size: 9px; font-weight: 700; color: #555; letter-spacing: .1em; margin-bottom: 6px; }
-.sig-list-row { font-size: 11px; color: #aaa; padding: 3px 0; }
+.my-part { background: rgba(15,118,110,0.06); border: 1px solid rgba(15,118,110,0.35); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+.my-part-title { font-size: 12px; font-weight: 700; color: var(--primary-text); letter-spacing: .08em; margin-bottom: 6px; }
+.sign-block { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sign-progress { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; color: var(--muted); }
+.already-signed { font-size: 13px; color: var(--primary-text); }
+.text-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px; font-size: 14px; box-sizing: border-box; margin-bottom: 6px; }
+.agree-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); margin: 6px 0 10px; }
+.sig-list { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sig-list-title { font-size: 12px; font-weight: 700; color: var(--subtle); letter-spacing: .1em; margin-bottom: 6px; }
+.sig-list-row { font-size: 13px; color: var(--text-2); padding: 3px 0; }
 </style>
