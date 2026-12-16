@@ -27,11 +27,19 @@ class HandleInertiaRequests extends Middleware
                     'kyc_complete'        => $request->user()->kyc_complete,
                     'rounds_completed'    => $request->user()->rounds_completed,
                     'ui_flow_preference'  => $request->user()->ui_flow_preference,
+                    'role'                => $request->user()->role,
                 ] : null,
             ],
             'flash' => [
                 'status' => $request->session()->get('status'),
             ],
+            // Public Firebase web config, sent only when Firebase OTP is switched on.
+            'firebase' => fn () => config('services.otp_provider') === 'firebase' ? [
+                'apiKey'     => config('services.firebase.api_key'),
+                'authDomain' => config('services.firebase.auth_domain'),
+                'projectId'  => config('services.firebase.project_id'),
+                'appId'      => config('services.firebase.app_id'),
+            ] : null,
         ]);
     }
 }

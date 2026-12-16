@@ -19,12 +19,13 @@ class User extends Authenticatable
     ];
 
     protected $hidden = [
-        'otp', 'otp_expires_at', 'remember_token',
+        'otp', 'otp_expires_at', 'remember_token', 'password',
     ];
 
     protected $casts = [
         'pan_verified'  => 'boolean',
         'kyc_complete'  => 'boolean',
         'is_admin'      => 'boolean',
+        'phone_verified_at' => 'datetime',
     ];
 }

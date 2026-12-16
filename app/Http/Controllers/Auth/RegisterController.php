@@ -3,64 +3,127 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\PhoneVerification;
 use App\Services\SmsOtpSender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
+/**
+ * Sign-up (onboarding v2, 15 Dec 2026):
+ *   1. details   -- name, mobile, city, role          POST /register/otp
+ *   2. verify    -- OTP to that mobile                POST /register/verify (server provider)
+ *                                                     POST /auth/firebase   (firebase provider)
+ *   3. password  -- create password, account is made  POST /register/complete
+ *
+ * No user row is created until step 3, i.e. never for an unverified number. An existing
+ * pre-password user (OTP-only era) who signs up again keeps their account and data; they just
+ * gain a password and a role.
+ */
 class RegisterController extends Controller
 {
-    public function store(Request $request, SmsOtpSender $sms)
+    use RedirectsAfterLogin;
+
+    public static function roleKeys(): array
     {
-        $request->validate([
+        return collect(config('roles.groups'))->flatMap(fn ($g) => array_keys($g['roles']))->all();
+    }
+
+    public function show()
+    {
+        return Inertia::render('Register', [
+            'roleGroups' => config('roles.groups'),
+            'otpProvider' => PhoneVerification::provider(),
+        ]);
+    }
+
+    public function sendOtp(Request $request, PhoneVerification $verification)
+    {
+        $data = $request->validate([
             'name'  => 'required|string|min:2|max:100',
-            'phone' => 'required|digits:10',
+            'phone' => ['required', 'regex:/^[6-9]\d{9}$/'],
             'city'  => 'required|string|min:2|max:50',
+            'role'  => ['required', Rule::in(self::roleKeys())],
+        ], [
+            'phone.regex' => 'Enter a valid 10-digit mobile number.',
+            'role.required' => 'Please choose how you will use WeGrowTogetherr.',
         ]);
 
-        $phone = '91' . $request->phone;
+        $phone = '91' . $data['phone'];
 
-        // Check if user exists
-        $user = DB::table('users')->where('phone', $phone)->first();
-
-        if (!$user) {
-            // Create new user
-            DB::table('users')->insert([
-                'id'         => Str::uuid()->toString(),
-                'name'       => $request->name,
-                'phone'      => $phone,
-                'city'       => $request->city,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        } else {
-            // Update name and city
-            DB::table('users')->where('phone', $phone)->update([
-                'name'       => $request->name,
-                'city'       => $request->city,
-                'updated_at' => now(),
-            ]);
+        if (DB::table('users')->where('phone', $phone)->whereNotNull('password')->exists()) {
+            return back()->withErrors(['phone' => 'This number already has an account. Please log in instead.']);
         }
 
-        // Generate OTP
-        $otp = $sms->generateCode($phone);
+        session(['register.details' => [
+            'name' => trim($data['name']), 'city' => trim($data['city']), 'role' => $data['role'], 'phone' => $phone,
+        ]]);
 
-        // Store OTP in DB
-        DB::table('users')->where('phone', $phone)->update([
-            'otp'            => $otp,
-            'otp_expires_at' => now()->addMinutes(10),
-            'updated_at'     => now(),
-        ]);
+        if ($wait = $verification->secondsUntilCanSend($phone)) {
+            return back()->withErrors(['form' => "Please wait {$wait} seconds before requesting another OTP."]);
+        }
 
-        // Store phone in session (kept as a fallback only — see the 9 Dec 2026 fix note on
-        // the GET /verify-otp route: a session read-back failure here made every OTP
-        // verification fail with an empty phone number, regardless of the code typed).
-        session(['pending_phone' => $request->phone]);
-
-        if (!$sms->send($phone, $otp)) {
+        if (!$verification->start('register', $phone)) {
             return back()->withErrors(['phone' => 'We could not send the OTP by SMS. Please try again.']);
         }
 
-        return redirect()->route('verify.otp', ['phone' => $request->phone]);
+        return back();
+    }
+
+    public function verifyOtp(Request $request, PhoneVerification $verification)
+    {
+        $request->validate(['otp' => 'required|digits:6']);
+
+        if (!$verification->checkCode('register', $request->otp)) {
+            return back()->withErrors(['otp' => 'Invalid or expired OTP. Please try again.']);
+        }
+
+        return back();
+    }
+
+    public function complete(Request $request, PhoneVerification $verification, SmsOtpSender $sms)
+    {
+        $request->validate([
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+        ]);
+
+        $details = session('register.details');
+        if (!$details || !$verification->isVerified('register') || $verification->pendingPhone('register') !== $details['phone']) {
+            return back()->withErrors(['password' => 'Your mobile verification expired. Please start again.']);
+        }
+        $phone = $verification->consume('register');
+
+        $existing = DB::table('users')->where('phone', $phone)->first();
+        if ($existing && $existing->password) {
+            return back()->withErrors(['password' => 'This number already has an account. Please log in instead.']);
+        }
+
+        $values = [
+            'name'              => $details['name'],
+            'city'              => $details['city'],
+            'role'              => $details['role'],
+            'password'          => Hash::make($request->password),
+            'phone_verified_at' => now(),
+            'otp'               => null,
+            'otp_expires_at'    => null,
+            'updated_at'        => now(),
+        ];
+
+        if ($existing) {
+            DB::table('users')->where('id', $existing->id)->update($values);
+            $id = $existing->id;
+        } else {
+            $id = Str::uuid()->toString();
+            DB::table('users')->insert($values + ['id' => $id, 'phone' => $phone, 'created_at' => now()]);
+        }
+
+        session()->forget('register.details');
+
+        return $this->loginAndRedirect(User::findOrFail($id), $sms);
     }
 }

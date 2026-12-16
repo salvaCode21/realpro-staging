@@ -4457,3 +4457,32 @@ Postgres dropped, scratch test scripts removed, `git status` confirmed only the 
 touched.
 
 **Not yet committed/pushed** — per the standing rule, awaiting the owner's explicit go-ahead.
+
+---
+
+## Onboarding v2 — mobile OTP + password + role (built 15 Dec 2026, local only, not deployed)
+
+Owner's spec: sign-up verifies the mobile by OTP once, then the user creates a password and
+picks a role; later logins are mobile + password; forgot password re-verifies the same
+registered mobile by OTP, shown masked as `9*******98` (first digit + last two).
+
+- Login ID is the **mobile number**, not the name (owner chose this after it was pointed out
+  that names aren't unique).
+- **One main role per user**, `users.role` (migration `2026_12_15_000001`, also adds
+  `password` and `phone_verified_at`, all nullable). Roles live in `config/roles.php`; the
+  service/partner keys match `resource_providers.provider_type`.
+- **FUTURE (owner's instruction): every role gets its own dashboard for its own activities.**
+  Not built — today all roles land on the same `/dashboard`. `users.role` is shared to the
+  frontend as `auth.user.role` so the dashboard can branch on it when that work starts.
+- Pre-password users keep their account: login tells them to verify once via Forgot password,
+  then `EnsureRoleChosen` sends anyone without a role (admins exempt) to `/onboarding/role`.
+- OTP provider is switchable: `OTP_PROVIDER=server` (SmsOtpSender) or `firebase` (Firebase
+  Phone Auth; `FirebaseTokenVerifier` checks the ID token). No user row is created until the
+  number is verified and a password is set. The old OTP-only `/verify-otp` login is retired.
+- Not yet switched to this: the seller listing "verify your mobile" OTP (Sell flow).
+- Fixed test OTP (`TEST_OTP_PHONES` / `TEST_OTP_CODE`) works on `local` **and `staging`**
+  (16 Dec 2026, owner chose this so staging can be tested before Firebase Blaze is on). It
+  never applies in production. Staging's `.env` must list only dummy numbers (9999900001,
+  9999900002) -- staging holds a copy of real users, so a real user's or admin's number there
+  would let anyone log in as them. Firebase needs the Blaze plan for phone auth
+  (`BILLING_NOT_ENABLED` on the free plan); India is allowed in its SMS region policy.

@@ -21,6 +21,7 @@
         "@inertiajs/vue3": "^3.7.0",
         "@vitejs/plugin-vue": "^6.0.8",
         "bootstrap-icons": "^1.13.2",
+        "firebase": "^12.19.0",
         "vue": "^3.5.42"
     }
 }

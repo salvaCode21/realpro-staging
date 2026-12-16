@@ -14,10 +14,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
+            \App\Http\Middleware\EnsureRoleChosen::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Rate limits on the login / OTP forms (15 Dec 2026): show a normal form error
+        // instead of Inertia's raw 429 error popup.
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, \Illuminate\Http\Request $request) {
+            if ($request->header('X-Inertia')) {
+                $wait = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+                return back()->withErrors(['form' => "Too many attempts. Please wait {$wait} seconds and try again."]);
+            }
+        });
     })
     // Found 19 Oct 2026 during EC2 deploy prep: a real, working app/Console/Kernel.php
     // existed ONLY on the production server, registering this same schedule -- but this

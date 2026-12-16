@@ -36,6 +36,24 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Onboarding v2 (15 Dec 2026): OTP checks no longer carry the phone in the request (the
+        // pending number lives in the session), so they're keyed by session + IP instead.
+        RateLimiter::for('phone-otp-verify', function (Request $request) {
+            return [
+                Limit::perMinute(5)->by('phone-otp-verify-session:' . $request->session()->getId()),
+                Limit::perMinute(20)->by('phone-otp-verify-ip:' . $request->ip()),
+            ];
+        });
+
+        // Password login: per phone (one account, many IPs) and per IP (one IP, many accounts).
+        RateLimiter::for('login', function (Request $request) {
+            $phone = (string) $request->input('phone');
+            return [
+                Limit::perMinute(5)->by('login-phone:' . $phone),
+                Limit::perMinute(20)->by('login-ip:' . $request->ip()),
+            ];
+        });
+
         RateLimiter::for('otp-resend', function (Request $request) {
             $phone = (string) $request->input('phone');
             return [

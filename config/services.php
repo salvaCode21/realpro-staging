@@ -36,6 +36,19 @@ return [
         'test_code' => env('TEST_OTP_CODE', ''),
     ],
 
+    // Login/registration OTP provider. "server" = this app generates the OTP and sends it via
+    // the sms driver above. "firebase" = Firebase Phone Auth sends and checks the OTP in the
+    // browser; the server only verifies Firebase's signed ID token and then creates/logs in
+    // the user. The web config values below are public by design (they ship to the browser).
+    'otp_provider' => env('OTP_PROVIDER', 'server'),
+
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+        'api_key' => env('FIREBASE_API_KEY'),
+        'auth_domain' => env('FIREBASE_AUTH_DOMAIN'),
+        'app_id' => env('FIREBASE_APP_ID'),
+    ],
+
     'msg91' => [
         'auth_key' => env('MSG91_AUTH_KEY'),
         'otp_template_id' => env('MSG91_OTP_TEMPLATE_ID'),

@@ -10,7 +10,7 @@
           nothing to re-enter.
         </div>
         <div class="actions">
-          <button class="btn-main" @click="router.visit('/register')">Log In to Continue →</button>
+          <button class="btn-main" @click="router.visit('/login')">Log In to Continue →</button>
           <button class="btn-back" @click="router.visit('/')">← Back to Home</button>
         </div>
       </div>

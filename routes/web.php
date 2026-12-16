@@ -2,7 +2,10 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\Auth\FirebaseAuthController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RoleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GroupController;
@@ -33,27 +36,32 @@ Route::get('/', [\App\Http\Controllers\LandingController::class, 'index'])->name
 Route::get('/about-us', [\App\Http\Controllers\LandingController::class, 'aboutUs'])->name('about-us');
 Route::get('/contact', [\App\Http\Controllers\ContactController::class, 'show'])->name('contact');
 Route::post('/contact', [\App\Http\Controllers\ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
-Route::get('/login', fn() => Inertia::render('Register'))->name('login');
-Route::get('/register', fn() => Inertia::render('Register'))->name('register');
-Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
-// FIX 9 Dec 2026, real bug confirmed live: this relied entirely on `pending_phone` surviving
-// the session round-trip from the /register POST to this GET. When that session read-back
-// failed on the live box, the page rendered with an empty phone -- "OTP sent to +91 via
-// WhatsApp" with nothing between them -- which made EVERY verify attempt fail regardless of
-// the OTP typed, since the server then queried `where('phone', '91')` and matched no one.
-// The phone now also travels via the redirect's own query string (RegisterController), which
-// doesn't depend on session storage at all; the session value stays as a fallback only.
-Route::get('/verify-otp', fn(\Illuminate\Http\Request $request) => Inertia::render('VerifyOtp', [
-    'phone' => $request->query('phone') ?: session('pending_phone', ''),
-]))->name('verify.otp');
-// Found 19 Oct 2026, full controller audit: this platform has no password -- a correct OTP
-// IS the entire authentication -- and this had zero rate limiting, letting anyone hammer
-// /verify-otp with all 1,000,000 possible 6-digit codes for any known phone number within
-// its 10-minute validity window and log in as that user. Throttled by phone (the real attack
-// surface) and by IP (a broader abuse cap), see the 'otp-verify'/'otp-resend' limiters in
-// AppServiceProvider::boot().
-Route::post('/verify-otp', [OtpController::class, 'verify'])->middleware('throttle:otp-verify')->name('verify.otp.store');
-Route::post('/resend-otp', [OtpController::class, 'resend'])->middleware('throttle:otp-resend')->name('resend.otp');
+// Onboarding v2 (15 Dec 2026): sign-up = details + role -> mobile OTP -> create password;
+// login = mobile + password; forgot password = OTP to the same registered mobile -> new
+// password. Replaces the OTP-only login (where a correct OTP was the whole authentication).
+// OTP sends are throttled per phone + IP ('otp-resend'); OTP checks per session + IP
+// ('phone-otp-verify'); password logins per phone + IP ('login'). See AppServiceProvider.
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
+
+    Route::get('/register', [RegisterController::class, 'show'])->name('register');
+    Route::post('/register/otp', [RegisterController::class, 'sendOtp'])->middleware('throttle:30,1')->name('register.otp');
+    Route::post('/register/verify', [RegisterController::class, 'verifyOtp'])->middleware('throttle:phone-otp-verify')->name('register.verify');
+    Route::post('/register/complete', [RegisterController::class, 'complete'])->middleware('throttle:20,1')->name('register.complete');
+
+    Route::get('/forgot-password', [PasswordResetController::class, 'show'])->name('password.forgot');
+    Route::post('/forgot-password/otp', [PasswordResetController::class, 'sendOtp'])->middleware('throttle:30,1')->name('password.otp');
+    Route::post('/forgot-password/verify', [PasswordResetController::class, 'verifyOtp'])->middleware('throttle:phone-otp-verify')->name('password.verify');
+    Route::post('/forgot-password/complete', [PasswordResetController::class, 'complete'])->middleware('throttle:20,1')->name('password.complete');
+
+    // Firebase Phone Auth (only when OTP_PROVIDER=firebase): verifies Firebase's signed ID
+    // token and marks the session's pending number as verified for register/reset.
+    Route::post('/auth/firebase', [FirebaseAuthController::class, 'store'])->middleware('throttle:phone-otp-verify')->name('auth.firebase');
+});
+// Old OTP-only login screen: links/bookmarks to it now go to the password login.
+Route::redirect('/verify-otp', '/login');
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
 
 // Resource Providers -- public directory + profile (legal/broker/finance; only Finance Agent
 // has a real nav entry point so far, 16 Oct 2026 -- see CLAUDE.md). {id} is UUID-constrained
@@ -138,6 +146,8 @@ Route::get('/create-your-growth-story', [\App\Http\Controllers\LandingController
 
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
+    Route::get('/onboarding/role', [RoleController::class, 'show'])->name('onboarding.role');
+    Route::post('/onboarding/role', [RoleController::class, 'store'])->name('onboarding.role.store');
     Route::get('/profile-setup', fn() => Inertia::render('ProfileSetup'))->name('profile.setup');
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

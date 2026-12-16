@@ -43,6 +43,7 @@
             <template v-if="user && !publicPage">
               <Link href="/dashboard" class="navlink"><i class="bi bi-speedometer2"></i> Dashboard</Link>
               <Link v-if="user.is_admin" href="/admin" class="navlink"><i class="bi bi-shield-lock"></i> Admin</Link>
+              <Link href="/logout" method="post" as="button" class="navlink logout-btn"><i class="bi bi-box-arrow-right"></i> Log out</Link>
             </template>
             <Link v-else href="/login" class="navlink"><i class="bi bi-box-arrow-in-right"></i> Sign in</Link>
           </div>
@@ -92,6 +93,8 @@
                 <a class="menu-item compact" @click="goInvest"><i class="bi bi-buildings"></i> Invest in a property</a>
                 <Link href="/sell" class="menu-item compact"><i class="bi bi-house-up"></i> My listings</Link>
                 <Link v-if="user.is_admin" href="/admin" class="menu-item compact"><i class="bi bi-shield-lock"></i> Admin console</Link>
+                <div class="menu-sep"></div>
+                <Link href="/logout" method="post" as="button" class="menu-item compact logout-btn"><i class="bi bi-box-arrow-right"></i> Log out</Link>
               </div>
             </div>
           </template>
@@ -372,4 +375,5 @@ watch(url, () => { mobileOpen.value = false; sidebarOpen.value = false; openMenu
   .sidebar.open { display: block; }
   .side-toggle { display: inline-flex; }
 }
+.logout-btn { width: 100%; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
 </style>

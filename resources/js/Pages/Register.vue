@@ -1,251 +1,150 @@
 <template>
-  <AppLayout :publicPage="true">
-    <div class="screen">
-      <div class="glow1"></div>
-      <div class="glow2"></div>
+  <AuthShell :wide="step === 'details'">
+    <div class="title">Create your<br><em>account</em></div>
+    <div class="sub">
+      <template v-if="step === 'details'">Join India's co-ownership platform</template>
+      <template v-else-if="step === 'otp'">Verify your mobile number</template>
+      <template v-else>Create a password to log in next time</template>
+    </div>
 
-      <div class="inner">
-        <!-- Item 7, 23 Oct 2026: "Join Us" shouldn't be a one-way door -- a visitor not ready
-             to commit yet can still get back to the landing page from here. -->
-        <div class="back-home" @click="router.visit('/')">← Back to Home</div>
-        <div class="title">Create your<br><em>account</em></div>
-        <div class="sub">Join India's co-ownership platform</div>
+    <div class="steps" aria-hidden="true">
+      <span class="on"></span>
+      <span :class="{ on: step !== 'details' }"></span>
+      <span :class="{ on: step === 'password' }"></span>
+    </div>
 
-        <form @submit.prevent="submit">
-          <div class="field-wrap">
-            <input
-              v-model="form.name"
-              type="text"
-              placeholder="Your full name"
-              :class="['field', { active: focused === 'name', filled: form.name }]"
-              @focus="focused = 'name'"
-              @blur="focused = ''"
-              autocomplete="name"
-            />
-            <div v-if="form.errors.name" class="err">{{ form.errors.name }}</div>
-          </div>
+    <div v-if="errors.form" class="err err-block">{{ errors.form }}</div>
 
-          <div class="field-wrap">
-            <div :class="['field phone-field', { active: focused === 'phone', filled: form.phone }]">
-              <span class="prefix">+91</span>
-              <input
-                v-model="form.phone"
-                type="tel"
-                placeholder="Mobile number"
-                @focus="focused = 'phone'"
-                @blur="focused = ''"
-                maxlength="10"
-                autocomplete="tel"
-              />
-            </div>
-            <div v-if="form.errors.phone" class="err">{{ form.errors.phone }}</div>
-          </div>
+    <!-- Step 1: details + role -->
+    <form v-if="step === 'details'" @submit.prevent="sendOtp">
+      <div class="field-wrap">
+        <label class="label" for="reg-name">Full name</label>
+        <input id="reg-name" v-model="form.name" type="text" class="field" placeholder="Your full name" autocomplete="name" />
+        <div v-if="errors.name" class="err">{{ errors.name }}</div>
+      </div>
 
-          <div class="field-wrap">
-            <input
-              v-model="form.city"
-              type="text"
-              placeholder="Your city"
-              :class="['field', { active: focused === 'city', filled: form.city }]"
-              @focus="focused = 'city'"
-              @blur="focused = ''"
-              autocomplete="address-level2"
-            />
-            <div v-if="form.errors.city" class="err">{{ form.errors.city }}</div>
-          </div>
-
-          <button type="submit" class="btn" :disabled="form.processing">
-            <span v-if="!form.processing">GET OTP →</span>
-            <span v-else>Sending OTP...</span>
-          </button>
-        </form>
-
-        <div class="note">OTP sent via <em>SMS</em></div>
-
-        <div class="login-link">
-          Already have an account?<br />
-          <a href="/login" class="login-link-btn">Log in →</a>
+      <div class="field-wrap">
+        <label class="label" for="reg-phone">Mobile number</label>
+        <div class="field phone-field">
+          <span class="prefix">+91</span>
+          <input id="reg-phone" v-model="form.phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel-national"
+                 @input="form.phone = form.phone.replace(/\D/g, '')" />
+        </div>
+        <div v-if="errors.phone" class="err">
+          {{ errors.phone }}
+          <a v-if="errors.phone.includes('log in')" href="/login" class="link-btn">Log in →</a>
         </div>
       </div>
+
+      <div class="field-wrap">
+        <label class="label" for="reg-city">City</label>
+        <input id="reg-city" v-model="form.city" type="text" class="field" placeholder="Your city" autocomplete="address-level2" />
+        <div v-if="errors.city" class="err">{{ errors.city }}</div>
+      </div>
+
+      <div class="field-wrap">
+        <span class="label">I am joining as</span>
+        <RolePicker v-model="form.role" :groups="roleGroups" />
+        <div v-if="errors.role" class="err">{{ errors.role }}</div>
+      </div>
+
+      <button type="submit" class="btn" :disabled="busy">{{ busy ? 'Sending OTP...' : 'GET OTP →' }}</button>
+    </form>
+
+    <!-- Step 2: OTP -->
+    <form v-else-if="step === 'otp'" @submit.prevent="verifyOtp">
+      <div class="info">
+        We sent a 6-digit OTP to <strong>+91 {{ maskPhone(form.phone) }}</strong>
+        <button type="button" class="link-btn" @click="restart">Change</button>
+      </div>
+      <div class="field-wrap">
+        <input v-model="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+               placeholder="6-digit OTP" class="field otp-field" @input="otp = otp.replace(/\D/g, '')" />
+        <div v-if="errors.otp" class="err">{{ errors.otp }}</div>
+      </div>
+      <button type="submit" class="btn" :disabled="busy || otp.length !== 6">{{ busy ? 'Verifying...' : 'VERIFY →' }}</button>
+      <div class="resend">
+        <button v-if="otpFlow.cooldown.value === 0" type="button" class="link-btn" :disabled="busy" @click="sendOtp">Resend OTP</button>
+        <span v-else>Resend OTP in {{ otpFlow.cooldown.value }}s</span>
+      </div>
+    </form>
+
+    <!-- Step 3: password -->
+    <form v-else @submit.prevent="complete">
+      <div class="info">Mobile <strong>+91 {{ maskPhone(form.phone) }}</strong> verified ✓</div>
+      <PasswordFields v-model:password="password" v-model:confirmation="passwordConfirmation" :error="errors.password" />
+      <button type="submit" class="btn" :disabled="busy">{{ busy ? 'Creating account...' : 'CREATE ACCOUNT →' }}</button>
+    </form>
+
+    <div id="recaptcha-container"></div>
+
+    <div class="footer-link">
+      Already have an account?<br />
+      <a href="/login" class="pill-link">Log in →</a>
     </div>
-  </AppLayout>
+  </AuthShell>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { router, useForm } from '@inertiajs/vue3'
-import AppLayout from '@/Layouts/AppLayout.vue'
+import { reactive, ref } from 'vue'
+import AuthShell from '@/Components/Auth/AuthShell.vue'
+import RolePicker from '@/Components/Auth/RolePicker.vue'
+import PasswordFields from '@/Components/Auth/PasswordFields.vue'
+import { maskPhone, postAsync, usePhoneOtp } from '@/composables/usePhoneOtp.js'
 
-const focused = ref('')
-
-const form = useForm({
-  name: '',
-  phone: '',
-  city: '',
+defineProps({
+  roleGroups: { type: Array, default: () => [] },
 })
 
-const submit = () => {
-  form.post('/register', {
-    onSuccess: () => form.reset(),
-  })
+const step = ref('details') // details | otp | password
+const busy = ref(false)
+const errors = ref({})
+const form = reactive({ name: '', phone: '', city: '', role: '' })
+const otp = ref('')
+const password = ref('')
+const passwordConfirmation = ref('')
+
+const otpFlow = usePhoneOtp({ purpose: 'register', startUrl: '/register/otp', verifyUrl: '/register/verify' })
+
+async function run(fn, fallbackField) {
+  busy.value = true
+  errors.value = {}
+  try {
+    await fn()
+  } catch (err) {
+    errors.value = await otpFlow.toErrors(err, fallbackField)
+  } finally {
+    busy.value = false
+  }
+}
+
+function sendOtp() {
+  const resending = step.value === 'otp'
+  return run(async () => {
+    try {
+      await otpFlow.send({ ...form })
+    } catch (err) {
+      // On resend, show any problem (e.g. "wait a minute") under the OTP box.
+      if (resending && err && typeof err === 'object' && !err.code) throw { otp: Object.values(err)[0] }
+      throw err
+    }
+    otp.value = ''
+    step.value = 'otp'
+  }, resending ? 'otp' : 'phone')
+}
+
+const verifyOtp = () => run(async () => {
+  await otpFlow.verify(otp.value)
+  step.value = 'password'
+}, 'otp')
+
+const complete = () => run(async () => {
+  await postAsync('/register/complete', { password: password.value, password_confirmation: passwordConfirmation.value })
+}, 'password')
+
+function restart() {
+  step.value = 'details'
+  otp.value = ''
+  errors.value = {}
 }
 </script>
-
-<style scoped>
-.screen {
-  min-height: calc(100vh - 60px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  position: relative;
-  overflow: hidden;
-}
-.glow1 {
-  position: absolute;
-  width: 300px; height: 300px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(15,118,110,0.1), transparent 70%);
-  top: -80px; right: -80px;
-  pointer-events: none;
-}
-.glow2 {
-  position: absolute;
-  width: 200px; height: 200px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(15,118,110,0.06), transparent 70%);
-  bottom: -60px; left: -60px;
-  pointer-events: none;
-}
-.inner {
-  width: 100%;
-  max-width: 380px;
-  position: relative;
-}
-/* 28 Oct 2026: a visitor landing here from the Exit Your Investment card (not logged in yet)
-   found this -- and the "Log in" link below -- too small/light to notice. Both are now real,
-   visible pill buttons instead of faint text links. */
-.back-home {
-  display: inline-block;
-  font-size: 15px;
-  color: var(--text-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 10px 18px;
-  cursor: pointer;
-  margin-bottom: 22px;
-  font-weight: 700;
-}
-.back-home:hover { color: var(--primary-text); border-color: var(--primary); }
-.title {
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -.03em;
-  line-height: 1.1;
-  margin-bottom: 8px;
-}
-.title em {
-  font-style: normal;
-  color: var(--primary-text);
-}
-.sub {
-  font-size: 14px;
-  color: var(--subtle);
-  margin-bottom: 28px;
-}
-.field-wrap {
-  margin-bottom: 12px;
-}
-.field {
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 13px 16px;
-  font-size: 15px;
-  color: var(--muted);
-  outline: none;
-  transition: border-color .2s, color .2s;
-  box-sizing: border-box;
-}
-.field.active {
-  border-color: var(--primary);
-  color: var(--text);
-}
-.field.filled {
-  border-color: var(--primary);
-  color: var(--primary-text);
-}
-.phone-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-}
-.phone-field input {
-  background: none;
-  border: none;
-  outline: none;
-  font-size: 15px;
-  color: inherit;
-  flex: 1;
-  padding: 13px 0;
-}
-.prefix {
-  font-size: 15px;
-  color: var(--subtle);
-  font-weight: 500;
-  flex-shrink: 0;
-}
-.phone-field.active .prefix { color: var(--primary-text); }
-.phone-field.filled .prefix { color: var(--primary-text); }
-.btn {
-  width: 100%;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  padding: 14px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -.01em;
-  cursor: pointer;
-  margin-top: 8px;
-  transition: opacity .2s;
-}
-.btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn:hover:not(:disabled) { opacity: .9; }
-.note {
-  font-size: 13px;
-  color: var(--text);
-  text-align: center;
-  margin-top: 12px;
-}
-.note em { font-style: normal; color: var(--primary-text); }
-.err {
-  font-size: 13px;
-  color: var(--danger);
-  margin-top: 4px;
-  padding-left: 4px;
-}
-.login-link {
-  font-size: 14px;
-  color: var(--muted);
-  text-align: center;
-  margin-top: 20px;
-}
-.login-link-btn {
-  display: inline-block;
-  color: #fff;
-  background: var(--primary);
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 15px;
-  padding: 9px 18px;
-  border-radius: 999px;
-  margin-top: 8px;
-}
-.login-link-btn:hover { opacity: .9; }
-</style>

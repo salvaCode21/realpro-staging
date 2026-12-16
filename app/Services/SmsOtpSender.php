@@ -13,12 +13,13 @@ use Illuminate\Support\Facades\Log;
 //   msg91 -- MSG91 OTP API, using a DLT-approved SMS template (required for Indian numbers)
 class SmsOtpSender
 {
-    // New 6-digit OTP for $phone (full number, e.g. 919876543210). In local development only,
+    // New 6-digit OTP for $phone (full number, e.g. 919876543210). On local and staging only,
     // numbers listed in TEST_OTP_PHONES always get TEST_OTP_CODE so testers can log in without
-    // reading the log; this never applies outside APP_ENV=local.
+    // reading the log; this never applies in production. On staging (a public site holding a
+    // copy of real users), list ONLY dummy numbers that belong to no real person.
     public function generateCode(string $phone): string
     {
-        if (app()->environment('local')) {
+        if (app()->environment(['local', 'staging'])) {
             $testPhones = array_filter(array_map('trim', explode(',', (string) config('services.sms.test_phones'))));
             $testCode = (string) config('services.sms.test_code');
             if (preg_match('/^\d{6}$/', $testCode) && in_array($phone, $testPhones, true)) {
