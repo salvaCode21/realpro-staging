@@ -28,6 +28,8 @@ class HandleInertiaRequests extends Middleware
                     'rounds_completed'    => $request->user()->rounds_completed,
                     'ui_flow_preference'  => $request->user()->ui_flow_preference,
                     'role'                => $request->user()->role,
+                    // AppLayout shows the Admin link only when this is true.
+                    'is_admin'            => (bool) $request->user()->is_admin,
                 ] : null,
             ],
             'flash' => [

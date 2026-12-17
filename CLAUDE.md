@@ -4486,3 +4486,7 @@ registered mobile by OTP, shown masked as `9*******98` (first digit + last two).
   9999900002) -- staging holds a copy of real users, so a real user's or admin's number there
   would let anyone log in as them. Firebase needs the Blaze plan for phone auth
   (`BILLING_NOT_ENABLED` on the free plan); India is allowed in its SMS region policy.
+- Sign-up order changed 17 Dec 2026 (owner): details (name, mobile, city) -> OTP -> "I am
+  joining as" role -> password. The role is sent with the password to `/register/complete`
+  and validated there; `/register/otp` no longer takes a role. `auth.user.is_admin` is now
+  shared to the frontend so AppLayout's Admin link actually shows for admins.

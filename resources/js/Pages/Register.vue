@@ -1,21 +1,23 @@
 <template>
-  <AuthShell :wide="step === 'details'">
+  <AuthShell :wide="step === 'role'">
     <div class="title">Create your<br><em>account</em></div>
     <div class="sub">
       <template v-if="step === 'details'">Join India's co-ownership platform</template>
       <template v-else-if="step === 'otp'">Verify your mobile number</template>
+      <template v-else-if="step === 'role'">How will you use WeGrowTogetherr?</template>
       <template v-else>Create a password to log in next time</template>
     </div>
 
     <div class="steps" aria-hidden="true">
       <span class="on"></span>
       <span :class="{ on: step !== 'details' }"></span>
+      <span :class="{ on: step === 'role' || step === 'password' }"></span>
       <span :class="{ on: step === 'password' }"></span>
     </div>
 
     <div v-if="errors.form" class="err err-block">{{ errors.form }}</div>
 
-    <!-- Step 1: details + role -->
+    <!-- Step 1: details -->
     <form v-if="step === 'details'" @submit.prevent="sendOtp">
       <div class="field-wrap">
         <label class="label" for="reg-name">Full name</label>
@@ -42,12 +44,6 @@
         <div v-if="errors.city" class="err">{{ errors.city }}</div>
       </div>
 
-      <div class="field-wrap">
-        <span class="label">I am joining as</span>
-        <RolePicker v-model="form.role" :groups="roleGroups" />
-        <div v-if="errors.role" class="err">{{ errors.role }}</div>
-      </div>
-
       <button type="submit" class="btn" :disabled="busy">{{ busy ? 'Sending OTP...' : 'GET OTP →' }}</button>
     </form>
 
@@ -69,9 +65,23 @@
       </div>
     </form>
 
-    <!-- Step 3: password -->
-    <form v-else @submit.prevent="complete">
+    <!-- Step 3: role -->
+    <form v-else-if="step === 'role'" @submit.prevent="chooseRole">
       <div class="info">Mobile <strong>+91 {{ maskPhone(form.phone) }}</strong> verified ✓</div>
+      <div class="field-wrap">
+        <span class="label">I am joining as</span>
+        <RolePicker v-model="form.role" :groups="roleGroups" />
+        <div v-if="errors.role" class="err">{{ errors.role }}</div>
+      </div>
+      <button type="submit" class="btn">CONTINUE →</button>
+    </form>
+
+    <!-- Step 4: password -->
+    <form v-else @submit.prevent="complete">
+      <div class="info">
+        Joining as <strong>{{ roleLabel }}</strong>
+        <button type="button" class="link-btn" @click="step = 'role'">Change</button>
+      </div>
       <PasswordFields v-model:password="password" v-model:confirmation="passwordConfirmation" :error="errors.password" />
       <button type="submit" class="btn" :disabled="busy">{{ busy ? 'Creating account...' : 'CREATE ACCOUNT →' }}</button>
     </form>
@@ -86,17 +96,17 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import AuthShell from '@/Components/Auth/AuthShell.vue'
 import RolePicker from '@/Components/Auth/RolePicker.vue'
 import PasswordFields from '@/Components/Auth/PasswordFields.vue'
 import { maskPhone, postAsync, usePhoneOtp } from '@/composables/usePhoneOtp.js'
 
-defineProps({
+const props = defineProps({
   roleGroups: { type: Array, default: () => [] },
 })
 
-const step = ref('details') // details | otp | password
+const step = ref('details') // details | otp | role | password
 const busy = ref(false)
 const errors = ref({})
 const form = reactive({ name: '', phone: '', city: '', role: '' })
@@ -135,11 +145,32 @@ function sendOtp() {
 
 const verifyOtp = () => run(async () => {
   await otpFlow.verify(otp.value)
-  step.value = 'password'
+  step.value = 'role'
 }, 'otp')
 
+const roleLabel = computed(() => {
+  for (const g of props.roleGroups) {
+    if (g.roles && g.roles[form.role]) return g.roles[form.role].label || form.role
+  }
+  return form.role
+})
+
+function chooseRole() {
+  errors.value = {}
+  if (!form.role) {
+    errors.value = { role: 'Please choose how you will use WeGrowTogetherr.' }
+    return
+  }
+  step.value = 'password'
+}
+
 const complete = () => run(async () => {
-  await postAsync('/register/complete', { password: password.value, password_confirmation: passwordConfirmation.value })
+  try {
+    await postAsync('/register/complete', { role: form.role, password: password.value, password_confirmation: passwordConfirmation.value })
+  } catch (err) {
+    if (err && err.role) step.value = 'role'
+    throw err
+  }
 }, 'password')
 
 function restart() {
