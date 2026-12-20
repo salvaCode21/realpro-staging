@@ -197,25 +197,25 @@ function go(href) {
 .fb-logo em { font-style: normal; color: #2dd4bf; }
 .fb-tag { color: var(--ft-muted); font-size: 16px; line-height: 1.7; margin: 16px 0 22px; max-width: 360px; }
 
-/* outline circles that fill with each brand's colour on hover */
+/* social circles in each brand's own colour; lift + glow on hover */
 .social-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .social-icon {
-  --brand: var(--ft-ink);
+  --brand: #334155;
   width: 38px; height: 38px; border-radius: 50%;
-  border: 1.5px solid var(--ft-ink); color: var(--ft-ink); background: transparent;
+  background: var(--brand); color: #fff; border: none;
   display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
   text-decoration: none !important;
-  transition: background .25s ease, border-color .25s ease, color .25s ease, transform .25s ease, box-shadow .25s ease;
+  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
 }
 .social-icon:hover {
-  background: var(--brand); border-color: var(--brand); color: #fff; transform: translateY(-3px);
-  box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--brand) 60%, transparent);
+  transform: translateY(-3px); filter: brightness(1.08);
+  box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--brand) 70%, transparent);
 }
 .social-icon.facebook { --brand: #1877f2; }
-.social-icon.instagram { --brand: #d62976; }
-.social-icon.instagram:hover { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
+.social-icon.instagram { --brand: #d62976; background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
 .social-icon.youtube { --brand: #ff0000; }
-.social-icon.x { --brand: #000000; }
+.social-icon.x { --brand: #000000; box-shadow: 0 0 0 1px rgba(255,255,255,.22); }
+.social-icon.x:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 8px 18px -6px rgba(0,0,0,.6); }
 .social-icon.blog { --brand: #21759b; }
 .social-icon.email { --brand: #ea4335; }
 
