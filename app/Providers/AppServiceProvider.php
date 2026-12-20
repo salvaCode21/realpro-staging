@@ -54,6 +54,14 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Admin ID + password login (19 Dec 2026): 5 tries a minute per Admin ID, 15 per IP.
+        RateLimiter::for('admin-login', function (Request $request) {
+            return [
+                Limit::perMinute(5)->by('admin-login-id:' . mb_strtolower((string) $request->input('username'))),
+                Limit::perMinute(15)->by('admin-login-ip:' . $request->ip()),
+            ];
+        });
+
         RateLimiter::for('otp-resend', function (Request $request) {
             $phone = (string) $request->input('phone');
             return [

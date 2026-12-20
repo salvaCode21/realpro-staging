@@ -110,6 +110,10 @@
     <!-- ================= Body ================= -->
     <div v-if="adminView" class="admin-wrap">
       <aside class="sidebar" :class="{ open: sidebarOpen }">
+        <div v-if="user.admin" class="side-who">
+          <div class="side-who-name">{{ user.admin.username || user.name }}</div>
+          <div class="side-who-role">{{ user.admin.role || 'No role assigned' }}</div>
+        </div>
         <div v-for="grp in adminNav" :key="grp.title" class="side-group">
           <div class="side-title">{{ grp.title }}</div>
           <Link v-for="item in grp.items" :key="item.href" :href="item.href" class="side-link" :class="{ active: adminActive(item) }">
@@ -179,40 +183,58 @@ const servicesPartners = [
   { href: '/resources/financial-institution', label: 'Financial Institutions', hint: 'Banks and NBFCs', icon: 'bi-bank2' },
 ]
 
-const adminNav = [
+const adminNavAll = [
   { title: 'Overview', items: [
-    { href: '/admin', label: 'Groups', icon: 'bi-people', exact: true, also: ['/admin/groups'] },
-    { href: '/admin/users', label: 'Users', icon: 'bi-person-lines-fill' },
-    { href: '/admin/analytics', label: 'Analytics', icon: 'bi-graph-up' },
+    { href: '/admin', label: 'Groups', icon: 'bi-people', exact: true, also: ['/admin/groups'], perm: 'view_dashboard' },
+    { href: '/admin/users', label: 'Users', icon: 'bi-person-lines-fill', perm: 'manage_users' },
+    { href: '/admin/analytics', label: 'Analytics', icon: 'bi-graph-up', perm: 'view_analytics' },
   ]},
   { title: 'Consensus', items: [
-    { href: '/admin/question-proposals', label: 'Question Proposals', icon: 'bi-patch-question' },
-    { href: '/admin/kr-texts', label: 'KR Texts', icon: 'bi-chat-left-text' },
-    { href: '/admin/self-formed-groups', label: 'Self-Formed Groups', icon: 'bi-people-fill' },
-    { href: '/admin/exit-relistings', label: 'Exit Relistings', icon: 'bi-box-arrow-right' },
-    { href: '/admin/accord-documents', label: 'Accord Documents', icon: 'bi-file-earmark-text' },
+    { href: '/admin/question-proposals', label: 'Question Proposals', icon: 'bi-patch-question', perm: 'manage_groups' },
+    { href: '/admin/kr-texts', label: 'KR Texts', icon: 'bi-chat-left-text', perm: 'manage_content' },
+    { href: '/admin/self-formed-groups', label: 'Self-Formed Groups', icon: 'bi-people-fill', perm: 'manage_groups' },
+    { href: '/admin/exit-relistings', label: 'Exit Relistings', icon: 'bi-box-arrow-right', perm: 'manage_groups' },
+    { href: '/admin/accord-documents', label: 'Accord Documents', icon: 'bi-file-earmark-text', perm: 'manage_documents' },
   ]},
   { title: 'Properties', items: [
-    { href: '/admin/property-listings', label: 'Listings', icon: 'bi-house-check' },
-    { href: '/admin/property-interests', label: 'Property Interests', icon: 'bi-hand-index' },
-    { href: '/admin/visit-requests', label: 'Visit Requests', icon: 'bi-calendar-check' },
-    { href: '/admin/property-links', label: 'Property Links', icon: 'bi-link-45deg' },
+    { href: '/admin/property-listings', label: 'Listings', icon: 'bi-house-check', perm: 'manage_listings' },
+    { href: '/admin/property-interests', label: 'Property Interests', icon: 'bi-hand-index', perm: 'manage_interests' },
+    { href: '/admin/visit-requests', label: 'Visit Requests', icon: 'bi-calendar-check', perm: 'manage_visits' },
+    { href: '/admin/property-links', label: 'Property Links', icon: 'bi-link-45deg', perm: 'manage_listings' },
   ]},
   { title: 'Service providers', items: [
-    { href: '/admin/resource-providers/legal', label: 'Legal', icon: 'bi-bank' },
-    { href: '/admin/resource-providers/finance', label: 'Finance', icon: 'bi-calculator' },
-    { href: '/admin/resource-providers/broker', label: 'Brokers', icon: 'bi-person-badge' },
-    { href: '/admin/resource-providers/developer', label: 'Developers', icon: 'bi-building-gear' },
-    { href: '/admin/resource-providers/channel-partner', label: 'Channel Partners', icon: 'bi-diagram-2' },
-    { href: '/admin/resource-providers/financial-fund', label: 'Financial Funds', icon: 'bi-pie-chart' },
-    { href: '/admin/resource-providers/financial-institution', label: 'Financial Institutions', icon: 'bi-bank2' },
-    { href: '/admin/resource-provider-queries', label: 'Provider Queries', icon: 'bi-envelope' },
+    { href: '/admin/resource-providers/legal', label: 'Legal', icon: 'bi-bank', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/finance', label: 'Finance', icon: 'bi-calculator', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/broker', label: 'Brokers', icon: 'bi-person-badge', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/developer', label: 'Developers', icon: 'bi-building-gear', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/channel-partner', label: 'Channel Partners', icon: 'bi-diagram-2', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/financial-fund', label: 'Financial Funds', icon: 'bi-pie-chart', perm: 'manage_providers' },
+    { href: '/admin/resource-providers/financial-institution', label: 'Financial Institutions', icon: 'bi-bank2', perm: 'manage_providers' },
+    { href: '/admin/resource-provider-queries', label: 'Provider Queries', icon: 'bi-envelope', perm: 'manage_providers' },
   ]},
   { title: 'Content & data', items: [
-    { href: '/admin/landing-content', label: 'Front Page', icon: 'bi-layout-text-window' },
-    { href: '/admin/data-import', label: 'Data Import', icon: 'bi-upload' },
+    { href: '/admin/landing-content', label: 'Front Page', icon: 'bi-layout-text-window', perm: 'manage_content' },
+    { href: '/admin/data-import', label: 'Data Import', icon: 'bi-upload', perm: 'manage_data_import' },
+  ]},
+  { title: 'Marketing', items: [
+    { href: '/admin/marketing', label: 'SEO & Traffic', icon: 'bi-megaphone', perm: 'view_traffic' },
+  ]},
+  { title: 'Administration', items: [
+    { href: '/admin/staff', label: 'Admin Users', icon: 'bi-person-gear', perm: 'manage_admins' },
+    { href: '/admin/roles', label: 'Roles & Permissions', icon: 'bi-shield-check', perm: 'manage_roles' },
+    { href: '/admin/audit-log', label: 'Audit Log', icon: 'bi-clock-history', perm: 'view_audit_log' },
+    { href: '/admin/account', label: 'My Account', icon: 'bi-person-circle' },
   ]},
 ]
+
+// Only the sections/items this admin's role allows (the server enforces the same rules).
+const adminNav = computed(() => {
+  const a = user.value?.admin
+  const allowed = (item) => !item.perm || a?.super || (a?.permissions || []).includes(item.perm)
+  return adminNavAll
+    .map(g => ({ ...g, items: g.items.filter(allowed) }))
+    .filter(g => g.items.length)
+})
 
 const adminView = computed(() => !!user.value?.is_admin && url.value.startsWith('/admin'))
 const mobileOpen = ref(false)
@@ -336,6 +358,9 @@ watch(url, () => { mobileOpen.value = false; sidebarOpen.value = false; openMenu
   height: calc(100vh - var(--header-h)); overflow-y: auto;
   padding: 20px 12px 32px; border-right: 1px solid var(--border); background: var(--surface);
 }
+.side-who { padding: 4px 10px 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.side-who-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.side-who-role { font-size: 12px; color: var(--primary-text); margin-top: 2px; }
 .side-group + .side-group { margin-top: 18px; }
 .side-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); padding: 0 10px 6px; }
 .side-link {

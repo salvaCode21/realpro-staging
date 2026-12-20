@@ -49,6 +49,19 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        // Admin access emails (19 Dec 2026): own login if ADMIN_MAIL_USERNAME/PASSWORD are set,
+        // otherwise the main SMTP login. Sent from ADMIN_MAIL_FROM_ADDRESS (see 'admin_from').
+        'admin_notices' => [
+            'transport' => 'smtp',
+            'scheme' => env('MAIL_SCHEME'),
+            'host' => env('ADMIN_MAIL_HOST', env('MAIL_HOST', '127.0.0.1')),
+            'port' => env('ADMIN_MAIL_PORT', env('MAIL_PORT', 2525)),
+            'username' => env('ADMIN_MAIL_USERNAME', env('MAIL_USERNAME')),
+            'password' => env('ADMIN_MAIL_PASSWORD', env('MAIL_PASSWORD')),
+            'timeout' => 20,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
@@ -117,5 +130,13 @@ return [
 
     // Inbox that receives Contact page enquiries.
     'enquiries_to' => env('ENQUIRY_EMAIL', 'ContactUs@WeGrowTogetherr.com'),
+
+    // Sender for admin access emails (role assigned, password, account changes).
+    'admin_from' => [
+        'address' => env('ADMIN_MAIL_FROM_ADDRESS', 'Suggest_Us@WeGrowTogetherr.com'),
+        'name' => env('ADMIN_MAIL_FROM_NAME', 'WeGrowTogetherr'),
+    ],
+    // Mailer used for them: 'admin_notices' (SMTP above). Set ADMIN_MAILER=log to only log them.
+    'admin_mailer' => env('ADMIN_MAILER', 'admin_notices'),
 
 ];

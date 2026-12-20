@@ -1,5 +1,5 @@
 import { createApp, h } from 'vue'
-import { createInertiaApp } from '@inertiajs/vue3'
+import { createInertiaApp, router } from '@inertiajs/vue3'
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
 import { registerSW } from 'virtual:pwa-register'
 import 'bootstrap-icons/font/bootstrap-icons.css'
@@ -7,6 +7,13 @@ import '../css/design.css'
 import '../css/app.css'
 
 registerSW({ immediate: true })
+
+// Tab title for in-app page changes: the page's SEO title from Admin > Marketing (19 Dec 2026).
+// The first load already has it from the server.
+router.on('navigate', (event) => {
+    const t = event.detail.page.props.seoTitle
+    if (t) document.title = t
+})
 
 createInertiaApp({
     title: (title) => `${title} — WeGrowTogetherr`,

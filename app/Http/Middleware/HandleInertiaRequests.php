@@ -30,11 +30,21 @@ class HandleInertiaRequests extends Middleware
                     'role'                => $request->user()->role,
                     // AppLayout shows the Admin link only when this is true.
                     'is_admin'            => (bool) $request->user()->is_admin,
+                    // Admin role + permission keys, used to show only the admin menu items
+                    // this admin may open (the server checks again on every request).
+                    'admin'               => $request->user()->is_admin ? (function () use ($request) {
+                        $a = \App\Services\AdminAccess::forUser($request->user());
+                        return ['role' => $a['role']?->name, 'super' => $a['super'], 'permissions' => $a['permissions'],
+                                'username' => $request->user()->username];
+                    })() : null,
                 ] : null,
             ],
             'flash' => [
                 'status' => $request->session()->get('status'),
+                'warning' => $request->session()->get('warning'),
             ],
+            // Page title from Admin > Marketing > SEO, used for the browser tab on in-app navigation.
+            'seoTitle' => fn () => \App\Services\Marketing::meta($request)['title'],
             // Public Firebase web config, sent only when Firebase OTP is switched on.
             'firebase' => fn () => config('services.otp_provider') === 'firebase' ? [
                 'apiKey'     => config('services.firebase.api_key'),

@@ -319,8 +319,38 @@ Route::middleware('auth')->group(function () {
         ->where('path', '.*')->name('groups.documents.file');
 });
 
+// SEO: generated from Admin > Marketing (19 Dec 2026). Non-production sites block all crawlers.
+Route::get('/sitemap.xml', fn () => response(\App\Services\Marketing::sitemapXml(), 200, ['Content-Type' => 'application/xml; charset=UTF-8']))->name('sitemap');
+Route::get('/robots.txt', fn () => response(\App\Services\Marketing::robotsTxt(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
+
 // ── ADMIN ─────────────────────────────────────────────────
-Route::middleware('auth')->prefix('admin')->group(function () {
+// Admin login with Admin ID + password (19 Dec 2026). Outside the guarded group below.
+Route::middleware('guest')->group(function () {
+    Route::get('/admin/login', [\App\Http\Controllers\Admin\AdminLoginController::class, 'show'])->name('admin.login');
+    Route::post('/admin/login', [\App\Http\Controllers\Admin\AdminLoginController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
+});
+
+// Every route in these two groups also needs the permission mapped to its name in
+// config/admin_permissions.php ('admin' = AdminAccessMiddleware).
+Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
+    // Admin users, roles & permissions, audit log -- 19 Dec 2026
+    Route::get('/staff', [\App\Http\Controllers\Admin\StaffController::class, 'index'])->name('admin.staff');
+    Route::post('/staff', [\App\Http\Controllers\Admin\StaffController::class, 'store'])->name('admin.staff.store');
+    Route::post('/staff/{id}', [\App\Http\Controllers\Admin\StaffController::class, 'update'])->name('admin.staff.update');
+    Route::get('/roles', [\App\Http\Controllers\Admin\RoleController::class, 'index'])->name('admin.roles');
+    Route::post('/roles', [\App\Http\Controllers\Admin\RoleController::class, 'store'])->name('admin.roles.store');
+    Route::post('/roles/{id}', [\App\Http\Controllers\Admin\RoleController::class, 'update'])->name('admin.roles.update');
+    Route::delete('/roles/{id}', [\App\Http\Controllers\Admin\RoleController::class, 'destroy'])->name('admin.roles.delete');
+    Route::get('/audit-log', [\App\Http\Controllers\Admin\AuditLogController::class, 'index'])->name('admin.audit');
+    Route::get('/account', [\App\Http\Controllers\Admin\AccountController::class, 'show'])->name('admin.account');
+    // Digital marketing: traffic, SEO, tracking IDs, Google listing -- 19 Dec 2026
+    Route::get('/marketing', [\App\Http\Controllers\Admin\MarketingController::class, 'index'])->name('admin.marketing');
+    Route::post('/marketing/settings', [\App\Http\Controllers\Admin\MarketingController::class, 'saveSettings'])->name('admin.marketing.settings');
+    Route::post('/marketing/pages', [\App\Http\Controllers\Admin\MarketingController::class, 'storePage'])->name('admin.marketing.pages.store');
+    Route::post('/marketing/pages/{id}', [\App\Http\Controllers\Admin\MarketingController::class, 'updatePage'])->name('admin.marketing.pages.update');
+    Route::delete('/marketing/pages/{id}', [\App\Http\Controllers\Admin\MarketingController::class, 'deletePage'])->name('admin.marketing.pages.delete');
+    Route::post('/account/password', [\App\Http\Controllers\Admin\AccountController::class, 'password'])->middleware('throttle:10,1')->name('admin.account.password');
+
     // Stage 0 — Setup + Property
     Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
     Route::get('/groups', [AdminController::class, 'dashboard'])->name('admin.groups');
@@ -462,7 +492,7 @@ Route::middleware('auth')->prefix('admin')->group(function () {
 });
 
 // Data Import
-Route::middleware('auth')->prefix('admin/data-import')->group(function () {
+Route::middleware(['auth', 'admin'])->prefix('admin/data-import')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\DataImportController::class, 'index'])->name('admin.data.import');
     Route::post('/upload', [\App\Http\Controllers\Admin\DataImportController::class, 'upload'])->name('admin.data.upload');
     Route::post('/import-kr-data', [\App\Http\Controllers\Admin\DataImportController::class, 'importKrData'])->name('admin.import.kr');

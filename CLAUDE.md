@@ -4490,3 +4490,58 @@ registered mobile by OTP, shown masked as `9*******98` (first digit + last two).
   joining as" role -> password. The role is sent with the password to `/register/complete`
   and validated there; `/register/otp` no longer takes a role. `auth.user.is_admin` is now
   shared to the frontend so AppLayout's Admin link actually shows for admins.
+
+## Admin login + roles & permissions (built 19 Dec 2026, local only, not deployed)
+
+- Admins log in at `/admin/login` with an **Admin ID** (`users.username`, case-insensitive)
+  and password -- no OTP. Logged-out visitors of `/admin/*` are sent there; everyone else to
+  `/login`. Rate limit `admin-login` (5/min per ID, 15/min per IP).
+- `users.is_admin` still means "active admin" (every older is_admin check keeps working;
+  deactivating sets it false). `users.admin_role_id` -> `admin_roles`; roles hold
+  `admin_permissions` via `admin_role_permission`. The `super-admin` role always has
+  everything. The migration gave every existing admin the Super Admin role.
+- Permission keys and the route-name -> permission map live in
+  `config/admin_permissions.php`; `AdminAccessMiddleware` (alias `admin`) checks them on
+  every `/admin` route. An admin route missing from the map is Super Admin only. New key:
+  add it there, then `php artisan admin:sync-permissions`.
+- Screens: `/admin/staff` (Admin users), `/admin/roles` (Roles & Permissions),
+  `/admin/audit-log` (`admin_audit_logs`: logins, failed logins, staff and role changes).
+  Safety rules: no self-deactivation, the last active Super Admin can't be demoted or
+  deactivated, only a Super Admin can give the Super Admin role or edit a Super Admin.
+- Set an admin's ID/password from the server (password on stdin, never on the command line):
+  `printf '%s' '<password>' | php artisan admin:credentials 919873426767 PSS --super`
+- Owner's admin: P SS, mobile 9873426767, Admin ID `PSS` (password not recorded here).
+
+---
+
+## Admin > Marketing: SEO, traffic, Google tracking & listing (built 19 Dec 2026, local only, not deployed)
+
+One admin page at `/admin/marketing` (sidebar "Marketing > SEO & Traffic"), 4 tabs:
+- **Traffic**: built-in, cookie-free visit counter (`page_views` table, written by
+  `TrackPageView` middleware → `Marketing::track()` after the response). Stores no IP; the
+  visitor id is a 16-char hash that changes daily, so "visitors" = unique visitors per day added up.
+  Skips bots, admins, private paths (dashboard/admin/groups etc.), non-200 and Inertia partial
+  requests. Source = referrer domain, falling back to `utm_source` (WhatsApp/apps send no referrer).
+  KPI tiles, daily visitors bar chart (with table view), top pages, sources, UTM campaigns,
+  devices/browsers. Sign-ups and contact enquiries for conversion.
+- **SEO pages**: `seo_pages` table, title/description/share image/noindex/sitemap per public
+  path, with a Google result preview and length counters. Property pages build their own title
+  and description from the listing (`Marketing::meta()`).
+- **Tracking & Google**: GA4, Search Console verification, GTM, Bing, Meta Pixel IDs
+  (`marketing_settings` key/value). Snippets go in `app.blade.php` on public pages only, never admin.
+- **Google listing**: health checklist + organisation details (JSON-LD on the home page) +
+  step-by-step Google Business Profile / Search Console guide.
+
+`/sitemap.xml` and `/robots.txt` are now routes (`public/robots.txt` removed). **Anything other
+than APP_ENV=production is kept out of search engines** (robots `Disallow: /` and every page
+`noindex`), so staging never gets indexed. Page `<title>` is rendered server-side and updated on
+Inertia navigation from the shared `seoTitle` prop (`app.js`), so pages no longer need `<Head title>`.
+
+Permissions: `view_traffic` (view page), `manage_seo` (save anything). New default role
+**Marketing Manager** (`view_traffic`, `manage_seo`, `view_analytics`). Migration
+`2026_12_19_000002_create_marketing_tables` (run locally). Saves are written to the audit log
+as `marketing.*`.
+
+To go live: deploy, run the migration and `php artisan admin:sync-permissions`, then add the
+GA4 ID + Search Console code in the Tracking tab on production, verify in Search Console, and
+submit `https://wegrowtogetherr.com/sitemap.xml`.

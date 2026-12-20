@@ -1,6 +1,5 @@
 <template>
   <AppLayout>
-    <Head title="Contact Us" />
     <div class="contact">
       <div class="contact-head">
         <span class="eyebrow"><i class="bi bi-chat-dots"></i> Contact us</span>
@@ -116,7 +115,7 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
-import { Head, useForm } from '@inertiajs/vue3'
+import { useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 
 const form = useForm({ name: '', phone: '', location: '', message: '', website: '' })
