@@ -5,6 +5,8 @@ import { registerSW } from 'virtual:pwa-register'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import '../css/design.css'
 import '../css/app.css'
+import { installButtonFx } from './buttonFx'
+installButtonFx()
 
 registerSW({ immediate: true })
 

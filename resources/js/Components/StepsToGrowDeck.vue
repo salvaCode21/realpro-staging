@@ -178,7 +178,7 @@ function onPointerUp() {
   --line: #e2e8f0;
   --teal: #0f766e;
   padding: 0 24px 56px;
-  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font);
 }
 .steps-inner {
   max-width: 1120px;

@@ -37,17 +37,10 @@
           </div>
         </div>
       </div>
-
-      <!-- stats row -->
-      <div class="mx-auto max-w-7xl px-6 lg:px-8">
-        <dl class="grid grid-cols-2 gap-y-8 border-t border-slate-200 py-10 md:grid-cols-4">
-          <div v-for="s in stats" :key="s.label" class="pr-6" data-reveal>
-            <dt class="text-4xl font-semibold tracking-tight text-[#0b1f33]">{{ s.value }}</dt>
-            <dd class="mt-2 text-sm leading-snug text-slate-600">{{ s.label }}</dd>
-          </div>
-        </dl>
-      </div>
     </section>
+
+    <!-- Story + platform facts on a full-width photo band -->
+    <StoryStatsBand :content="content" />
 
     <!-- Right Partners block (admin-editable, interactive) -->
     <RightPartnersHero :content="content" />
@@ -222,13 +215,16 @@
           <p class="eyebrow">Full lifecycle</p>
           <h2 class="h2">Support from first share to final exit</h2>
         </div>
-        <div class="mt-12 grid gap-6 md:grid-cols-3">
-          <article v-for="(b, i) in igs" :key="i" class="group relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-3xl p-7"
-                   data-reveal :style="{ '--d': i * 90 + 'ms' }">
-            <img :src="b.img" alt="" loading="lazy" class="absolute inset-0 -z-10 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-            <div class="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b1f33]/90 via-[#0b1f33]/40 to-transparent"></div>
-            <h3 class="text-xl font-semibold text-white">{{ content.income_growth_services?.[`box_${i + 1}_title`] }}</h3>
-            <div class="mt-5">
+        <div class="igs-grid mt-12 grid gap-6 md:grid-cols-3">
+          <article v-for="(b, i) in igs" :key="i" class="igs-card group relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-3xl p-7"
+                   data-reveal :style="{ '--d': i * 140 + 'ms' }" @pointermove="igsTilt" @pointerleave="igsReset">
+            <img :src="b.img" alt="" loading="lazy" class="igs-img absolute inset-0 -z-10 h-full w-full object-cover" />
+            <div class="igs-shade absolute inset-0 -z-10 bg-gradient-to-t from-[#0b1f33]/90 via-[#0b1f33]/40 to-transparent"></div>
+            <span class="igs-glow" aria-hidden="true"></span>
+            <span class="igs-sheen" aria-hidden="true"></span>
+            <h3 class="igs-title text-xl font-semibold text-white">{{ content.income_growth_services?.[`box_${i + 1}_title`] }}</h3>
+            <span class="igs-rule" aria-hidden="true"></span>
+            <div class="igs-cta mt-5">
               <button v-if="b.href" class="btn-light" @click="router.visit(b.href)">{{ content.income_growth_services?.[`box_${i + 1}_cta`] }}</button>
               <div v-else class="relative inline-block">
                 <button class="btn-light">{{ content.income_growth_services?.[`box_${i + 1}_cta`] }} <span aria-hidden="true" class="text-xs">▾</span></button>
@@ -304,6 +300,7 @@ import { computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import RightPartnersHero from '@/Components/RightPartnersHero.vue'
+import StoryStatsBand from '@/Components/StoryStatsBand.vue'
 import StepsToGrowDeck from '@/Components/StepsToGrowDeck.vue'
 
 // FIX 19 Oct 2026: auth-aware CTAs -- a signed-in visitor sees "Go to My Dashboard", not Join/Get Started.
@@ -321,14 +318,6 @@ const props = defineProps({
   faqLinks: { type: Object, default: () => ({}) },
   featuredVerticals: { type: Object, default: () => ({}) },
 })
-
-// Facts about how the platform works (from the consensus engine's own rules) -- not marketing numbers.
-const stats = [
-  { value: '3', label: 'deal-breaker questions agreed before purchase' },
-  { value: '90%', label: 'consensus needed on each deal-breaker' },
-  { value: '100%', label: 'of the stake filled before the property is bought' },
-  { value: '7', label: 'clear steps from sign-up to ownership' },
-]
 
 // Real photography (Unsplash License), stored locally in public/images/home.
 const IMG = {
@@ -392,12 +381,26 @@ const whyCardLinks = computed(() => [
   withWi(props.faqLinks.guarantee || '/faq/general', 'better-exit-strategies'),
 ])
 
+// Lifecycle cards: gentle 3D tilt + a light spot that follows the pointer.
+function igsTilt(e) {
+  if (e.pointerType !== 'mouse') return
+  const el = e.currentTarget, r = el.getBoundingClientRect()
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+  el.style.setProperty('--mx', `${x * 100}%`); el.style.setProperty('--my', `${y * 100}%`)
+  el.style.setProperty('--ry', `${(x - 0.5) * 8}deg`); el.style.setProperty('--rx', `${(0.5 - y) * 6}deg`)
+}
+function igsReset(e) {
+  const el = e.currentTarget
+  el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg')
+}
+
 // Scroll-reveal: sections fade up as they enter the viewport.
 let io
 onMounted(() => {
   const els = document.querySelectorAll('.landing [data-reveal]')
   if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    els.forEach(el => el.classList.add('is-in')); return
+    els.forEach(el => el.classList.add('is-in'))
+    return
   }
   io = new IntersectionObserver(entries => {
     entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target) } })
@@ -410,16 +413,18 @@ onBeforeUnmount(() => io?.disconnect())
 <style scoped>
 @reference "../../css/app.css";
 
-.landing { font-family: var(--font); }
+.landing { font-family: var(--font); overflow-x: clip; }
 
 .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-teal-700; }
 .h2 { @apply mt-4 text-3xl font-semibold leading-tight tracking-tight text-[#0b1f33] sm:text-4xl lg:text-[2.75rem]; }
 
-.btn-dark { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-[#0b1f33] px-7 py-3.5 text-[15px] font-semibold text-white transition hover:bg-teal-800; }
-.btn-ghost { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-semibold text-[#0b1f33] ring-1 ring-slate-300 transition hover:ring-[#0b1f33]; }
-.btn-light { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-[#0b1f33] transition hover:bg-teal-50; }
-.btn-outline-light { @apply inline-flex border-0 bg-transparent cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold text-white ring-1 ring-white/40 transition hover:bg-white/10; }
-.btn-link { @apply inline-flex border-0 bg-transparent p-0 text-[15px] cursor-pointer items-center gap-1 font-semibold text-teal-700 underline-offset-4 hover:underline; }
+/* Hover/press/ripple animation for these buttons lives in design.css (shared with .ui-btn). */
+.btn-dark { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-[#0b1f33] px-7 py-3.5 text-[15px] font-semibold text-white; --fx-fill: #0f766e; }
+.btn-ghost { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-semibold text-[#0b1f33] ring-1 ring-slate-300 hover:text-white hover:ring-[#0b1f33]; --fx-fill: #0b1f33; }
+.btn-light { @apply inline-flex border-0 cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-[#0b1f33] hover:text-white; --fx-fill: #0f766e; }
+.btn-outline-light { @apply inline-flex border-0 bg-transparent cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold text-white ring-1 ring-white/40 hover:text-[#0b1f33] hover:ring-white; --fx-fill: #ffffff; }
+.btn-link { @apply inline-flex border-0 bg-transparent p-0 text-[15px] cursor-pointer items-center gap-1 font-semibold text-teal-700; }
+
 
 .prop-card { @apply cursor-pointer overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10; }
 
@@ -433,4 +438,49 @@ onBeforeUnmount(() => io?.disconnect())
 [data-reveal] { opacity: 0; translate: 0 24px; transition: opacity .7s ease, translate .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
 [data-reveal].is-in { opacity: 1; translate: 0 0; }
 @media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1; translate: none; transition: none; } }
+/* ---- Full lifecycle cards ---- */
+.igs-grid { perspective: 1200px; }
+.igs-card {
+  --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 30%;
+  transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
+  transition: opacity .7s ease, translate .7s cubic-bezier(.2,.7,.2,1), transform .5s cubic-bezier(.2,.7,.2,1), box-shadow .4s ease, filter .4s ease;
+  transition-delay: var(--d, 0ms), var(--d, 0ms), 0s, 0s, 0s;
+  box-shadow: 0 10px 30px -18px rgba(11,31,51,.45);
+}
+.igs-card:hover { box-shadow: 0 30px 60px -24px rgba(11,31,51,.6); }
+/* the other cards ease back while one is in focus */
+@media (hover: hover) { .igs-grid:has(.igs-card:hover) .igs-card:not(:hover) { filter: saturate(.75) brightness(.92); } }
+
+/* image: wipes up into view, then settles from a slight zoom; slow drift on hover */
+.igs-img { clip-path: inset(100% 0 0 0 round 24px); scale: 1.18; transition: clip-path 1.1s cubic-bezier(.7,0,.2,1), scale 1.6s cubic-bezier(.2,.7,.2,1), translate 1.2s ease; transition-delay: var(--d, 0ms); }
+.igs-card.is-in .igs-img { clip-path: inset(0 0 0 0 round 24px); scale: 1; }
+.igs-shade { clip-path: inset(100% 0 0 0); transition: clip-path 1.1s cubic-bezier(.7,0,.2,1) var(--d, 0ms); }
+.igs-card.is-in .igs-shade { clip-path: inset(0 0 0 0); }
+.igs-card.is-in:hover .igs-img { scale: 1.08; translate: calc((50% - var(--mx)) * .06) calc((50% - var(--my)) * .06); transition-delay: 0s; }
+
+/* title, accent line and button rise in after the image */
+.igs-title, .igs-cta { opacity: 0; translate: 0 18px; transition: opacity .6s ease, translate .7s cubic-bezier(.2,.7,.2,1); }
+.igs-title { transition-delay: calc(var(--d, 0ms) + 650ms); }
+.igs-cta { transition-delay: calc(var(--d, 0ms) + 800ms); }
+.igs-card.is-in .igs-title, .igs-card.is-in .igs-cta { opacity: 1; translate: 0 0; }
+.igs-card.is-in:hover .igs-title { translate: 0 -4px; transition-delay: 0s; }
+.igs-rule { display: block; height: 2px; width: 44px; margin-top: 14px; border-radius: 2px; background: linear-gradient(90deg, #2dd4bf, rgba(45,212,191,0)); transform: scaleX(0); transform-origin: left; transition: transform .8s cubic-bezier(.2,.7,.2,1) calc(var(--d, 0ms) + 900ms), width .5s ease; }
+.igs-card.is-in .igs-rule { transform: scaleX(1); }
+.igs-card:hover .igs-rule { width: 120px; transition-delay: 0s; }
+
+/* soft light that follows the pointer + one sheen pass on hover */
+.igs-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .4s ease;
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgba(255,255,255,.22), transparent 55%); }
+.igs-card:hover .igs-glow { opacity: 1; }
+.igs-sheen { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.igs-sheen::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; transform: skewX(-18deg) translateX(0);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent); }
+.igs-card:hover .igs-sheen::before { animation: igs-sheen 1.1s ease; }
+@keyframes igs-sheen { to { transform: skewX(-18deg) translateX(480%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .igs-card { transform: none; }
+  .igs-img, .igs-shade, .igs-title, .igs-cta, .igs-rule { clip-path: none; scale: 1; opacity: 1; translate: none; transform: none; transition: none; }
+  .igs-card:hover .igs-sheen::before { animation: none; }
+}
 </style>

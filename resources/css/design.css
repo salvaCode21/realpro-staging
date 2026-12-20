@@ -54,7 +54,8 @@
   --header-h: 64px;
 
   /* Type */
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --font: var(--font-serif);
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
@@ -154,6 +155,68 @@ button { cursor: pointer; }
 .ui-btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
 .ui-btn-lg { height: 48px; padding: 0 24px; font-size: 15px; }
 .ui-btn:disabled, .ui-btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ---- Button motion (20 Dec 2026): colour sweep, sheen, lift, press, click ripple, icon nudge ----
+   Shared by .ui-btn (whole app) and the home page's .btn-* buttons. --fx-fill = sweep colour. */
+.ui-btn, .fx-btn, .btn-dark, .btn-ghost, .btn-light, .btn-outline-light {
+  position: relative; overflow: hidden; isolation: isolate;
+  transition: color .3s, border-color .3s, box-shadow .3s, transform .25s cubic-bezier(.2,.7,.2,1), background .3s;
+}
+.ui-btn-primary { --fx-fill: var(--brand-navy); }
+.ui-btn-outline { --fx-fill: var(--primary-soft); }
+.ui-btn-ghost   { --fx-fill: var(--surface-2); }
+.ui-btn::before, .fx-btn::before, .btn-dark::before, .btn-ghost::before, .btn-light::before, .btn-outline-light::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--fx-fill, rgba(255,255,255,.15));
+  transform: scaleX(0); transform-origin: right; transition: transform .45s cubic-bezier(.65,0,.35,1);
+}
+.ui-btn::after, .fx-btn::after, .btn-dark::after, .btn-light::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; z-index: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.35), transparent);
+  transform: skewX(-20deg); opacity: 0;
+}
+.ui-btn:not(:disabled):hover::before, .fx-btn:hover::before, .btn-dark:hover::before, .btn-ghost:hover::before,
+.btn-light:hover::before, .btn-outline-light:hover::before { transform: scaleX(1); transform-origin: left; }
+.ui-btn-primary:not(:disabled):hover::after, .fx-btn:hover::after, .btn-dark:hover::after, .btn-light:hover::after { animation: fx-sheen .8s ease .1s; }
+@keyframes fx-sheen { 0% { left: -60%; opacity: 1; } 100% { left: 130%; opacity: 1; } }
+
+.ui-btn-primary:not(:disabled):hover { background: var(--primary); box-shadow: 0 8px 20px -8px rgba(15,118,110,.55); transform: translateY(-1px); }
+.btn-dark:hover, .btn-light:hover { box-shadow: 0 10px 24px -10px rgba(15,118,110,.6); transform: translateY(-2px); }
+.btn-ghost:hover, .btn-outline-light:hover { transform: translateY(-2px); }
+.ui-btn:not(:disabled):active, .fx-btn:active, .btn-dark:active, .btn-ghost:active, .btn-light:active, .btn-outline-light:active {
+  transform: translateY(0) scale(.97); transition-duration: .08s;
+}
+
+/* icons: arrows slide forward, "+" turns */
+.ui-btn .bi, .btn-dark [aria-hidden], .btn-ghost [aria-hidden], .btn-light [aria-hidden], .btn-link [aria-hidden] {
+  display: inline-block; transition: transform .3s cubic-bezier(.2,.7,.2,1);
+}
+.ui-btn:hover .bi-arrow-right, .ui-btn:hover .bi-chevron-right, .ui-btn:hover .bi-box-arrow-up-right,
+.btn-dark:hover [aria-hidden], .btn-ghost:hover [aria-hidden], .btn-light:hover [aria-hidden], .btn-link:hover [aria-hidden] { transform: translateX(4px); }
+.ui-btn:hover .bi-plus-lg { transform: rotate(90deg); }
+
+/* text link buttons: underline draws in from the left */
+.btn-link {
+  background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat;
+  padding-bottom: 2px !important; transition: background-size .35s cubic-bezier(.2,.7,.2,1);
+}
+.btn-link:hover { background-size: 100% 2px; }
+
+/* click ripple (span injected by resources/js/buttonFx.js) */
+.fx-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none; z-index: 1;
+  width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  background: currentColor; opacity: .3; transform: scale(0);
+  animation: fx-ripple .6s ease-out forwards;
+}
+@keyframes fx-ripple { to { transform: scale(var(--fx-r, 30)); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn::before, .ui-btn::after, .btn-dark::before, .btn-dark::after, .btn-ghost::before,
+  .btn-light::before, .btn-light::after, .btn-outline-light::before { display: none; }
+  .ui-btn, .btn-dark, .btn-ghost, .btn-light, .btn-outline-light { transform: none !important; }
+  .fx-ripple { display: none; }
+}
 
 .ui-badge {
   display: inline-flex; align-items: center; gap: 4px;
