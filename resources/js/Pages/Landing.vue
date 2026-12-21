@@ -26,8 +26,9 @@
 
         <div class="relative lg:col-span-6" data-reveal style="--d: 120ms">
           <div class="relative overflow-hidden rounded-[28px] shadow-2xl shadow-slate-900/15">
-            <img src="/images/home/hero.webp" alt="Modern apartment building with balconies and greenery"
-                 class="h-[340px] w-full object-cover sm:h-[460px] lg:h-[540px]" fetchpriority="high" />
+            <!-- hero photo: city skyline at dusk, supplied via Admin > Media Library (21 Dec 2026) -->
+            <img src="/images/home/hero-skyline.jpg" alt="City skyline of glass towers lit up at dusk"
+                 class="h-[340px] w-full object-cover object-[center_58%] sm:h-[460px] lg:h-[540px]" fetchpriority="high" />
           </div>
           <!-- floating fact card -->
           <div class="absolute -bottom-6 left-4 w-64 rounded-2xl bg-white p-5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 sm:-left-8">

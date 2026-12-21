@@ -132,7 +132,7 @@
       <slot />
     </main>
 
-    <SiteFooter />
+    <SiteFooter v-if="!dashboardView" />
   </div>
 </template>
 
@@ -215,6 +215,7 @@ const adminNavAll = [
   { title: 'Content & data', items: [
     { href: '/admin/landing-content', label: 'Front Page', icon: 'bi-layout-text-window', perm: 'manage_content' },
     { href: '/admin/data-import', label: 'Data Import', icon: 'bi-upload', perm: 'manage_data_import' },
+    { href: '/admin/media', label: 'Media Library', icon: 'bi-images', perm: 'manage_media' },
   ]},
   { title: 'Marketing', items: [
     { href: '/admin/marketing', label: 'SEO & Traffic', icon: 'bi-megaphone', perm: 'view_traffic' },
@@ -237,6 +238,8 @@ const adminNav = computed(() => {
 })
 
 const adminView = computed(() => !!user.value?.is_admin && url.value.startsWith('/admin'))
+// Dashboards (admin area + the member dashboard) are working screens: no site footer there.
+const dashboardView = computed(() => adminView.value || /^\/dashboard(\/|\?|$)/.test(url.value))
 const mobileOpen = ref(false)
 const sidebarOpen = ref(false)
 const openMenu = ref(null)

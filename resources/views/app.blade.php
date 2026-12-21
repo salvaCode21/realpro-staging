@@ -16,6 +16,9 @@
          iOS (Safari's own apple-* tags, standard since iOS 11.3 -- iOS ignores manifest.json's
          own icons/display mode and needs these instead; no install-prompt API on iOS, only
          manual Share -> Add to Home Screen). --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,400;1,500&family=Ubuntu+Mono:wght@400;700&display=swap">
     <link rel="manifest" href="/build/manifest.webmanifest">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

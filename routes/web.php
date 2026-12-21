@@ -321,6 +321,9 @@ Route::middleware('auth')->group(function () {
 
 // SEO: generated from Admin > Marketing (19 Dec 2026). Non-production sites block all crawlers.
 Route::get('/sitemap.xml', fn () => response(\App\Services\Marketing::sitemapXml(), 200, ['Content-Type' => 'application/xml; charset=UTF-8']))->name('sitemap');
+// Media Library images (public, long-cached). Thumbnails are for the admin grid.
+Route::get('/media/{id}/thumb', [\App\Http\Controllers\MediaController::class, 'thumb'])->whereUuid('id')->name('media.thumb');
+Route::get('/media/{id}/{name?}', [\App\Http\Controllers\MediaController::class, 'show'])->whereUuid('id')->name('media.show');
 Route::get('/robots.txt', fn () => response(\App\Services\Marketing::robotsTxt(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');
 
 // ── ADMIN ─────────────────────────────────────────────────
@@ -343,6 +346,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::delete('/roles/{id}', [\App\Http\Controllers\Admin\RoleController::class, 'destroy'])->name('admin.roles.delete');
     Route::get('/audit-log', [\App\Http\Controllers\Admin\AuditLogController::class, 'index'])->name('admin.audit');
     Route::get('/account', [\App\Http\Controllers\Admin\AccountController::class, 'show'])->name('admin.account');
+    // Media Library: images stored in the database, served from /media/{id}/{name} -- 21 Dec 2026
+    Route::get('/media', [\App\Http\Controllers\Admin\MediaController::class, 'index'])->name('admin.media');
+    Route::post('/media', [\App\Http\Controllers\Admin\MediaController::class, 'upload'])->name('admin.media.upload');
+    Route::post('/media/scan', [\App\Http\Controllers\Admin\MediaController::class, 'scan'])->name('admin.media.scan');
+    Route::post('/media/{id}', [\App\Http\Controllers\Admin\MediaController::class, 'update'])->name('admin.media.update');
+    Route::delete('/media/{id}', [\App\Http\Controllers\Admin\MediaController::class, 'destroy'])->name('admin.media.delete');
     // Digital marketing: traffic, SEO, tracking IDs, Google listing -- 19 Dec 2026
     Route::get('/marketing', [\App\Http\Controllers\Admin\MarketingController::class, 'index'])->name('admin.marketing');
     Route::post('/marketing/settings', [\App\Http\Controllers\Admin\MarketingController::class, 'saveSettings'])->name('admin.marketing.settings');

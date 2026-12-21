@@ -3,16 +3,16 @@
        (layout reference supplied by the owner; all text is the site's own). -->
   <section ref="root" class="band" :style="{ '--p': progress, '--shift': shift + 'px' }">
     <div class="band-bg" aria-hidden="true">
-      <img src="/images/home/ocean-villa.jpg" alt="" loading="lazy" />
+      <img src="/images/home/city-skyline.jpg" alt="" loading="lazy" />
     </div>
 
     <div class="band-inner">
       <p class="eyebrow" :class="{ in: shown }">Why WeGrowTogetherr</p>
 
-      <!-- story: sentences brighten as you scroll; key phrases set in italic -->
+      <!-- story: sentences brighten as you scroll; one plain style throughout -->
       <p v-if="sentences.length" ref="storyEl" class="story" :class="{ in: shown }">
         <span v-for="(s, i) in sentences" :key="i" class="sent" :class="{ lit: i < litCount }">
-          <template v-for="(seg, j) in s" :key="j"><em v-if="seg.key" class="key">{{ seg.t }}</em><template v-else>{{ seg.t }}</template></template>
+          <template v-for="(seg, j) in s" :key="j">{{ seg.t }}</template>
         </span>
       </p>
 
@@ -42,7 +42,7 @@ import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 
 const props = defineProps({ content: { type: Object, default: () => ({}) } })
 
-// Background: "A view of the pool and the ocean at dusk", Ahmet Cotur, Pexels License (pexels.com/photo/28054848).
+// Background: city skyline photo supplied by the owner via Admin > Media Library (21 Dec 2026).
 // Facts about how the platform works (from the consensus engine's own rules) -- not marketing numbers.
 const stats = [
   { to: 3, suffix: '', viz: 'dots', icon: 'bi-ui-checks', label: 'deal-breaker questions agreed before purchase',
@@ -55,7 +55,8 @@ const stats = [
     more: 'See each step', href: '#seven-steps' },
 ]
 
-// Story paragraph (admin text) split into sentences; phrases worth noticing are set in italic.
+// Story paragraph (admin text) split into sentences (each lights up on scroll). Key phrases are
+// still detected but, per the owner (21 Dec 2026), shown in the same plain style as the rest.
 const KEY_PHRASES = ['Consensus Engine', 'like-minded partners', 'legal share', 'in your name', 'on the title', 'earns from the rent', 'shares in the growth']
 const sentences = computed(() => {
   const text = (props.content.right_partners_hero?.narrative || '').trim()
@@ -144,16 +145,17 @@ onBeforeUnmount(() => {
 .band {
   --cream: #fbf6ee; --sand: #ead9bf; --muted: rgba(251, 246, 238, .72);
   --serif: var(--font-serif);
-  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --mono: var(--font-mono);
   position: relative; isolation: isolate; overflow: hidden; color: var(--cream);
 }
 .band-bg { position: absolute; inset: -60px 0; z-index: -2; }
-.band-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 55%; transform: translateY(var(--shift, 0)) scale(1.06); will-change: transform; }
+.band-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; transform: translateY(var(--shift, 0)) scale(1.06); will-change: transform; }
 .band::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background:
-    radial-gradient(120% 80% at 50% 30%, rgba(70, 42, 16, .32), rgba(28, 16, 6, .62) 72%),
-    linear-gradient(to bottom, rgba(36, 22, 9, .5), rgba(60, 36, 14, .22) 45%, rgba(22, 13, 5, .8));
+    /* the photo is bright daylight, so a deeper navy wash keeps the cream text readable */
+    radial-gradient(120% 80% at 50% 30%, rgba(11, 31, 51, .5), rgba(8, 20, 34, .76) 72%),
+    linear-gradient(to bottom, rgba(8, 20, 34, .66), rgba(11, 31, 51, .42) 45%, rgba(6, 14, 26, .88));
 }
 
 .band-inner { max-width: 1180px; margin: 0 auto; padding: clamp(64px, 8vw, 104px) 24px clamp(48px, 6vw, 72px); text-align: center; }
@@ -167,14 +169,12 @@ onBeforeUnmount(() => {
 .eyebrow { margin: 0 0 22px; font-family: var(--mono); font-size: 13px; letter-spacing: .38em; text-transform: uppercase; color: var(--muted); }
 
 .story {
-  max-width: 900px; margin: 0 auto; text-shadow: 0 2px 18px rgba(0, 0, 0, .35);
+  max-width: 900px; margin: 0 auto; text-shadow: 0 2px 18px rgba(0, 0, 0, .45);
   font-family: var(--serif); font-size: clamp(19px, 1.9vw, 26px); line-height: 1.6; letter-spacing: -.005em;
 }
 .sent { color: rgba(251, 246, 238, .36); transition: color .7s ease, text-shadow .3s ease; }
-.sent.lit { color: var(--cream); }
+.sent.lit { color: #fff; }
 .sent:hover { text-shadow: 0 0 24px rgba(255, 236, 205, .45); }
-.key { font-style: italic; color: rgba(234, 217, 191, .5); transition: color .7s ease; }
-.sent.lit .key { color: var(--sand); }
 
 .rule { height: 1px; max-width: 820px; margin: clamp(28px, 3.5vw, 44px) auto clamp(20px, 2.5vw, 28px); background: linear-gradient(90deg, transparent, rgba(251,246,238,.35), transparent); }
 
@@ -195,8 +195,8 @@ onBeforeUnmount(() => {
 .stat[role='link'] { cursor: pointer; }
 .stat-icon { font-size: 24px; color: var(--cream); margin-bottom: 12px; transition: transform .4s cubic-bezier(.2,.7,.2,1); }
 .stat:hover .stat-icon { transform: translateY(-3px) scale(1.1); }
-.stat-num { font-family: var(--serif); font-size: clamp(40px, 4.6vw, 60px); font-weight: 400; line-height: 1; color: var(--cream); letter-spacing: -.01em; }
-.stat-label { margin: 14px 0 0; max-width: 230px; font-family: var(--mono); font-size: 11px; line-height: 1.6; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.stat-num { font-family: var(--serif); font-size: clamp(40px, 4.6vw, 60px); font-weight: 400; line-height: 1; color: #fff; letter-spacing: -.01em; }
+.stat-label { margin: 14px 0 0; max-width: 230px; font-family: var(--mono); font-size: 11px; line-height: 1.6; letter-spacing: .18em; text-transform: uppercase; color: #fff; }
 
 /* the animated line under each number (same teal as before) */
 .stat-dots { margin-top: 16px; display: flex; gap: 6px; justify-content: center; }
@@ -218,6 +218,6 @@ onBeforeUnmount(() => {
 @media (hover: none) { .stat-more { max-height: 4.5rem; opacity: 1; margin-top: 12px; } }
 @media (prefers-reduced-motion: reduce) {
   .band-bg img { transform: none; }
-  .eyebrow, .story, .rule, .stat, .sent, .key { transition: none; opacity: 1; transform: none; }
+  .eyebrow, .story, .rule, .stat, .sent { transition: none; opacity: 1; transform: none; }
 }
 </style>

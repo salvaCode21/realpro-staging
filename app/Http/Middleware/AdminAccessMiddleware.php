@@ -53,6 +53,7 @@ class AdminAccessMiddleware
         'manage_documents'   => '/admin/accord-documents',
         'manage_content'     => '/admin/landing-content',
         'manage_data_import' => '/admin/data-import',
+        'manage_media'       => '/admin/media',
         'view_traffic'       => '/admin/marketing',
         'view_analytics'     => '/admin/analytics',
         'manage_users'       => '/admin/users',

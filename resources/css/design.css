@@ -54,9 +54,11 @@
   --header-h: 64px;
 
   /* Type */
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
-  --font: var(--font-serif);
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* Site font: Ubuntu everywhere (21 Dec 2026). --font-serif is kept as an alias so older
+     components that ask for it get Ubuntu too. Loaded from Google Fonts in app.blade.php. */
+  --font: 'Ubuntu', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: var(--font);
+  --font-mono: 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
