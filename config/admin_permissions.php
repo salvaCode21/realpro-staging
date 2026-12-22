@@ -54,6 +54,7 @@ return [
         'admin.resource.provider*'       => 'manage_providers',
         'admin.kr.*'                     => 'manage_content',
         'admin.landing.*'                => 'manage_content',
+        'admin.testimonials*'            => 'manage_content',
         'admin.data.*'                   => 'manage_data_import',
         'admin.media*'                   => 'manage_media',
         'admin.ledger*'                  => 'manage_groups',

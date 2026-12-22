@@ -157,6 +157,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard/history', [\App\Http\Controllers\MemberAreaController::class, 'history'])->name('dashboard.history');
     Route::get('/dashboard/roles', [\App\Http\Controllers\MemberAreaController::class, 'roles'])->name('dashboard.roles');
     Route::post('/properties/{id}/save', [\App\Http\Controllers\MemberAreaController::class, 'toggleSave'])->name('properties.save')->whereUuid('id');
+    // 22 Dec 2026 -- member testimonials (shown on the front page only after admin approval)
+    Route::get('/dashboard/testimonial', [\App\Http\Controllers\TestimonialController::class, 'index'])->name('dashboard.testimonial');
+    Route::post('/dashboard/testimonial', [\App\Http\Controllers\TestimonialController::class, 'store'])->middleware('throttle:10,1')->name('dashboard.testimonial.store');
+    Route::post('/dashboard/testimonial/{id}', [\App\Http\Controllers\TestimonialController::class, 'update'])->middleware('throttle:10,1')->name('dashboard.testimonial.update')->whereUuid('id');
+    Route::delete('/dashboard/testimonial/{id}', [\App\Http\Controllers\TestimonialController::class, 'destroy'])->name('dashboard.testimonial.delete')->whereUuid('id');
     Route::get('/dashboard/financials', [DashboardController::class, 'financials'])->name('dashboard.financials');
     Route::post('/dashboard/groups/{groupId}/change-vote', [DashboardController::class, 'changeVote'])->name('dashboard.change-vote')->whereUuid('groupId');
     Route::get('/discover', [PropertyController::class, 'discover'])->name('discover');
@@ -365,6 +370,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::get('/ledger', [\App\Http\Controllers\Admin\LedgerController::class, 'index'])->name('admin.ledger');
     Route::post('/ledger', [\App\Http\Controllers\Admin\LedgerController::class, 'store'])->name('admin.ledger.store');
     Route::delete('/ledger/{id}', [\App\Http\Controllers\Admin\LedgerController::class, 'destroy'])->name('admin.ledger.delete')->whereUuid('id');
+    // 22 Dec 2026 -- approval queue for member-submitted testimonials.
+    Route::get('/testimonials', [\App\Http\Controllers\Admin\TestimonialController::class, 'index'])->name('admin.testimonials');
+    Route::post('/testimonials/{id}/approve', [\App\Http\Controllers\Admin\TestimonialController::class, 'approve'])->name('admin.testimonials.approve')->whereUuid('id');
+    Route::post('/testimonials/{id}/reject', [\App\Http\Controllers\Admin\TestimonialController::class, 'reject'])->name('admin.testimonials.reject')->whereUuid('id');
+    Route::delete('/testimonials/{id}', [\App\Http\Controllers\Admin\TestimonialController::class, 'destroy'])->name('admin.testimonials.delete')->whereUuid('id');
     // Digital marketing: traffic, SEO, tracking IDs, Google listing -- 19 Dec 2026
     Route::get('/marketing', [\App\Http\Controllers\Admin\MarketingController::class, 'index'])->name('admin.marketing');
     Route::post('/marketing/settings', [\App\Http\Controllers\Admin\MarketingController::class, 'saveSettings'])->name('admin.marketing.settings');

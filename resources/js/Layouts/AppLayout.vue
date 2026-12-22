@@ -269,6 +269,7 @@ const adminNavAll = [
   ]},
   { title: 'Content & data', items: [
     { href: '/admin/landing-content', label: 'Front Page', icon: 'bi-layout-text-window', perm: 'manage_content' },
+    { href: '/admin/testimonials', label: 'Testimonials', icon: 'bi-chat-quote', perm: 'manage_content' },
     { href: '/admin/data-import', label: 'Data Import', icon: 'bi-upload', perm: 'manage_data_import' },
     { href: '/admin/media', label: 'Media Library', icon: 'bi-images', perm: 'manage_media' },
   ]},
@@ -316,6 +317,7 @@ const memberNav = computed(() => [
     { href: '/dashboard/records', label: 'My records', icon: 'bi-folder2-open' },
     { href: '/dashboard/history', label: 'History', icon: 'bi-clock-history' },
     { href: '/dashboard/roles', label: 'My roles', icon: 'bi-person-badge' },
+    { href: '/dashboard/testimonial', label: 'My testimonial', icon: 'bi-chat-quote' },
   ]},
   { title: 'Properties', items: [
     { label: 'Invest in a property', icon: 'bi-buildings', action: goInvest },

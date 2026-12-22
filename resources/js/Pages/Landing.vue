@@ -265,7 +265,7 @@
           </figure>
         </div>
         <p v-else class="mt-10 max-w-xl rounded-2xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">
-          Member testimonials will appear here once they are added from the admin panel.
+          Member testimonials will appear here once members share their experience.
         </p>
       </div>
     </section>

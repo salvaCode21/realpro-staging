@@ -36,7 +36,9 @@ class LandingContentController extends Controller
             $sections[$b->section][] = $b;
         }
 
+        // Pending / rejected member submissions live on the Testimonials review page instead.
         $testimonials = DB::table('landing_testimonials')
+            ->where('status', 'approved')
             ->orderBy('sequence')
             ->get();
 

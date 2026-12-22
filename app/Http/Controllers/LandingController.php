@@ -27,6 +27,7 @@ class LandingController extends Controller
 
         $testimonials = DB::table('landing_testimonials')
             ->where('is_active', true)
+            ->where('status', 'approved') // member submissions show only after admin approval
             ->orderBy('sequence')
             ->get(['id', 'reviewer_name', 'reviewer_location', 'reviewer_photo_url', 'rating', 'heading', 'body_text']);
 

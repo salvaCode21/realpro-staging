@@ -21,31 +21,124 @@ class AdminController extends Controller
         return $user;
     }
 
+    // Stage -> phase buckets for the Groups dashboard pipeline (22 Dec 2026).
+    public const GROUP_PHASES = [
+        'forming'    => ['forming'],
+        'consensus'  => ['active', 'voting', 'polis_shown', 'doodle_shown', 'window_open', 'window_closed', 'goal_fired', 'kr2_pending', 'kr2'],
+        'resolution' => ['batna_pending', 'batna', 'maq', 'consensus_stalled'],
+        'stake'      => ['stake_reconciliation'],
+        'buying'     => ['valuation', 'purchase_vote', 'seller_discussion', 'llp_formation'],
+        'agreement'  => ['agreement'],
+        'complete'   => ['complete'],
+    ];
+
     public function dashboard()
     {
         $this->requireAdmin();
-        $groups = DB::table('groups')->orderByDesc('created_at')->get()->map(function($g) {
-            $memberCount = DB::table('group_members')->where('group_id',$g->id)->where('status','active')->count();
-            $votedCount  = DB::table('votes')->where('group_id',$g->id)->where('round',1)->where('is_current',true)->distinct('member_id')->count('member_id');
-            $property    = DB::table('property_links')->where('group_id',$g->id)->where('is_selected',true)->first();
+
+        $groups = DB::table('groups')->orderByDesc('created_at')->get();
+        $ids = $groups->pluck('id')->all();
+
+        // One aggregate query per figure instead of several queries per group.
+        $memberAgg = DB::table('group_members')->whereIn('group_id', $ids)
+            ->selectRaw("group_id,
+                sum(case when status = 'active' then 1 else 0 end) as active_count,
+                sum(case when status in ('reserve_list', 'waiting_list') then 1 else 0 end) as reserve_count,
+                sum(case when status = 'exit_request_pending' then 1 else 0 end) as exit_pending,
+                coalesce(sum(case when status = 'active' then stake_pct else 0 end), 0) as active_stake")
+            ->groupBy('group_id')->get()->keyBy('group_id');
+        $kr1Voted = DB::table('votes')->whereIn('group_id', $ids)->where('round', 1)->where('is_current', true)
+            ->selectRaw('group_id, count(distinct member_id) as n')->groupBy('group_id')->pluck('n', 'group_id');
+        $lastVote = DB::table('votes')->whereIn('group_id', $ids)->selectRaw('group_id, max(created_at) as t')->groupBy('group_id')->pluck('t', 'group_id');
+        $lastMsg = DB::table('group_messages')->whereIn('group_id', $ids)->selectRaw('group_id, max(created_at) as t')->groupBy('group_id')->pluck('t', 'group_id');
+        // Deal-breaker (DB basket) questions only -- the ones that must all agree before buying.
+        $resolved = DB::table('group_consensus')->join('db_questions', 'db_questions.id', '=', 'group_consensus.question_id')
+            ->whereIn('group_consensus.group_id', $ids)->where('group_consensus.status', 'resolved')->where('db_questions.basket', 'DB')
+            ->selectRaw('group_consensus.group_id, count(*) as n')->groupBy('group_consensus.group_id')->pluck('n', 'group_id');
+        $globalQs = DB::table('db_questions')->whereNull('group_id')->where('is_active', true)->where('basket', 'DB')->count();
+        $groupQs = DB::table('db_questions')->whereIn('group_id', $ids)->where('is_active', true)->where('basket', 'DB')
+            ->selectRaw('group_id, count(*) as n')->groupBy('group_id')->pluck('n', 'group_id');
+        $openProposals = DB::table('question_proposals')->whereIn('group_id', $ids)->whereIn('status', ['voting', 'approved'])
+            ->selectRaw('group_id, count(*) as n')->groupBy('group_id')->pluck('n', 'group_id');
+
+        $propIds = $groups->pluck('property_id')->filter()->unique()->values()->all();
+        $props = DB::table('properties')->whereIn('id', $propIds)
+            ->get(['id', 'reference_code', 'property_type', 'property_sub_type', 'city', 'locality', 'expected_price_lacs'])->keyBy('id');
+        $photos = DB::table('property_media')->whereIn('property_id', $propIds)->whereNotIn('media_type', ['video', 'virtual_tour'])
+            ->orderBy('sequence')->get(['property_id', 'url'])->unique('property_id')->pluck('url', 'property_id');
+        $pendingInterests = DB::table('property_interests')->whereIn('property_id', $propIds)->where('status', 'pending')
+            ->selectRaw('property_id, count(*) as n')->groupBy('property_id')->pluck('n', 'property_id');
+        $links = DB::table('property_links')->whereIn('group_id', $ids)->where('is_selected', true)->get()->keyBy('group_id');
+
+        $phaseOf = [];
+        foreach (self::GROUP_PHASES as $phase => $statuses) foreach ($statuses as $st) $phaseOf[$st] = $phase;
+        $maxMembers = (int) config('consensus.max_group_members', 20);
+
+        $rows = $groups->map(function ($g) use ($memberAgg, $kr1Voted, $lastVote, $lastMsg, $resolved, $globalQs, $groupQs, $openProposals, $props, $photos, $pendingInterests, $links, $phaseOf, $maxMembers) {
+            $m = $memberAgg[$g->id] ?? null;
+            $p = $g->property_id ? ($props[$g->property_id] ?? null) : null;
+            $link = $links[$g->id] ?? null;
+            $type = $p ? ($p->property_sub_type ?: $p->property_type) : null;
+            $last = collect([$g->updated_at, $lastVote[$g->id] ?? null, $lastMsg[$g->id] ?? null])->filter()->max();
+            $priceInr = $g->property_cost > 0 ? (float) $g->property_cost : ($p && $p->expected_price_lacs ? (float) $p->expected_price_lacs * 100000 : null);
             return [
-                'id'=>$g->id,'name'=>$g->name,'status'=>$g->status,
-                'property_cost'=>$g->property_cost,'member_count'=>$memberCount,
-                'voted_count'=>$votedCount,'permitted'=>$g->creation_permitted,
-                'created_at'=>$g->created_at,'property'=>$property?->property_title,
-                'portal'=>$property?->portal_name
+                'id'             => $g->id,
+                'name'           => $g->name,
+                'status'         => $g->status,
+                'phase'          => $phaseOf[$g->status] ?? 'consensus',
+                'property_id'    => $g->property_id,
+                'property_title' => $p ? trim(implode(' · ', array_filter([$type ? ucwords(str_replace('_', ' ', $type)) : null, $p->locality ?? null, $p->city]))) : ($link ? $link->property_title : null),
+                'property_ref'   => $p?->reference_code,
+                'portal'         => $link?->portal_name,
+                'photo'          => $g->property_id ? ($photos[$g->property_id] ?? null) : null,
+                'city'           => $p?->city ?: $g->property_city,
+                'price_inr'      => $priceInr,
+                'member_count'   => (int) ($m->active_count ?? 0),
+                'max_members'    => $maxMembers,
+                'reserve_count'  => (int) ($m->reserve_count ?? 0),
+                'exit_pending'   => (int) ($m->exit_pending ?? 0),
+                'stake_pct'      => round((float) ($m->active_stake ?? 0), 2),
+                'voted_count'    => (int) ($kr1Voted[$g->id] ?? 0),
+                'questions_total'    => $globalQs + (int) ($groupQs[$g->id] ?? 0),
+                'questions_resolved' => (int) ($resolved[$g->id] ?? 0),
+                'open_proposals' => (int) ($openProposals[$g->id] ?? 0),
+                'pending_interests' => $g->property_id ? (int) ($pendingInterests[$g->property_id] ?? 0) : 0,
+                'seller_admitted' => !empty($g->seller_user_id),
+                'permitted'      => (bool) $g->creation_permitted,
+                'created_at'     => $g->created_at ? \Carbon\Carbon::parse($g->created_at)->toIso8601String() : null,
+                'last_activity'  => $last ? \Carbon\Carbon::parse($last)->toIso8601String() : null,
             ];
         });
+
+        $phaseCounts = collect(array_keys(self::GROUP_PHASES))->mapWithKeys(fn ($ph) => [$ph => $rows->where('phase', $ph)->count()]);
+
+        $count = fn ($table, $cb) => \Illuminate\Support\Facades\Schema::hasTable($table) ? (int) $cb(DB::table($table)) : 0;
+        $queues = [
+            'interests'  => $count('property_interests', fn ($q) => $q->where('status', 'pending')->count()),
+            'listings'   => $count('properties', fn ($q) => $q->where('admin_status', 'pending')->where('submission_stage', '>=', 3)->count()),
+            'visits'     => $count('property_visit_requests', fn ($q) => $q->where('status', 'pending')->count()),
+            'proposals'  => $count('question_proposals', fn ($q) => $q->where('status', 'approved')->count()),
+            'providers'  => $count('resource_providers', fn ($q) => $q->where('status', 'pending')->count()),
+            'testimonials' => \Illuminate\Support\Facades\Schema::hasColumn('landing_testimonials', 'status')
+                ? (int) DB::table('landing_testimonials')->where('status', 'pending')->count() : 0,
+        ];
+
         return Inertia::render('Admin/Dashboard', [
-            'groups' => $groups,
+            'groups' => $rows->values(),
+            'phaseCounts' => $phaseCounts,
+            'queues' => $queues,
             'stats'  => [
-                'total_groups'  => $groups->count(),
-                'active_groups' => $groups->where('status','!=','complete')->where('status','!=','forming')->count(),
-                'forming'       => $groups->where('status','forming')->count(),
-                'complete'      => $groups->where('status','complete')->count(),
-                'total_users'   => DB::table('users')->where('is_admin',false)->count(),
-                'total_votes'   => DB::table('votes')->where('round',1)->where('is_current',true)->count(),
-                'kr_sent'       => DB::table('kr_texts')->where('send_count','>',0)->count(),
+                'total_groups'  => $rows->count(),
+                'active_groups' => $rows->whereNotIn('phase', ['forming', 'complete'])->count(),
+                'forming'       => $phaseCounts['forming'],
+                'complete'      => $phaseCounts['complete'],
+                'members'       => $rows->sum('member_count'),
+                'total_users'   => DB::table('users')->where('is_admin', false)->count(),
+                'new_users_7d'  => DB::table('users')->where('is_admin', false)->where('created_at', '>=', now()->subDays(7))->count(),
+                'total_votes'   => DB::table('votes')->where('round', 1)->where('is_current', true)->count(),
+                'kr_sent'       => DB::table('kr_texts')->where('send_count', '>', 0)->count(),
+                'value_inr'     => $rows->sum('price_inr'),
+                'avg_stake'     => $rows->count() ? round($rows->avg('stake_pct'), 1) : 0,
             ],
         ]);
     }
