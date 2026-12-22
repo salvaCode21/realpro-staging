@@ -151,6 +151,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile-setup', fn() => Inertia::render('ProfileSetup'))->name('profile.setup');
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/records', [DashboardController::class, 'records'])->name('dashboard.records');
+    Route::get('/dashboard/saved', [\App\Http\Controllers\MemberAreaController::class, 'saved'])->name('dashboard.saved');
+    Route::get('/dashboard/statement', [\App\Http\Controllers\MemberAreaController::class, 'statement'])->name('dashboard.statement');
+    Route::get('/dashboard/history', [\App\Http\Controllers\MemberAreaController::class, 'history'])->name('dashboard.history');
+    Route::get('/dashboard/roles', [\App\Http\Controllers\MemberAreaController::class, 'roles'])->name('dashboard.roles');
+    Route::post('/properties/{id}/save', [\App\Http\Controllers\MemberAreaController::class, 'toggleSave'])->name('properties.save')->whereUuid('id');
+    Route::get('/dashboard/financials', [DashboardController::class, 'financials'])->name('dashboard.financials');
+    Route::post('/dashboard/groups/{groupId}/change-vote', [DashboardController::class, 'changeVote'])->name('dashboard.change-vote')->whereUuid('groupId');
     Route::get('/discover', [PropertyController::class, 'discover'])->name('discover');
 
     // Property interest + visit-request (Checkpoint 1 — 14 Oct 2026). browse()/show() moved to
@@ -352,6 +360,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/media/scan', [\App\Http\Controllers\Admin\MediaController::class, 'scan'])->name('admin.media.scan');
     Route::post('/media/{id}', [\App\Http\Controllers\Admin\MediaController::class, 'update'])->name('admin.media.update');
     Route::delete('/media/{id}', [\App\Http\Controllers\Admin\MediaController::class, 'destroy'])->name('admin.media.delete');
+
+    // 22 Dec 2026 -- monthly figures behind the member month-wise statement.
+    Route::get('/ledger', [\App\Http\Controllers\Admin\LedgerController::class, 'index'])->name('admin.ledger');
+    Route::post('/ledger', [\App\Http\Controllers\Admin\LedgerController::class, 'store'])->name('admin.ledger.store');
+    Route::delete('/ledger/{id}', [\App\Http\Controllers\Admin\LedgerController::class, 'destroy'])->name('admin.ledger.delete')->whereUuid('id');
     // Digital marketing: traffic, SEO, tracking IDs, Google listing -- 19 Dec 2026
     Route::get('/marketing', [\App\Http\Controllers\Admin\MarketingController::class, 'index'])->name('admin.marketing');
     Route::post('/marketing/settings', [\App\Http\Controllers\Admin\MarketingController::class, 'saveSettings'])->name('admin.marketing.settings');

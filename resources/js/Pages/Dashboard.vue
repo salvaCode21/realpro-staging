@@ -9,10 +9,31 @@
              this page never had, same pattern Stage1/2/3's own flash banner already uses. -->
         <div v-if="$page.props.flash?.status" class="flash-banner">{{ $page.props.flash.status }}</div>
 
-        <div class="welcome">
-          <div class="title">Welcome back<br><em>{{ $page.props.auth?.user?.name?.split(' ')[0] }}</em></div>
-          <div class="sub">Your investment journey continues</div>
-        </div>
+        <header class="dash-head">
+          <div class="dh-greet">
+            <h1 class="dh-title"><span class="dh-name">{{ header.first_name }}</span> — you're here to create value</h1>
+            <div v-if="header.roles.length" class="dh-roles">
+              <span v-for="r in header.roles" :key="r" class="dh-role">
+                <i :class="['bi', roleIcon(r)]"></i>{{ r }}
+              </span>
+            </div>
+          </div>
+          <div class="dh-stats">
+            <div class="dh-stat">
+              <div class="dh-num">{{ header.interest_properties }}</div>
+              <div class="dh-lbl">{{ header.interest_properties === 1 ? 'Property' : 'Properties' }} with share interest</div>
+            </div>
+            <div class="dh-sep"></div>
+            <div class="dh-stat">
+              <div class="dh-num">{{ inr(header.committed_inr) }}</div>
+              <div class="dh-lbl">Value committed in shares <span class="dh-note">at listed price</span></div>
+            </div>
+          </div>
+        </header>
+
+        <!-- 22 Dec 2026 -- Reminders: one tab per property with a share interest, the
+             consensus-stage boxes (DB/KR1/KR2/BATNA/MAQ/MH/MI) and the KR vote table. -->
+        <ConsensusTracker :tabs="tracker" />
 
         <!-- ML Insight card -->
         <div class="insight-card" v-if="mlPrediction">
@@ -157,8 +178,11 @@
 import { computed } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import ConsensusTracker from '@/Components/ConsensusTracker.vue'
 
 const props = defineProps({
+  header: { type: Object, default: () => ({ first_name: '', roles: [], interest_properties: 0, committed_inr: 0 }) },
+  tracker: { type: Array, default: () => [] },
   cards: Array,
   mlPrediction: Object,
   xp: Number,
@@ -167,6 +191,22 @@ const props = defineProps({
 })
 
 const page = usePage()
+
+// Indian-style short rupee figure: ₹4.25 Cr, ₹12.5 L, ₹85,000
+function inr(v) {
+  const n = Number(v) || 0
+  const trim = (x) => x.toFixed(2).replace(/\.?0+$/, '')
+  if (n >= 1e7) return `₹${trim(n / 1e7)} Cr`
+  if (n >= 1e5) return `₹${trim(n / 1e5)} L`
+  return '₹' + Math.round(n).toLocaleString('en-IN')
+}
+
+function roleIcon(r) {
+  if (r === 'Admin') return 'bi-shield-lock'
+  if (r === 'Seller') return 'bi-house-up'
+  if (r === 'Buyer') return 'bi-house-heart'
+  return 'bi-briefcase'
+}
 
 const userLevel = computed(() => {
   if (props.xp >= 500) return 'Co-Owner'
@@ -198,17 +238,40 @@ const userLevel = computed(() => {
 .prop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
 .prop-grid .prop-card { margin-bottom: 0; }
 .flash-banner { background: rgba(15,118,110,0.1); border: 1px solid rgba(15,118,110,0.35); color: var(--primary-text); font-size: 14px; font-weight: 700; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
-.welcome { margin-bottom: 24px; }
-.title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -.03em;
-  line-height: 1.1;
-  margin-bottom: 6px;
+.dash-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px 32px; flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 6px 20px -14px rgba(15,23,42,.35);
 }
-.title em { font-style: normal; color: var(--primary-text); }
-.sub { font-size: 14px; color: var(--text-2); }
+.dh-greet { min-width: 0; flex: 1 1 340px; }
+.dh-title { font-size: 24px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1.2; margin: 0; }
+.dh-name { color: var(--primary-text); }
+.dh-roles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dh-role {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: .02em;
+  padding: 4px 11px; border-radius: 999px;
+  background: rgba(15,118,110,0.1); color: var(--primary-text);
+  border: 1px solid rgba(15,118,110,0.25);
+}
+.dh-stats { display: flex; align-items: center; gap: 22px; flex: 0 1 auto; }
+.dh-stat { min-width: 120px; }
+.dh-num { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+.dh-lbl { font-size: 12px; color: var(--text-2); margin-top: 4px; max-width: 180px; }
+.dh-note { display: block; color: var(--muted); }
+.dh-sep { width: 1px; align-self: stretch; background: var(--border); }
+@media (max-width: 560px) {
+  .dash-head { padding: 16px; }
+  .dh-title { font-size: 20px; }
+  .dh-stats { width: 100%; gap: 14px; }
+  .dh-stat { flex: 1; min-width: 0; }
+  .dh-num { font-size: 22px; }
+}
 
 .insight-card {
   background: var(--surface-2);

@@ -56,6 +56,7 @@ return [
         'admin.landing.*'                => 'manage_content',
         'admin.data.*'                   => 'manage_data_import',
         'admin.media*'                   => 'manage_media',
+        'admin.ledger*'                  => 'manage_groups',
         'admin.import.*'                 => 'manage_data_import',
         'admin.analytics'                => 'view_analytics',
         'admin.marketing'                => 'view_traffic',

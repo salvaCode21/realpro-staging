@@ -101,9 +101,8 @@
         <div v-for="p in properties" :key="p.id" class="card" @click="router.visit(`/properties/${p.id}`)">
           <div class="photo">
             <div class="badge">{{ typeLabel(p.property_type) }}</div>
-            <!-- Visual only, no backing wishlist table/persistence -- not a real feature,
-                 just matching the reference's own card layout. -->
-            <div class="heart" @click.stop><i class="bi bi-heart"></i></div>
+            <!-- 22 Dec 2026 -- real Save (saved_properties), listed on the dashboard. -->
+            <SaveButton class="heart-save" :property-id="p.id" :saved="savedSet.has(p.id)" />
             <div class="overlay-label">{{ p.property_sub_type || typeLabel(p.property_type) }}<span v-if="p.area_sqft"> / {{ p.area_sqft }} Sqft</span></div>
           </div>
           <div class="body">
@@ -126,16 +125,19 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import SaveButton from '@/Components/SaveButton.vue'
 
 const props = defineProps({
+  savedIds: { type: Array, default: () => [] },
   properties: { type: Array, default: () => [] },
   filterLabel: { type: String, default: null },
   allCities: { type: Array, default: () => [] },
   appliedFilters: { type: Object, default: () => ({}) },
 })
+const savedSet = computed(() => new Set((props.savedIds || []).map(String)))
 
 // Order per the owner's own spec: "All, Commercial, residential, Others" -- 'others' here also
 // covers the real 'industrial' column value server-side, so no listing is ever unreachable from
@@ -232,6 +234,7 @@ function applyFilters() {
 .card:hover { border-color: var(--primary); }
 .photo { position: relative; height: 150px; background: linear-gradient(135deg, var(--surface-2), var(--bg)); }
 .badge { position: absolute; top: 8px; left: 8px; background: rgba(15,118,110,0.15); color: var(--primary-text); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
+.heart-save { position: absolute !important; top: 8px; right: 8px; z-index: 2; }
 .heart { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.4); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: default; }
 .overlay-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.55); color: var(--text); font-size: 13px; padding: 5px 8px; }
 .body { padding: 12px 14px 14px; flex: 1; min-width: 0; }

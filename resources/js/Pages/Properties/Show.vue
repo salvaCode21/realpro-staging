@@ -11,7 +11,7 @@
           <div class="photo-box">
             <span class="photo-label">PROPERTY PHOTO</span>
             <span class="type-badge">{{ property.property_type }}</span>
-            <span class="heart"><i class="bi bi-heart"></i></span>
+            <SaveButton class="heart-save" :property-id="property.id" :saved="!!property.is_saved" />
             <span v-if="property.property_sub_type" class="photo-caption">{{ property.property_sub_type }}<span v-if="property.area_sqft"> / {{ property.area_sqft }} sq.ft</span></span>
           </div>
           <div class="gallery-row">
@@ -56,7 +56,7 @@
             <div class="icon-row">
               <span>Share ↗</span>
               <span><i class="bi bi-cart-plus"></i> Add to cart</span>
-              <span><i class="bi bi-heart"></i> Save</span>
+              <SaveButton variant="label" :property-id="property.id" :saved="!!property.is_saved" />
             </div>
           </div>
           <div class="badge-row">
@@ -257,7 +257,7 @@
             <div class="pm-text">Why Choose? From repairs and maintenance to communicating with tenants, our preferred property management teams protect your assets.</div>
             <div class="buy-actions">
               <button class="btn-primary flex1" @click="showInterestForm = true">Buy / Invest</button>
-              <button class="btn-ghost"><i class="bi bi-heart"></i></button>
+              <SaveButton variant="ghost" :property-id="property.id" :saved="!!property.is_saved" />
               <button class="btn-outline flex1">Invite to form group</button>
             </div>
           </div>
@@ -369,6 +369,7 @@
 import { ref, computed } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import SaveButton from '@/Components/SaveButton.vue'
 
 const props = defineProps({ property: Object })
 const page = usePage()
@@ -388,6 +389,11 @@ function pickTab(key) { tab.value = key }
 
 // Want to Invest -- real property_interests flow (PropertyInterestController::store)
 const showInterestForm = ref(false)
+// 22 Dec 2026 -- "Invest" from the dashboard's Saved properties opens straight to the form.
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('invest') === '1') {
+  tab.value = 'buy'
+  showInterestForm.value = true
+}
 const interestPct = ref(props.property.existing_interest?.status === 'pending' ? props.property.existing_interest.requested_stake_pct : '')
 const interestBusy = ref(false)
 function submitInterest() {
@@ -454,6 +460,7 @@ function fmtLacs(n) {
 .photo-label { font-size:12px; color:var(--subtle); letter-spacing:.05em; }
 .type-badge { position:absolute; top:7px; left:7px; font-size:12px; font-weight:700; color:#fff; background:var(--primary); padding:3px 8px; border-radius:5px; }
 .type-badge.sm { font-size:12px; padding:2px 6px; }
+.heart-save { position:absolute !important; top:7px; right:7px; z-index:2; }
 .heart { position:absolute; top:7px; right:7px; width:24px; height:24px; border-radius:50%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; font-size:13px; }
 .photo-caption { position:absolute; bottom:7px; left:7px; font-size:12px; font-weight:700; color:var(--text); background:rgba(15,23,42,0.7); padding:3px 7px; border-radius:5px; }
 .gallery-row { display:flex; gap:4px; }

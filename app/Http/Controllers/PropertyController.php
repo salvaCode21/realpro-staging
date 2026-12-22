@@ -111,6 +111,8 @@ class PropertyController extends Controller
 
         return Inertia::render('Properties/Browse', [
             'properties'  => $properties,
+            // 22 Dec 2026 -- the heart is now a real Save (saved_properties).
+            'savedIds'    => Auth::check() ? DB::table('saved_properties')->where('user_id', Auth::id())->pluck('property_id') : [],
             'filterLabel' => $filterLabel,
             // Fixed, curated list per the owner's own spec (23 Oct 2026) -- these are this
             // platform's real target markets, not a derived distinct-city query, so a city
@@ -148,6 +150,7 @@ class PropertyController extends Controller
             ->where('user_id', $user->id)
             ->whereIn('status', ['pending', 'approved'])
             ->first() : null;
+        $detail['is_saved'] = $user ? DB::table('saved_properties')->where('user_id', $user->id)->where('property_id', $id)->exists() : false;
         $detail['my_visit_requests'] = $user ? DB::table('property_visit_requests')
             ->where('property_id', $id)
             ->where('user_id', $user->id)
@@ -424,71 +427,9 @@ class PropertyController extends Controller
     //     simple compounding, no cashflow reinvestment assumed; investor's gain = fraction * (appreciated - price)
     private function financials($p): array
     {
-        $priceInr = (float) ($p->expected_price_lacs ?? 0) * 100000;
-        $downPaymentPct = (float) ($p->down_payment_pct ?? 20);
-        $interestRatePct = (float) ($p->loan_interest_rate_pct ?? 8.5);
-        $closingCostsPct = (float) ($p->closing_costs_pct ?? 2);
-        $appreciationPct = (float) ($p->annual_appreciation_pct ?? 5);
-
-        $downPayment = round($priceInr * $downPaymentPct / 100);
-        $loanPrincipal = max($priceInr - $downPayment, 0);
-        $closingCosts = round($priceInr * $closingCostsPct / 100);
-
-        // Standard amortization payment formula, 20-year fixed term.
-        $monthlyRate = $interestRatePct / 100 / 12;
-        $termMonths = 20 * 12;
-        $monthlyLoanPayment = $loanPrincipal > 0 && $monthlyRate > 0
-            ? round($loanPrincipal * $monthlyRate / (1 - (1 + $monthlyRate) ** -$termMonths))
-            : 0;
-
-        $monthlyRent = $p->currently_on_lease && $p->lease_rent_per_month
-            ? (float) $p->lease_rent_per_month
-            : round($priceInr * (float) ($p->gross_yield_pct ?? 0) / 100 / 12);
-
-        $monthlyOverheads = (float) ($p->monthly_fixed_overheads ?? 0);
-        $wholeMonthlyNetCashflow = round($monthlyRent - $monthlyOverheads - $monthlyLoanPayment);
-        $wholeAnnualNetCashflow = $wholeMonthlyNetCashflow * 12;
-
-        $immediateInvestment = (float) ($p->single_chip_value ?? 0) ?: $downPayment;
-        $chipFraction = $priceInr > 0 ? $immediateInvestment / $priceInr : 0;
-        $immediateInvestmentPct = $priceInr > 0 ? round($chipFraction * 100, 1) : null;
-
-        $investorMonthlyCashflow = round($wholeMonthlyNetCashflow * $chipFraction);
-        $investorAnnualCashflow = round($wholeAnnualNetCashflow * $chipFraction);
-
-        $projection = [];
-        foreach ([1, 3, 5, 10] as $year) {
-            $appreciatedWhole = $priceInr * (1 + $appreciationPct / 100) ** $year;
-            $projection[$year] = [
-                'annual'  => $investorAnnualCashflow,
-                'monthly' => $investorMonthlyCashflow,
-                'appreciation_gain' => round(($appreciatedWhole - $priceInr) * $chipFraction),
-            ];
-        }
-
-        return [
-            'gross_yield_pct'        => $p->gross_yield_pct,
-            'immediate_investment'   => $immediateInvestment,
-            'immediate_investment_pct' => $immediateInvestmentPct,
-            'single_chip_value'      => $p->single_chip_value,
-            'property_price_inr'     => round($priceInr),
-            'valuator_report_price_lacs' => $p->valuator_report_price_lacs,
-            'valuator_report_url'    => $p->valuator_report_url,
-            'historical_high_price_lacs' => $p->historical_high_price_lacs,
-            'historical_high_date'   => $p->historical_high_date,
-            'historical_low_price_lacs' => $p->historical_low_price_lacs,
-            'historical_low_date'    => $p->historical_low_date,
-            // Investor-prorated slider values (chip fraction of the whole-property figures)
-            'purchase_price_investor'=> round($priceInr * $chipFraction),
-            'down_payment_investor'  => round($downPayment * $chipFraction),
-            'closing_costs_investor' => round($closingCosts * $chipFraction),
-            'loan_interest_rate_pct' => $interestRatePct,
-            'annual_appreciation_pct'=> $appreciationPct,
-            'monthly_net_cashflow'   => $investorMonthlyCashflow,
-            'annual_net_cashflow'    => $investorAnnualCashflow,
-            'cum_net_cashflow_20yr'  => $investorAnnualCashflow * 20,
-            'projection'             => $projection,
-        ];
+        // Moved verbatim to App\Services\PropertyFinancials (22 Dec 2026) so the member
+        // dashboard's Financials page runs the exact same model, scaled to a member's own stake.
+        return \App\Services\PropertyFinancials::compute($p);
     }
 
     // Similar Listings tab -- small query (same city + type, excluding this one), real data,
