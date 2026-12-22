@@ -300,38 +300,7 @@
 
       <!-- ── TAB: Dashboard (Buyer Profile + Consensus Dashboard, generic/live-computed) ── -->
       <div v-if="activeTab === 'dashboard'" class="tab-content">
-        <div class="stage-info">
-          <div class="si-title">Buyer Profile — Admin View Only</div>
-          <div class="si-desc">Per-member anchor-alignment % across every open DB/MH/MI question. Not shown to buyers, not advice. Computed live, never cached.</div>
-        </div>
-        <div v-for="bp in buyer_profile" :key="bp.member_id" class="member-vote-row">
-          <div class="mv-label">{{ bp.label }} ({{ bp.stake_pct }}%)</div>
-          <div class="mv-votes">
-            <span v-if="bp.alignment_pct === null" class="mv-pending">No votes yet</span>
-            <span v-else :class="['mv-chip', { anchor: !bp.divergence_alert, regressed: bp.divergence_alert }]">
-              Aligned on anchor for {{ bp.alignment_pct }}% of {{ bp.questions_voted }} question(s)
-            </span>
-            <span v-if="bp.divergence_alert" class="mv-pending">
-              <i class="bi bi-exclamation-triangle"></i> Divergence Alert — review compatibility; consider stake rebalancing or pool expansion
-            </span>
-          </div>
-        </div>
-
-        <div class="section-label" style="margin-top: 24px">CONSENSUS DASHBOARD — ALL QUESTIONS, ACTION NEEDED</div>
-        <div v-if="status_summary" class="mv-votes" style="margin-bottom: 12px">
-          <span v-for="(count, key) in status_summary" :key="key" class="mv-chip">{{ key }}: {{ count }}</span>
-        </div>
-        <div v-for="cd in consensus_dashboard" :key="cd.code" class="member-vote-row">
-          <div class="mv-label">{{ cd.code }} — {{ cd.label }}</div>
-          <div class="mv-votes">
-            <span :class="['mv-chip', { anchor: cd.status === 'RESOLVED', regressed: cd.status === 'DEAL-BLOCKED' || cd.status === 'INDETERMINATE' }]">
-              {{ cd.status }} ({{ cd.kr_level || '—' }}) — Anchor {{ cd.anchor_pct }}% / Threshold {{ cd.threshold }}%
-            </span>
-            <span class="mv-chip">{{ cd.pivot_type }} — {{ cd.pivot_basis }}</span>
-            <span v-if="cd.blocking_buyers" class="mv-pending">Blocking/Outlier: {{ cd.blocking_buyers }}</span>
-            <span class="mv-pending">{{ cd.action }}</span>
-          </div>
-        </div>
+        <GroupInsights :buyer-profile="buyer_profile" :consensus="consensus_dashboard" :alignment-map="alignment_map" :members="members" />
 
         <div class="section-label" style="margin-top: 24px">MEMBER VOTE &amp; STAKE MOVEMENT — ROUND BY ROUND</div>
         <div class="si-desc" style="margin-bottom: 12px">
@@ -413,6 +382,7 @@
 import { ref } from 'vue'
 import { router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import GroupInsights from '@/Components/Admin/GroupInsights.vue'
 
 const props = defineProps({
   group: Object,
@@ -428,6 +398,7 @@ const props = defineProps({
   reserve_list_risk_forecast: { type: Array, default: () => [] },
   maq_comments: { type: Array, default: () => [] },
   vote_matrices: { type: Array, default: () => [] },
+  alignment_map: { type: Object, default: () => ({ questions: [], cells: {} }) },
 })
 
 const activeTab = ref('setup')

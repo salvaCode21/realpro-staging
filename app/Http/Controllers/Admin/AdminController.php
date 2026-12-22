@@ -211,8 +211,41 @@ class AdminController extends Controller
                     'pivot_basis' => $pivot['basis'],
                     'blocking_buyers' => implode(', ', array_column($tally['non_anchor_voters'], 'label')),
                     'action' => $engine->recommendedAction($tally, $question, $activeMembers->count(), $nonRespondentLabels),
+                    // 22 Dec 2026 -- extra detail for the interactive Dashboard tab.
+                    'question_id' => $question->id,
+                    'question_text' => $question->question_text,
+                    'voted_count' => count(array_unique($votedMemberIds)),
+                    'member_total' => $activeMembers->count(),
+                    'non_respondents' => array_values($nonRespondentLabels),
+                    'blockers' => array_map(fn ($v) => ['label' => $v['label'], 'stake_pct' => (float) $v['stake_pct'], 'deviance' => $v['deviance']], $tally['non_anchor_voters']),
+                    'pos_dev_pct' => $tally['pos_dev_pct'] ?? 0,
+                    'neg_dev_pct' => $tally['neg_dev_pct'] ?? 0,
+                    'options' => DB::table('options')->where('question_id', $question->id)->orderBy('sequence')->get()
+                        ->map(fn ($o) => [
+                            'code' => $o->code, 'name' => $o->display_name, 'is_anchor' => (bool) $o->is_anchor,
+                            'deviance' => $o->deviance_score,
+                            'pct' => ($tally['total_stake'] ?? 0) > 0 ? round((($tally['weighted_by_option'][$o->id] ?? 0) / $tally['total_stake']) * 100, 1) : 0,
+                        ])->values(),
                 ];
             })->values();
+
+        // 22 Dec 2026 -- member x question alignment map for the Dashboard tab heatmap: each
+        // member's latest current vote on every DB/MH/MI question (same rule as
+        // buyerAlignmentProfile: is_current, highest round wins).
+        $mapQuestions = collect(\App\Services\ConsensusEngineService::BASKETS)
+            ->flatMap(fn ($basket) => $engine->questionsForBasket($id, $basket))->values();
+        $mapVotes = DB::table('votes')->join('options', 'options.id', '=', 'votes.option_id')
+            ->where('votes.group_id', $id)->where('votes.is_current', true)
+            ->orderByDesc('votes.round')
+            ->get(['votes.member_id', 'votes.question_id', 'votes.round', 'options.code', 'options.display_name', 'options.is_anchor', 'options.deviance_score', 'options.is_indeterminate'])
+            ->unique(fn ($v) => $v->member_id . '|' . $v->question_id);
+        $alignmentMap = [
+            'questions' => $mapQuestions->map(fn ($q) => ['id' => $q->id, 'code' => $q->code, 'label' => $q->label, 'basket' => $q->basket])->values(),
+            'cells' => $mapVotes->groupBy('member_id')->map(fn ($vs) => $vs->mapWithKeys(fn ($v) => [$v->question_id => [
+                'code' => $v->code, 'name' => $v->display_name, 'anchor' => (bool) $v->is_anchor,
+                'deviance' => $v->deviance_score, 'indeterminate' => (bool) ($v->is_indeterminate ?? false), 'round' => $v->round,
+            ]])),
+        ];
         $statusSummary = $engine->statusSummary($id);
 
         // 27 Nov 2026 -- File 2's "Reserve List Template" sheet, admin half: the only piece
@@ -259,7 +292,7 @@ class AdminController extends Controller
             ->filter(fn ($m) => !empty($m['matrix']['rows']))
             ->values();
 
-        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null,'buyer_profile'=>$buyerProfile,'consensus_dashboard'=>$consensusDashboard,'status_summary'=>$statusSummary,'reserve_list_members'=>$reserveListMembers,'reserve_list_risk_forecast'=>$reserveListRiskForecast,'maq_comments'=>$maqComments,'vote_matrices'=>$voteMatrices]);
+        return Inertia::render('Admin/GroupDetail', ['group'=>$group,'members'=>$members,'questions'=>$questions,'kr_texts'=>$krTexts,'property_links'=>$propertyLinks,'accord_record'=>null,'buyer_profile'=>$buyerProfile,'consensus_dashboard'=>$consensusDashboard,'status_summary'=>$statusSummary,'reserve_list_members'=>$reserveListMembers,'reserve_list_risk_forecast'=>$reserveListRiskForecast,'maq_comments'=>$maqComments,'vote_matrices'=>$voteMatrices,'alignment_map'=>$alignmentMap]);
     }
 
     /**
