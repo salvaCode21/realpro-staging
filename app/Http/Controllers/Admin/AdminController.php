@@ -1297,13 +1297,7 @@ class AdminController extends Controller
         return back()->with('status','KR text updated');
     }
 
-    public function analytics()
-    {
-        $this->requireAdmin();
-        $mlPredictions = DB::table('ml_predictions')->orderByDesc('created_at')->limit(10)->get();
-        $goalEffectiveness = DB::table('goal_assignments')->select('goal_code',DB::raw('count(*) as total'),DB::raw('sum(case when moved_after then 1 else 0 end) as moved'))->groupBy('goal_code')->get();
-        return Inertia::render('Admin/Analytics',['ml_predictions'=>$mlPredictions,'goal_effectiveness'=>$goalEffectiveness]);
-    }
+    // analytics() moved to Admin\AnalyticsController (22 Dec 2026).
 
     // Seller Listing Pipeline v2 -- built 15 Oct 2026. The admin-side review queue for
     // properties submitted through the real 3-stage seller form, finally wiring the

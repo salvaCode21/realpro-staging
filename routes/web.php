@@ -506,7 +506,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/kr-texts/{id}', [AdminController::class, 'updateKrText'])->name('admin.kr.update');
 
     // Analytics
-    Route::get('/analytics', [AdminController::class, 'analytics'])->name('admin.analytics');
+    Route::get('/analytics', [\App\Http\Controllers\Admin\AnalyticsController::class, 'index'])->name('admin.analytics');
 
     // 3-stage legal document system -- admin review queue for Stage 1 (Consensus Record),
     // built 18 Oct 2026.
