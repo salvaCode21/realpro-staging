@@ -174,6 +174,9 @@ class VoteController extends Controller
                     'updated_at'       => now(),
                 ]);
 
+                // 25 Dec 2026 -- credit the KR message this member received, if they moved.
+                \App\Services\KrMoveTracker::record($groupId, $member->id, $vote['question_id'], $vote['option_id']);
+
                 $this->recordVoteHistory(
                     $groupId,
                     $member->id,

@@ -179,10 +179,12 @@
         <button class="ui-btn ui-btn-outline ui-btn-sm side-toggle" @click="sidebarOpen = !sidebarOpen">
           <i class="bi bi-layout-sidebar"></i> My menu
         </button>
+        <MemberNotice />
         <slot />
       </main>
     </div>
     <main v-else class="main" :class="{ 'full-bleed': fullBleed }">
+      <MemberNotice v-if="!publicPage" :class="{ 'mn-pad': fullBleed }" />
       <slot />
     </main>
 
@@ -194,6 +196,7 @@
 import { computed, ref, watch } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import SiteFooter from '@/Components/SiteFooter.vue'
+import MemberNotice from '@/Components/MemberNotice.vue'
 
 const props = defineProps({
   // Pre-auth screens (register / OTP): never show account details, even if a stale
@@ -357,6 +360,7 @@ watch(url, () => { mobileOpen.value = false; sidebarOpen.value = false; openMenu
 </script>
 
 <style scoped>
+.mn-pad { max-width: 1200px; margin: 14px auto !important; padding: 0 16px; }
 .shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 
 /* ---------- top bar ---------- */

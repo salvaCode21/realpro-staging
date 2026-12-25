@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
             \App\Http\Middleware\EnsureRoleChosen::class,
             \App\Http\Middleware\TrackPageView::class,
+            \App\Http\Middleware\TrackUserStatus::class,
         ]);
         $middleware->alias(['admin' => \App\Http\Middleware\AdminAccessMiddleware::class]);
         // Logged-out visitors of /admin pages go to the admin login, everyone else to /login.

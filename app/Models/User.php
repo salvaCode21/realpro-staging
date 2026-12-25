@@ -27,5 +27,7 @@ class User extends Authenticatable
         'kyc_complete'  => 'boolean',
         'is_admin'      => 'boolean',
         'phone_verified_at' => 'datetime',
+        'last_seen_at'  => 'datetime',
+        'restricted_at' => 'datetime',
     ];
 }

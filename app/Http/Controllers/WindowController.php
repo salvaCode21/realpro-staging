@@ -184,6 +184,9 @@ class WindowController extends Controller
                     'updated_at'    => now(),
                 ]);
 
+                // 25 Dec 2026 -- credit the KR message this member received, if they moved.
+                \App\Services\KrMoveTracker::record($groupId, $member->id, $questionId, $optionId);
+
                 // Fixed 14 Oct 2026 -- the 48hr revision never wrote to
                 // vote_history at all, so a self-correction change left no
                 // audit trail. Logged the same way VoteController::store()

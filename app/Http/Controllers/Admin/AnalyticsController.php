@@ -220,6 +220,8 @@ class AnalyticsController extends Controller
             'properties' => $properties,
             'groups'     => $groups,
             'engagement' => $engagement,
+            // 24 Dec 2026 -- each group's share filled / member count over time, and what each change led to.
+            'growth'     => (new \App\Services\GroupGrowthService)->build($from, $now, array_keys($labels)),
             'generatedAt' => $now->toIso8601String(),
         ]);
     }

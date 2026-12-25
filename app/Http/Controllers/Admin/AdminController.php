@@ -1266,15 +1266,7 @@ class AdminController extends Controller
         return back()->with('status','Property link deleted');
     }
 
-    public function users()
-    {
-        $this->requireAdmin();
-        $users = DB::table('users')->orderByDesc('created_at')->get()->map(function($u) {
-            $groupCount = DB::table('group_members')->where('user_id',$u->id)->where('status','active')->count();
-            return ['id'=>$u->id,'name'=>$u->name,'phone'=>$u->phone,'city'=>$u->city,'xp'=>$u->consensus_score,'group_count'=>$groupCount,'created_at'=>$u->created_at,'is_admin'=>$u->is_admin];
-        });
-        return Inertia::render('Admin/Users',['users'=>$users]);
-    }
+    // users() moved to Admin\UserController (24 Dec 2026: tabs, filters, profiles, moderation).
 
     public function makeAdmin($userId)
     {
@@ -1283,19 +1275,7 @@ class AdminController extends Controller
         return back()->with('status','User promoted to admin');
     }
 
-    public function krTexts()
-    {
-        $this->requireAdmin();
-        $texts = DB::table('kr_texts')->orderBy('goal_code')->get(['id','goal_code','title','template_text','send_count','move_count','admin_notes']);
-        return Inertia::render('Admin/KrTexts',['texts'=>$texts]);
-    }
-
-    public function updateKrText(Request $request, $id)
-    {
-        $this->requireAdmin();
-        DB::table('kr_texts')->where('id',$id)->update(['template_text'=>$request->template_text,'updated_at'=>now()]);
-        return back()->with('status','KR text updated');
-    }
+    // krTexts() / updateKrText() moved to Admin\KrTextController (25 Dec 2026).
 
     // analytics() moved to Admin\AnalyticsController (22 Dec 2026).
 

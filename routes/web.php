@@ -62,6 +62,12 @@ Route::middleware('guest')->group(function () {
 // Old OTP-only login screen: links/bookmarks to it now go to the password login.
 Route::redirect('/verify-otp', '/login');
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+// 24 Dec 2026 -- a member acknowledges a warning sent by an admin (allowed even when restricted).
+Route::post('/notices/{id}/read', function (string $id) {
+    \Illuminate\Support\Facades\DB::table('user_warnings')->where('id', $id)->where('user_id', auth()->id())
+        ->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
+    return back();
+})->middleware('auth')->name('member.warnings.read')->whereUuid('id');
 
 // Resource Providers -- public directory + profile (legal/broker/finance; only Finance Agent
 // has a real nav entry point so far, 16 Oct 2026 -- see CLAUDE.md). {id} is UUID-constrained
@@ -460,7 +466,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/groups/{id}/complete', [AdminController::class, 'markComplete'])->name('admin.mark.complete');
 
     // Users
-    Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
+    // 24 Dec 2026 -- user management: tabs + filters, full profile, restrict / warn / KYC review.
+    Route::get('/users', [\App\Http\Controllers\Admin\UserController::class, 'index'])->name('admin.users');
+    Route::get('/users/{id}', [\App\Http\Controllers\Admin\UserController::class, 'show'])->name('admin.users.show')->whereUuid('id');
+    Route::post('/users/{id}/restrict', [\App\Http\Controllers\Admin\UserController::class, 'restrict'])->name('admin.users.moderate.restrict')->whereUuid('id');
+    Route::post('/users/{id}/unrestrict', [\App\Http\Controllers\Admin\UserController::class, 'unrestrict'])->name('admin.users.moderate.unrestrict')->whereUuid('id');
+    Route::post('/users/{id}/warn', [\App\Http\Controllers\Admin\UserController::class, 'warn'])->name('admin.users.moderate.warn')->whereUuid('id');
+    Route::post('/users/{id}/kyc', [\App\Http\Controllers\Admin\UserController::class, 'kyc'])->name('admin.users.moderate.kyc')->whereUuid('id');
     Route::post('/users/{id}/make-admin', [AdminController::class, 'makeAdmin'])->name('admin.make.admin');
 
     // Property Interests — Checkpoint 1 (14 Oct 2026)
@@ -502,8 +514,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::delete('/property-links/{id}', [AdminController::class, 'deletePropertyLink'])->name('admin.property.delete');
 
     // KR Texts
-    Route::get('/kr-texts', [AdminController::class, 'krTexts'])->name('admin.kr.texts');
-    Route::post('/kr-texts/{id}', [AdminController::class, 'updateKrText'])->name('admin.kr.update');
+    // 25 Dec 2026 -- table editor (questions, options, KR responses), versioned.
+    Route::get('/kr-texts', [\App\Http\Controllers\Admin\KrTextController::class, 'index'])->name('admin.kr.texts');
+    Route::post('/kr-texts/text', [\App\Http\Controllers\Admin\KrTextController::class, 'saveText'])->name('admin.kr.text.save');
+    Route::post('/kr-texts/text/{id}/toggle', [\App\Http\Controllers\Admin\KrTextController::class, 'toggleText'])->whereUuid('id')->name('admin.kr.text.toggle');
+    Route::post('/kr-texts/question/{id}', [\App\Http\Controllers\Admin\KrTextController::class, 'saveQuestion'])->whereUuid('id')->name('admin.kr.question.save');
+    Route::post('/kr-texts/question/{id}/toggle', [\App\Http\Controllers\Admin\KrTextController::class, 'toggleQuestion'])->whereUuid('id')->name('admin.kr.question.toggle');
+    Route::post('/kr-texts/option/{id}', [\App\Http\Controllers\Admin\KrTextController::class, 'saveOption'])->whereUuid('id')->name('admin.kr.option.save');
+    Route::get('/kr-texts/history/{type}/{id}', [\App\Http\Controllers\Admin\KrTextController::class, 'history'])->whereUuid('id')->name('admin.kr.history');
+    Route::post('/kr-texts/restore/{versionId}', [\App\Http\Controllers\Admin\KrTextController::class, 'restore'])->whereUuid('versionId')->name('admin.kr.restore');
 
     // Analytics
     Route::get('/analytics', [\App\Http\Controllers\Admin\AnalyticsController::class, 'index'])->name('admin.analytics');

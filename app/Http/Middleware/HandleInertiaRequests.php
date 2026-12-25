@@ -43,6 +43,17 @@ class HandleInertiaRequests extends Middleware
                 'status' => $request->session()->get('status'),
                 'warning' => $request->session()->get('warning'),
             ],
+            // 24 Dec 2026 -- account restriction + unread admin warnings, shown as a banner
+            // on member pages (AppLayout).
+            'memberNotice' => fn () => $request->user() ? (function () use ($request) {
+                $u = $request->user();
+                $w = \Illuminate\Support\Facades\DB::table('user_warnings')->where('user_id', $u->id)->whereNull('read_at')
+                    ->orderByDesc('created_at')->limit(5)->get(['id', 'level', 'message', 'created_at'])
+                    ->map(fn ($r) => ['id' => $r->id, 'level' => $r->level, 'message' => $r->message,
+                        'at' => \Illuminate\Support\Carbon::parse($r->created_at)->toIso8601String()]);
+                if (!$u->restricted_at && $w->isEmpty()) return null;
+                return ['restricted' => (bool) $u->restricted_at, 'reason' => $u->restricted_reason, 'warnings' => $w];
+            })() : null,
             // Page title from Admin > Marketing > SEO, used for the browser tab on in-app navigation.
             'seoTitle' => fn () => \App\Services\Marketing::meta($request)['title'],
             // Public Firebase web config, sent only when Firebase OTP is switched on.

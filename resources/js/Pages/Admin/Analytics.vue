@@ -253,6 +253,126 @@
           </div>
         </template>
 
+        <!-- ================= GROUP GROWTH ================= -->
+        <template v-if="tab === 'growth'">
+          <div class="mini-kpis six">
+            <div><b class="pos">+{{ growth.summary.share_added }}%</b><span>Share added</span><small>across all groups, {{ rangeLabel.toLowerCase() }}</small></div>
+            <div><b :class="growth.summary.share_lost < 0 ? 'neg' : ''">{{ growth.summary.share_lost }}%</b><span>Share lost</span><small>reserve moves, exits, reductions</small></div>
+            <div><b>+{{ growth.summary.members_joined }}</b><span>Members joined</span><small>{{ growth.summary.members_left }} left</small></div>
+            <div><b>{{ growth.summary.funded }}</b><span>Fully funded groups</span><small>share at 100%</small></div>
+            <div><b>{{ growth.summary.with_gap }}</b><span>Groups with a gap</span><small>still need share filled</small></div>
+            <div><b>{{ growth.summary.avg_fill }}%</b><span>Average share filled</span><small>all groups</small></div>
+          </div>
+
+          <div class="grid2">
+            <div class="card">
+              <div class="card-t">Members across all groups</div>
+              <div class="card-s">{{ rangeLabel }}, active members at the end of each {{ bucket }}</div>
+              <TrendChart :labels="trends.labels" :series="[{ name: 'Active members', color: SERIES[0], data: growth.series.members }]" :bucket="bucket" :height="200" />
+            </div>
+            <div class="card">
+              <div class="card-t">Fully funded groups</div>
+              <div class="card-s">{{ rangeLabel }}, groups at 100% share at the end of each {{ bucket }}</div>
+              <TrendChart :labels="trends.labels" :series="[{ name: 'Fully funded groups', color: SERIES[2], data: growth.series.funded }]" :bucket="bucket" :height="200" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <div><div class="card-t">Share and members by group</div><div class="card-s">Change over {{ rangeLabel.toLowerCase() }}. Click a group to see its history and consequences below.</div></div>
+              <div class="search"><i class="bi bi-search"></i><input v-model="growQ" placeholder="Search groups" /></div>
+            </div>
+            <div class="legend-row">
+              <span><i class="sw" :style="{ background: SERIES[0] }"></i> Share at start of period</span>
+              <span><i class="sw" :style="{ background: SERIES[2] }"></i> Added in period</span>
+              <span><i class="sw lost"></i> Lost in period</span>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr>
+                  <th class="sortable" @click="sortGrowth('name')">Group</th>
+                  <th class="sortable" @click="sortGrowth('share_now')">Share filled <i v-if="growSort.key === 'share_now'" :class="['bi', growSort.dir > 0 ? 'bi-arrow-up' : 'bi-arrow-down']"></i></th>
+                  <th class="r sortable" @click="sortGrowth('share_delta')">Change <i v-if="growSort.key === 'share_delta'" :class="['bi', growSort.dir > 0 ? 'bi-arrow-up' : 'bi-arrow-down']"></i></th>
+                  <th class="r sortable" @click="sortGrowth('members_now')">Members <i v-if="growSort.key === 'members_now'" :class="['bi', growSort.dir > 0 ? 'bi-arrow-up' : 'bi-arrow-down']"></i></th>
+                  <th class="r">Joined · left</th>
+                  <th class="r sortable" @click="sortGrowth('gap')">Gap <i v-if="growSort.key === 'gap'" :class="['bi', growSort.dir > 0 ? 'bi-arrow-up' : 'bi-arrow-down']"></i></th>
+                  <th>Outlook</th>
+                </tr></thead>
+                <tbody>
+                  <tr v-for="g in growthRows" :key="g.id" :class="['link-row', { sel: g.id === selGrowth?.id }]" @click="growSel = g.id">
+                    <td><div class="t-name">{{ g.name }}</div><div class="t-sub">{{ g.city || '—' }} · {{ PHASE_NAMES[g.phase] }}</div></td>
+                    <td>
+                      <div class="fill" :title="`Start ${g.share_start}% → now ${g.share_now}%`">
+                        <span :style="{ width: Math.min(100, Math.min(g.share_start, g.share_now)) + '%', background: SERIES[0] }"></span>
+                        <span v-if="g.share_delta > 0" :style="{ width: Math.min(100 - Math.min(100, g.share_start), g.share_delta) + '%', background: SERIES[2] }"></span>
+                        <span v-if="g.share_delta < 0" class="lost" :style="{ width: Math.min(100, -g.share_delta) + '%' }"></span>
+                      </div>
+                      <div class="t-sub">{{ g.share_now }}% of 100%</div>
+                    </td>
+                    <td class="r"><span :class="['chg', g.share_delta > 0 ? 'up' : g.share_delta < 0 ? 'down' : 'flat']">{{ signed(g.share_delta) }}%</span></td>
+                    <td class="r"><b>{{ g.members_now }}</b><span class="muted">/{{ g.max_members }}</span> <span v-if="g.members_delta" :class="['chg', g.members_delta > 0 ? 'up' : 'down']">{{ signed(g.members_delta) }}</span></td>
+                    <td class="r">+{{ g.joined }} · −{{ g.left }}</td>
+                    <td class="r">{{ g.gap ? g.gap + '%' : '—' }}<div v-if="g.gap_inr" class="t-sub">₹{{ compact(g.gap_inr) }}</div></td>
+                    <td><span :class="['tone', g.outlook.tone]"><i :class="['bi', TONE_ICON[g.outlook.tone]]"></i> {{ g.outlook.text }}</span></td>
+                  </tr>
+                  <tr v-if="!growthRows.length"><td colspan="7" class="muted">No groups yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div v-if="selGrowth" class="card">
+            <div class="card-h">
+              <div>
+                <div class="card-t">{{ selGrowth.name }}</div>
+                <div class="card-s">{{ selGrowth.share_start }}% → {{ selGrowth.share_now }}% share · {{ selGrowth.members_start }} → {{ selGrowth.members_now }} members over {{ rangeLabel.toLowerCase() }}</div>
+              </div>
+              <button class="btn-link" @click="router.visit(`/admin/groups/${selGrowth.id}`)">Open group <i class="bi bi-chevron-right"></i></button>
+            </div>
+            <div class="grid2 tight">
+              <div>
+                <div class="split-t">Share filled (%)</div>
+                <TrendChart :labels="trends.labels" :series="[{ name: 'Share filled %', color: SERIES[0], data: selGrowth.series.share }]" :bucket="bucket" :height="190" />
+              </div>
+              <div>
+                <div class="split-t">Active members</div>
+                <TrendChart :labels="trends.labels" :series="[{ name: 'Members', color: SERIES[1], data: selGrowth.series.members }]" :bucket="bucket" :height="190" />
+              </div>
+            </div>
+            <div class="split-t mt">What changed and the consequences</div>
+            <div class="events">
+              <div v-for="(e, i) in selGrowth.events" :key="i" class="ev">
+                <span :class="['ev-ic', e.type]"><i :class="['bi', EV_ICON[e.type] || 'bi-dot']"></i></span>
+                <div class="ev-b">
+                  <div class="ev-t">{{ e.title }}</div>
+                  <div class="ev-m">
+                    {{ fmtTime(e.at) }}
+                    <template v-if="e.share_after !== null"> · share now {{ e.share_after }}% · {{ e.members_after }} member{{ e.members_after === 1 ? '' : 's' }}</template>
+                  </div>
+                  <div v-for="(c, j) in e.consequences" :key="j" :class="['tone', c.tone, 'cons']"><i :class="['bi', TONE_ICON[c.tone]]"></i> {{ c.text }}</div>
+                </div>
+              </div>
+              <div v-if="!selGrowth.events.length" class="muted">No changes recorded for this group yet.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-t">Latest changes across all groups</div>
+            <div class="card-s">{{ rangeLabel }} · newest first</div>
+            <div class="events">
+              <div v-for="(e, i) in growth.feed" :key="i" class="ev">
+                <span :class="['ev-ic', e.type]"><i :class="['bi', EV_ICON[e.type] || 'bi-dot']"></i></span>
+                <div class="ev-b">
+                  <div class="ev-t"><a href="#" @click.prevent="growSel = e.group_id">{{ e.group }}</a>: {{ e.title }}</div>
+                  <div class="ev-m">{{ fmtTime(e.at) }}<template v-if="e.share_after !== null"> · share {{ e.share_after }}% · {{ e.members_after }} members</template></div>
+                  <div v-for="(c, j) in e.consequences" :key="j" :class="['tone', c.tone, 'cons']"><i :class="['bi', TONE_ICON[c.tone]]"></i> {{ c.text }}</div>
+                </div>
+              </div>
+              <div v-if="!growth.feed.length" class="muted">No share or member changes in this period.</div>
+            </div>
+          </div>
+        </template>
+
         <!-- ================= ENGAGEMENT ================= -->
         <template v-if="tab === 'engagement'">
           <div class="mini-kpis">
@@ -305,7 +425,7 @@ import { SERIES, STATUS, compact, full } from '@/Components/Charts/palette.js'
 const props = defineProps({
   range: String, ranges: Array, bucket: String, hasPrev: Boolean,
   kpis: Object, totals: Object, trends: Object, funnels: Object,
-  users: Object, properties: Object, groups: Object, engagement: Object, generatedAt: String,
+  users: Object, properties: Object, groups: Object, engagement: Object, growth: Object, generatedAt: String,
 })
 
 const TABS = [
@@ -313,6 +433,7 @@ const TABS = [
   { key: 'users', label: 'Users', icon: 'bi-people' },
   { key: 'properties', label: 'Properties', icon: 'bi-buildings' },
   { key: 'groups', label: 'Groups & consensus', icon: 'bi-diagram-3' },
+  { key: 'growth', label: 'Group growth', icon: 'bi-graph-up-arrow' },
   { key: 'engagement', label: 'Engagement', icon: 'bi-activity' },
 ]
 const METRICS = [
@@ -392,6 +513,22 @@ function openPhase(r) {
   sessionStorage.setItem('adminGroupsView', JSON.stringify({ ...s, phase: r.key, q: '' }))
   router.visit('/admin')
 }
+
+// Group growth (24 Dec 2026): share filled / members per group and what each change caused.
+const TONE_ICON = { good: 'bi-check-circle-fill', warning: 'bi-exclamation-circle-fill', serious: 'bi-arrow-down-circle-fill', critical: 'bi-x-circle-fill', neutral: 'bi-dash-circle' }
+const EV_ICON = { join: 'bi-person-plus-fill', increase: 'bi-arrow-up', decrease: 'bi-arrow-down', reserve: 'bi-pause-fill', exit: 'bi-box-arrow-right', consensus: 'bi-diagram-3' }
+const growQ = ref('')
+const growSort = ref({ key: 'share_delta', dir: -1 })
+function sortGrowth(k) { growSort.value = { key: k, dir: growSort.value.key === k ? -growSort.value.dir : (k === 'name' ? 1 : -1) } }
+const growthRows = computed(() => {
+  const t = growQ.value.trim().toLowerCase()
+  const rows = (props.growth?.groups || []).filter((g) => !t || [g.name, g.city].some((v) => v && v.toLowerCase().includes(t)))
+  const { key, dir } = growSort.value
+  return [...rows].sort((a, b) => (key === 'name' ? a.name.localeCompare(b.name) : (a[key] - b[key]) || (b.members_delta - a.members_delta)) * dir)
+})
+const growSel = ref(null)
+const selGrowth = computed(() => (props.growth?.groups || []).find((g) => g.id === growSel.value) || growthRows.value[0] || null)
+const signed = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * 100) / 100)
 
 const rate = (g) => (g.total ? Math.round((g.moved / g.total) * 100) : 0)
 const share = (p) => { const t = p.approved + p.pending + p.rejected; return t ? Math.round((p.approved / t) * 100) : 0 }
@@ -500,4 +637,36 @@ function ago(d) {
 .search { position: relative; }
 .search .bi { position: absolute; left: 10px; top: 10px; color: var(--muted); font-size: 12px; }
 .search input { height: 34px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px 0 28px; font: inherit; font-size: 13px; background: var(--surface); color: var(--text); width: 220px; box-sizing: border-box; }
+
+.mini-kpis.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1250px) { .mini-kpis.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mini-kpis b.pos { color: #006c10; } .mini-kpis b.neg { color: #b91c1c; }
+.legend-row { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin: -14px 0 8px; }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 8px; border-radius: 2px; display: inline-block; }
+.sw.lost, .fill .lost { background: repeating-linear-gradient(135deg, #dc3c3d 0 3px, #f7c8c8 3px 6px); }
+.fill { display: flex; gap: 2px; width: 160px; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.fill span { display: block; height: 100%; }
+.fill span:first-child { border-radius: 999px 0 0 999px; }
+.chg { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+.chg.up { background: #e7f7ea; color: #006c10; } .chg.down { background: #fdeaea; color: #b91c1c; } .chg.flat { color: var(--muted); }
+.tone { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.tone .bi { margin-top: 1px; }
+.tone.good .bi { color: #0aac23; } .tone.warning .bi { color: #d99a00; } .tone.serious .bi { color: #f18a59; } .tone.critical .bi { color: #dc3c3d; } .tone.neutral .bi { color: #94a3b8; }
+.tone.cons { display: flex; font-weight: 500; color: var(--text); margin-top: 4px; }
+tr.sel { background: rgba(37,125,224,.06); }
+tr.sel td:first-child { box-shadow: inset 3px 0 0 #257de0; }
+.grid2.tight { gap: 20px; }
+.btn-link { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+.btn-link:hover { border-color: var(--primary); color: var(--primary-text); }
+.events { display: flex; flex-direction: column; max-height: 460px; overflow-y: auto; }
+.ev { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ev:last-child { border-bottom: 0; }
+.ev-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 13px; background: #eef2f7; color: #475569; }
+.ev-ic.join { background: #e8f1fc; color: #257de0; } .ev-ic.increase { background: #e7f7ea; color: #008a17; }
+.ev-ic.decrease, .ev-ic.reserve, .ev-ic.exit { background: #fdeaea; color: #dc3c3d; }
+.ev-b { flex: 1; min-width: 0; }
+.ev-t { font-size: 14px; font-weight: 600; color: var(--text); }
+.ev-t a { color: var(--primary-text); }
+.ev-m { font-size: 12px; color: var(--muted); }
 </style>
