@@ -100,6 +100,7 @@
       <div v-if="properties.length" :class="['prop-grid', view]">
         <div v-for="p in properties" :key="p.id" class="card" @click="router.visit(`/properties/${p.id}`)">
           <div class="photo">
+            <img v-if="p.cover_url" :src="p.cover_url" alt="" class="cover-img" loading="lazy" />
             <div class="badge">{{ typeLabel(p.property_type) }}</div>
             <!-- 22 Dec 2026 -- real Save (saved_properties), listed on the dashboard. -->
             <SaveButton class="heart-save" :property-id="p.id" :saved="savedSet.has(p.id)" />
@@ -232,11 +233,12 @@ function applyFilters() {
 .prop-grid.list .photo { width: 180px; flex-shrink: 0; height: auto; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; cursor: pointer; transition: border-color .15s; }
 .card:hover { border-color: var(--primary); }
+.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .photo { position: relative; height: 150px; background: linear-gradient(135deg, var(--surface-2), var(--bg)); }
-.badge { position: absolute; top: 8px; left: 8px; background: rgba(15,118,110,0.15); color: var(--primary-text); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
+.badge { position: absolute; top: 8px; left: 8px; background: rgba(255,255,255,0.92); color: var(--primary-text); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 10px; }
 .heart-save { position: absolute !important; top: 8px; right: 8px; z-index: 2; }
 .heart { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.4); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: default; }
-.overlay-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.55); color: var(--text); font-size: 13px; padding: 5px 8px; }
+.overlay-label { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; padding: 5px 8px; }
 .body { padding: 12px 14px 14px; flex: 1; min-width: 0; }
 .loc-price-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .loc { font-size: 13px; color: var(--text-2); }

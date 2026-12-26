@@ -8,19 +8,17 @@
       <!-- Header: photo (left, ~42%) + title/badges/price/info-grid (right) -->
       <div class="header-grid">
         <div class="photo-col">
-          <div class="photo-box">
-            <span class="photo-label">PROPERTY PHOTO</span>
-            <span class="type-badge">{{ property.property_type }}</span>
-            <SaveButton class="heart-save" :property-id="property.id" :saved="!!property.is_saved" />
-            <span v-if="property.property_sub_type" class="photo-caption">{{ property.property_sub_type }}<span v-if="property.area_sqft"> / {{ property.area_sqft }} sq.ft</span></span>
-          </div>
-          <div class="gallery-row">
-            <div class="thumb">+{{ Math.max(property.media.length - 4, 0) }}</div>
-            <div class="thumb">3D Tour</div>
-            <div class="thumb">Video</div>
-            <div class="thumb">V.Tour</div>
-            <div class="thumb visit-btn" @click="showVisitForm = true"><i class="bi bi-calendar-event"></i> Plan a Visit</div>
-          </div>
+          <!-- 26 Dec 2026 -- real photos / videos / tour links (property_media), with a full-screen viewer. -->
+          <PropertyGallery :media="property.media">
+            <template #overlay>
+              <span class="type-badge">{{ property.property_type }}</span>
+              <SaveButton class="heart-save" :property-id="property.id" :saved="!!property.is_saved" />
+              <span v-if="property.property_sub_type" class="photo-caption">{{ property.property_sub_type }}<span v-if="property.area_sqft"> / {{ property.area_sqft }} sq.ft</span></span>
+            </template>
+            <template #actions>
+              <button type="button" class="chip-visit" @click="showVisitForm = true"><i class="bi bi-calendar-event"></i> Plan a Visit</button>
+            </template>
+          </PropertyGallery>
 
           <!-- Plan a Visit form -->
           <div v-if="showVisitForm" class="visit-form">
@@ -339,6 +337,7 @@
           <div class="similar-grid">
             <div v-for="c in pagedSimilar" :key="c.id" class="similar-card" @click="router.visit('/properties/' + c.id)">
               <div class="sim-photo">
+                <img v-if="c.cover_url" :src="c.cover_url" alt="" class="sim-img" loading="lazy" />
                 <span class="type-badge sm">{{ c.property_type }}</span>
                 <span class="city-badge">{{ c.city }}</span>
               </div>
@@ -370,6 +369,7 @@ import { ref, computed } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import SaveButton from '@/Components/SaveButton.vue'
+import PropertyGallery from '@/Components/Media/PropertyGallery.vue'
 
 const props = defineProps({ property: Object })
 const page = usePage()
@@ -456,13 +456,17 @@ function fmtLacs(n) {
 .flash { background:rgba(15,118,110,0.1); border:1px solid var(--primary); color:var(--primary-text); border-radius:8px; padding:8px 12px; font-size:13px; margin-bottom:10px; }
 
 .header-grid { display:grid; grid-template-columns:42% 1fr; gap:14px; margin-bottom:8px; align-items:start; }
+@media (max-width: 760px) { .header-grid { grid-template-columns:1fr; } }
+.chip-visit { flex-basis: 100%; justify-content: center; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 8px; border: 0; background: var(--primary); color: #fff; cursor: pointer; }
+.chip-visit:hover { filter: brightness(1.08); }
+.sim-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .photo-box { position:relative; height:184px; border-radius:12px; background:linear-gradient(135deg,var(--surface-2),var(--bg)); display:flex; align-items:center; justify-content:center; margin-bottom:6px; }
 .photo-label { font-size:12px; color:var(--subtle); letter-spacing:.05em; }
-.type-badge { position:absolute; top:7px; left:7px; font-size:12px; font-weight:700; color:#fff; background:var(--primary); padding:3px 8px; border-radius:5px; }
+.type-badge { position:absolute; z-index:2; top:7px; left:7px; font-size:12px; font-weight:700; color:#fff; background:var(--primary); padding:3px 8px; border-radius:5px; }
 .type-badge.sm { font-size:12px; padding:2px 6px; }
 .heart-save { position:absolute !important; top:7px; right:7px; z-index:2; }
 .heart { position:absolute; top:7px; right:7px; width:24px; height:24px; border-radius:50%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; font-size:13px; }
-.photo-caption { position:absolute; bottom:7px; left:7px; font-size:12px; font-weight:700; color:var(--text); background:rgba(15,23,42,0.7); padding:3px 7px; border-radius:5px; }
+.photo-caption { position:absolute; z-index:2; bottom:7px; left:7px; font-size:12px; font-weight:700; color:#fff; pointer-events:none; background:rgba(15,23,42,0.7); padding:3px 7px; border-radius:5px; }
 .gallery-row { display:flex; gap:4px; }
 .thumb { flex:1; height:30px; background:var(--surface); border:1px solid var(--border); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--subtle); text-align:center; }
 .thumb.visit-btn { flex:1.6; background:var(--primary); color:#fff; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -562,7 +566,7 @@ function fmtLacs(n) {
 .similar-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .similar-card { background:var(--surface); border:1px solid var(--border); border-radius:9px; overflow:hidden; display:flex; cursor:pointer; }
 .sim-photo { position:relative; width:45%; flex-shrink:0; background:linear-gradient(135deg,var(--surface-2),var(--bg)); }
-.city-badge { position:absolute; bottom:5px; left:5px; font-size:12px; font-weight:700; color:var(--text); background:rgba(15,23,42,0.7); padding:2px 6px; border-radius:4px; }
+.city-badge { position:absolute; bottom:5px; left:5px; font-size:12px; font-weight:700; color:#fff; background:rgba(15,23,42,0.7); padding:2px 6px; border-radius:4px; }
 .sim-body { padding:8px 9px; flex:1; min-width:0; }
 .sim-title { font-size:13px; font-weight: 700; margin-bottom:2px; }
 .sim-price { font-size:13px; font-weight: 700; color:var(--primary-text); margin-bottom:4px; }

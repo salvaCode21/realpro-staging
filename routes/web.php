@@ -488,6 +488,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::post('/property-listings/{id}/approve', [AdminController::class, 'approveListing'])->name('admin.property.listing.approve');
     Route::post('/property-listings/{id}/reject', [AdminController::class, 'rejectListing'])->name('admin.property.listing.reject');
     Route::post('/property-listings/{id}/rating', [AdminController::class, 'updatePropertyRating'])->name('admin.property.listing.rating');
+    Route::post('/property-listings/{id}/media/upload', [\App\Http\Controllers\Admin\PropertyMediaController::class, 'upload'])->whereUuid('id')->name('admin.property.listing.media.upload');
+    Route::post('/property-listings/{id}/media', [\App\Http\Controllers\Admin\PropertyMediaController::class, 'save'])->whereUuid('id')->name('admin.property.listing.media.save');
 
     // Visit Requests -- "Plan a Visit" admin/coordinator queue, built 17 Oct 2026
     Route::get('/visit-requests', [AdminController::class, 'visitRequests'])->name('admin.visit.requests');

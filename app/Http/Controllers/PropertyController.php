@@ -266,6 +266,11 @@ class PropertyController extends Controller
             'lease_rent_per_month' => $p->lease_rent_per_month,
             'lease_to_date'   => $p->lease_to_date,
             'currently_on_lease' => (bool) $p->currently_on_lease,
+            // 26 Dec 2026 -- card cover photo: first image in the seller's order, photos before
+            // plans/maps (same rule as the admin Groups dashboard). Display only.
+            'cover_url'       => DB::table('property_media')->where('property_id', $p->id)
+                ->whereNotIn('media_type', ['video', 'virtual_tour'])
+                ->orderByRaw("case when media_type = 'photo' then 0 else 1 end")->orderBy('sequence')->value('url'),
         ];
 
         if ($detail) {

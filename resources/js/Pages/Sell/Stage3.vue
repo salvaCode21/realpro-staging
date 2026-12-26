@@ -63,21 +63,10 @@
         </div>
         <button type="button" class="btn-add" @click="form.documents.push({doc_type:'', file_url:'', uploading:false, error:''})">+ Add document</button>
 
-        <div class="section-label">MEDIA <span class="hint-sm">(images max 2MB, video max 50MB)</span></div>
-        <div v-for="(m, i) in form.media" :key="i" class="row-dyn">
-          <select v-model="m.media_type" class="input">
-            <option value="">Type</option>
-            <option v-for="t in ['photo','video','virtual_tour','map','floor_plan','building_plan','layout_plan']" :key="t" :value="t">{{ t }}</option>
-          </select>
-          <input v-if="m.media_type === 'virtual_tour'" v-model="m.url" class="input" placeholder="YouTube / video URL" />
-          <input v-else type="file" class="input file-input" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm"
-            @change="e => uploadMedia(i, e.target.files[0])" />
-          <span v-if="m.uploading" class="existing-file">uploading…</span>
-          <span v-else-if="m.url && m.media_type !== 'virtual_tour'" class="existing-file">file saved ✓</span>
-          <span v-if="m.error" class="upload-error">{{ m.error }}</span>
-          <button type="button" class="btn-del" @click="form.media.splice(i,1)"><i class="bi bi-x-lg"></i></button>
-        </div>
-        <button type="button" class="btn-add" @click="form.media.push({media_type:'', url:'', uploading:false, error:''})">+ Add media</button>
+        <div class="section-label">PHOTOS &amp; VIDEOS</div>
+        <!-- 26 Dec 2026 -- drag-and-drop uploader; same form.media shape ([{media_type,url}] in order)
+             and same per-file /sell/{id}/upload endpoint as before. -->
+        <MediaUploader v-model="form.media" :upload-url="`/sell/${property.id}/upload`" @busy="b => (mediaBusy = b)" />
 
         <!-- Owner's item 9(c), 23 Oct 2026: Payment Plan and its sub-fields are dropped
              entirely for the Lease variant. -->
@@ -93,8 +82,9 @@
         </template>
 
         <div class="btn-row">
-          <button class="btn-save" type="button" @click="save">Save</button>
-          <button class="btn-main" type="submit">Submit for WeGrowTogetherr Review →</button>
+          <span v-if="mediaBusy" class="upl-wait"><i class="bi bi-hourglass-split"></i> Waiting for uploads to finish…</span>
+          <button class="btn-save" type="button" :disabled="mediaBusy" @click="save">Save</button>
+          <button class="btn-main" type="submit" :disabled="mediaBusy">Submit for WeGrowTogetherr Review →</button>
         </div>
       </form>
     </div>
@@ -105,6 +95,7 @@
 import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import MediaUploader from '@/Components/Media/MediaUploader.vue'
 
 const props = defineProps({
   property: Object, neighbourhood: Array, ownershipChain: Array, documents: Array, media: Array, paymentPlan: Array,
@@ -128,7 +119,7 @@ const form = ref({
   neighbourhood: props.neighbourhood?.length ? [...props.neighbourhood] : [],
   ownership_chain: props.ownershipChain?.length ? [...props.ownershipChain] : [],
   documents: props.documents?.length ? props.documents.map(d => ({ ...d, uploading: false, error: '' })) : [],
-  media: props.media?.length ? props.media.map(m => ({ ...m, uploading: false, error: '' })) : [],
+  media: props.media?.length ? props.media.map(m => ({ media_type: m.media_type, url: m.url })) : [],
   payment_plan: props.paymentPlan?.length ? [...props.paymentPlan] : [],
 })
 
@@ -166,22 +157,10 @@ async function uploadDoc(i, file) {
   }
 }
 
-async function uploadMedia(i, file) {
-  if (!file) return
-  const m = form.value.media[i]
-  m.error = ''
-  m.uploading = true
-  try {
-    const kind = m.media_type === 'video' ? 'video' : 'image'
-    m.url = await uploadToServer(file, kind, 'media')
-  } catch (e) {
-    m.error = e.message
-  } finally {
-    m.uploading = false
-  }
-}
+const mediaBusy = ref(false)
 
 function submit() {
+  if (mediaBusy.value) return
   router.post(`/sell/${props.property.id}/stage3`, form.value)
 }
 
@@ -193,6 +172,7 @@ function save() {
 </script>
 
 <style scoped>
+.upl-wait { font-size: 13px; color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; margin-right: auto; }
 .screen { min-height:calc(100vh - 60px); padding:16px 20px 80px; }
 .hdr { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
 .back { font-size:13px; color:var(--subtle); cursor:pointer; }

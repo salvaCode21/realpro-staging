@@ -23,8 +23,28 @@
       <div class="section-label">DOCUMENTS ({{ documents.length }})</div>
       <div class="chips"><a v-for="d in documents" :key="d.id" :href="d.file_url" target="_blank" class="chip">{{ d.doc_type }}</a></div>
 
-      <div class="section-label">MEDIA ({{ media.length }})</div>
-      <div class="chips"><a v-for="m in media" :key="m.id" :href="m.url" target="_blank" class="chip">{{ m.media_type }}</a></div>
+      <!-- 26 Dec 2026 -- media viewer + manager (same upload limits and ordered-list save as Stage 3). -->
+      <div class="section-label media-hdr">
+        <span>PHOTOS &amp; VIDEOS ({{ media.length }})</span>
+        <button v-if="!editingMedia" class="btn-outline sm" @click="startMediaEdit"><i class="bi bi-pencil"></i> {{ media.length ? 'Edit photos & videos' : 'Add photos & videos' }}</button>
+      </div>
+      <div v-if="!editingMedia" class="media-view">
+        <div class="gal"><PropertyGallery :media="media" /></div>
+        <div class="media-facts">
+          <div v-for="f in mediaFacts" :key="f.label" class="mf"><i :class="['bi', f.icon]"></i><span class="mfv">{{ f.n }}</span><span class="mfl">{{ f.label }}</span></div>
+          <div class="mf-note">The first photo is the cover on listing cards and the property page.</div>
+        </div>
+      </div>
+      <div v-else class="media-edit">
+        <MediaUploader v-model="mediaDraft" :upload-url="`/admin/property-listings/${property.id}/media/upload`" @busy="b => (mediaUploading = b)" />
+        <div class="media-actions">
+          <span v-if="mediaErr" class="merr">{{ mediaErr }}</span>
+          <span v-else-if="mediaUploading" class="mwait"><i class="bi bi-hourglass-split"></i> Waiting for uploads to finish…</span>
+          <span class="grow"></span>
+          <button class="btn-ghost" :disabled="mediaSaving" @click="cancelMediaEdit">Cancel</button>
+          <button class="btn-primary-sm" :disabled="mediaSaving || mediaUploading" @click="saveMedia">{{ mediaSaving ? 'Saving…' : 'Save photos & videos' }}</button>
+        </div>
+      </div>
 
       <div class="section-label">OWNERSHIP CHAIN</div>
       <div v-for="o in ownershipChain" :key="o.id" class="chain-row">#{{ o.owner_sequence }} {{ o.owner_name }} — ₹{{ o.purchase_cost }}L ({{ o.purchase_date }})</div>
@@ -74,9 +94,12 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
+import PropertyGallery from '@/Components/Media/PropertyGallery.vue'
+import MediaUploader from '@/Components/Media/MediaUploader.vue'
+import { groupOf, GROUPS } from '@/Components/Media/media.js'
 
 const props = defineProps({
   property: Object, neighbourhood: Array, ownershipChain: Array, documents: Array, media: Array, paymentPlan: Array, queries: Array,
@@ -84,6 +107,34 @@ const props = defineProps({
 
 const queryForm = ref({ stage: 1, field_key: '', admin_query: '' })
 const ratingForm = ref({ admin_rating: props.property.admin_rating || '', admin_rating_notes: props.property.admin_rating_notes || '' })
+
+// ---- photos & videos
+const editingMedia = ref(false)
+const mediaDraft = ref([])
+const mediaUploading = ref(false)
+const mediaSaving = ref(false)
+const mediaErr = ref('')
+const mediaFacts = computed(() => GROUPS.map(g => ({ label: g.label, icon: g.icon, n: props.media.filter(m => groupOf(m) === g.key).length })))
+function startMediaEdit() { mediaDraft.value = props.media.map(m => ({ media_type: m.media_type, url: m.url })); mediaErr.value = ''; editingMedia.value = true }
+function cancelMediaEdit() {
+  const changed = JSON.stringify(mediaDraft.value) !== JSON.stringify(props.media.map(m => ({ media_type: m.media_type, url: m.url })))
+  if (changed && !confirm('Discard your changes to photos and videos?')) return
+  editingMedia.value = false
+}
+const xsrf = () => decodeURIComponent((document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/) || [])[1] || '')
+async function saveMedia() {
+  mediaSaving.value = true; mediaErr.value = ''
+  try {
+    const res = await fetch(`/admin/property-listings/${props.property.id}/media`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ media: mediaDraft.value }),
+    })
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok) { mediaErr.value = res.status === 419 ? 'Session expired. Reload the page.' : (json.message || 'Could not save.'); return }
+    router.reload({ only: ['media'], onSuccess: () => { editingMedia.value = false } })
+  } finally { mediaSaving.value = false }
+}
 
 function raiseQuery() {
   router.post(`/admin/property-listings/${props.property.id}/query`, queryForm.value, {
@@ -117,6 +168,24 @@ function reject() {
 .info-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:13px; color:var(--text-2); }
 .info-row:last-child { border-bottom:none; }
 .info-row span:first-child { color:var(--subtle); }
+.media-hdr { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.btn-outline.sm { padding:5px 12px; font-size:12px; letter-spacing:0; display:inline-flex; gap:6px; align-items:center; }
+.media-view { display:grid; grid-template-columns:minmax(0, 520px) 1fr; gap:16px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }
+@media (max-width: 900px) { .media-view { grid-template-columns:1fr; } }
+.media-facts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; align-content:start; }
+.mf { border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:grid; grid-template-columns:auto 1fr; column-gap:8px; align-items:center; }
+.mf .bi { grid-row:span 2; font-size:18px; color:var(--primary); }
+.mfv { font-size:20px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; }
+.mfl { font-size:12px; color:var(--text-2); }
+.mf-note { grid-column:1 / -1; font-size:12px; color:var(--text-2); }
+.media-edit { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; }
+.media-actions { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.media-actions .grow { flex:1; }
+.merr { color:var(--danger); font-size:13px; }
+.mwait { color:var(--text-2); font-size:13px; display:inline-flex; gap:6px; align-items:center; }
+.btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text-2); border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; }
+.btn-primary-sm { background:var(--primary); color:#fff; border:0; border-radius:8px; padding:8px 16px; font-size:13px; font-weight:700; cursor:pointer; }
+.btn-primary-sm:disabled, .btn-ghost:disabled { opacity:.5; cursor:not-allowed; }
 .chips { display:flex; gap:8px; flex-wrap:wrap; }
 .chip { font-size:13px; color:var(--primary-text); background:rgba(15,118,110,0.1); padding:4px 10px; border-radius:6px; text-decoration:none; text-transform:capitalize; }
 .chain-row { font-size:13px; color:var(--text-2); background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:6px; }

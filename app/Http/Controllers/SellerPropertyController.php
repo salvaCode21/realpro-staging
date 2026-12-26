@@ -25,7 +25,9 @@ class SellerPropertyController extends Controller
     // future real API would need. Stored to the local public disk since no cloud storage
     // exists anywhere else in this app. Limits match the spec's own commonfloor reference
     // (images <=2MB).
-    private function storeUploadedFile($file, string $subdir, string $kind, string $propertyId): string
+    // 26 Dec 2026 -- public static so the admin media manager stores files the same way
+    // (same limits, same allowed types, same seller-uploads/{id}/media path).
+    public static function storeUploadedFile($file, string $subdir, string $kind, string $propertyId): string
     {
         $limitsKb = ['image' => 2048, 'video' => 51200, 'document' => 10240];
         $allowedExt = [
