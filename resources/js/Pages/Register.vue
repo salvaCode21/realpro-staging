@@ -1,17 +1,15 @@
 <template>
-  <AuthShell :wide="step === 'role'">
+  <AuthShell>
     <div class="title">Create your<br><em>account</em></div>
     <div class="sub">
       <template v-if="step === 'details'">Join India's co-ownership platform</template>
       <template v-else-if="step === 'otp'">Verify your mobile number</template>
-      <template v-else-if="step === 'role'">How will you use WeGrowTogetherr?</template>
       <template v-else>Create a password to log in next time</template>
     </div>
 
     <div class="steps" aria-hidden="true">
       <span class="on"></span>
       <span :class="{ on: step !== 'details' }"></span>
-      <span :class="{ on: step === 'role' || step === 'password' }"></span>
       <span :class="{ on: step === 'password' }"></span>
     </div>
 
@@ -65,23 +63,10 @@
       </div>
     </form>
 
-    <!-- Step 3: role -->
-    <form v-else-if="step === 'role'" @submit.prevent="chooseRole">
-      <div class="info">Mobile <strong>+91 {{ maskPhone(form.phone) }}</strong> verified ✓</div>
-      <div class="field-wrap">
-        <span class="label">I am joining as</span>
-        <RolePicker v-model="form.role" :groups="roleGroups" />
-        <div v-if="errors.role" class="err">{{ errors.role }}</div>
-      </div>
-      <button type="submit" class="btn">CONTINUE →</button>
-    </form>
-
-    <!-- Step 4: password -->
+    <!-- Step 3: password (27 Dec 2026 -- no role step: every new account starts as a Buyer;
+         selling / leasing is added later from Dashboard > My roles) -->
     <form v-else @submit.prevent="complete">
-      <div class="info">
-        Joining as <strong>{{ roleLabel }}</strong>
-        <button type="button" class="link-btn" @click="step = 'role'">Change</button>
-      </div>
+      <div class="info">Mobile <strong>+91 {{ maskPhone(form.phone) }}</strong> verified ✓</div>
       <PasswordFields v-model:password="password" v-model:confirmation="passwordConfirmation" :error="errors.password" />
       <button type="submit" class="btn" :disabled="busy">{{ busy ? 'Creating account...' : 'CREATE ACCOUNT →' }}</button>
     </form>
@@ -96,20 +81,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import AuthShell from '@/Components/Auth/AuthShell.vue'
-import RolePicker from '@/Components/Auth/RolePicker.vue'
 import PasswordFields from '@/Components/Auth/PasswordFields.vue'
 import { maskPhone, postAsync, usePhoneOtp } from '@/composables/usePhoneOtp.js'
 
-const props = defineProps({
-  roleGroups: { type: Array, default: () => [] },
-})
-
-const step = ref('details') // details | otp | role | password
+const step = ref('details') // details | otp | password
 const busy = ref(false)
 const errors = ref({})
-const form = reactive({ name: '', phone: '', city: '', role: '' })
+const form = reactive({ name: '', phone: '', city: '' })
 const otp = ref('')
 const password = ref('')
 const passwordConfirmation = ref('')
@@ -145,32 +125,11 @@ function sendOtp() {
 
 const verifyOtp = () => run(async () => {
   await otpFlow.verify(otp.value)
-  step.value = 'role'
+  step.value = 'password'
 }, 'otp')
 
-const roleLabel = computed(() => {
-  for (const g of props.roleGroups) {
-    if (g.roles && g.roles[form.role]) return g.roles[form.role].label || form.role
-  }
-  return form.role
-})
-
-function chooseRole() {
-  errors.value = {}
-  if (!form.role) {
-    errors.value = { role: 'Please choose how you will use WeGrowTogetherr.' }
-    return
-  }
-  step.value = 'password'
-}
-
 const complete = () => run(async () => {
-  try {
-    await postAsync('/register/complete', { role: form.role, password: password.value, password_confirmation: passwordConfirmation.value })
-  } catch (err) {
-    if (err && err.role) step.value = 'role'
-    throw err
-  }
+  await postAsync('/register/complete', { password: password.value, password_confirmation: passwordConfirmation.value })
 }, 'password')
 
 function restart() {

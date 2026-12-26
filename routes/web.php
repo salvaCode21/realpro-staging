@@ -153,7 +153,6 @@ Route::get('/create-your-growth-story', [\App\Http\Controllers\LandingController
 // ── VOTER ─────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
     Route::get('/onboarding/role', [RoleController::class, 'show'])->name('onboarding.role');
-    Route::post('/onboarding/role', [RoleController::class, 'store'])->name('onboarding.role.store');
     Route::get('/profile-setup', fn() => Inertia::render('ProfileSetup'))->name('profile.setup');
     Route::post('/profile-setup', [ProfileController::class, 'store'])->name('profile.setup.store');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

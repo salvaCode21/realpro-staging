@@ -5,30 +5,26 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Inertia\Inertia;
 
-/** One-time role pick for accounts created before roles existed. New sign-ups choose it at step 1. */
+/**
+ * 27 Dec 2026 -- the role picker is gone (owner: "on onboarding user should be buyer directly").
+ * Any account that still has no role (created before roles existed) simply becomes a Buyer.
+ * The old /onboarding/role address is kept so bookmarks/redirects still land somewhere sensible.
+ */
 class RoleController extends Controller
 {
-    public function show(Request $request)
+    /** Give a role-less (non-admin) account the default Buyer role. */
+    public static function ensureDefault($user): void
     {
-        if ($request->user()->role) {
-            return redirect()->route('dashboard');
+        if ($user && !$user->role && !$user->is_admin) {
+            DB::table('users')->where('id', $user->id)->whereNull('role')->update(['role' => 'buyer', 'updated_at' => now()]);
+            $user->role = 'buyer';
         }
-
-        return Inertia::render('Onboarding/Role', ['roleGroups' => config('roles.groups')]);
     }
 
-    public function store(Request $request)
+    public function show(Request $request)
     {
-        $data = $request->validate([
-            'role' => ['required', Rule::in(RegisterController::roleKeys())],
-        ], ['role.required' => 'Please choose a role.']);
-
-        DB::table('users')->where('id', $request->user()->id)->update([
-            'role' => $data['role'], 'updated_at' => now(),
-        ]);
+        self::ensureDefault($request->user());
 
         return $request->user()->city
             ? redirect()->route('dashboard')

@@ -21,7 +21,7 @@ defineProps({
 })
 </script>
 
-<!-- Not scoped on purpose: shared by Register / Login / ForgotPassword / Onboarding/Role.
+<!-- Not scoped on purpose: shared by Register / Login / ForgotPassword.
      Everything is namespaced under .auth so it can't leak into other pages. -->
 <style>
 .auth {

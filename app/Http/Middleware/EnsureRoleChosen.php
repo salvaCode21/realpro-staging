@@ -2,25 +2,19 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\Auth\RoleController;
 use Closure;
 use Illuminate\Http\Request;
 
 /**
- * Onboarding v2 (15 Dec 2026): every logged-in user must have a main role (users.role).
- * Accounts from before roles existed are sent to the one-time role picker on their next page
- * view. Admins are exempt. Only page views (GET) are redirected, never form posts.
+ * Every logged-in (non-admin) user has a main role (users.role). Since 27 Dec 2026 there is no
+ * role picker any more: an account from before roles existed is quietly given the Buyer role.
  */
 class EnsureRoleChosen
 {
     public function handle(Request $request, Closure $next)
     {
-        $user = $request->user();
-
-        if ($user && !$user->role && !$user->is_admin
-            && $request->isMethod('GET')
-            && !$request->routeIs('onboarding.role', 'onboarding.role.store', 'logout')) {
-            return redirect()->route('onboarding.role');
-        }
+        RoleController::ensureDefault($request->user());
 
         return $next($request);
     }

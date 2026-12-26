@@ -236,7 +236,8 @@ class MemberAreaController extends Controller
             'sellerCards'    => $dash->sellerCards($user),
             'providerStatus' => $dash->providerStatus($user),
             'adminPanel'     => $dash->adminPanel($user),
-            'listings'       => DB::table('properties')->where('seller_user_id', $user->id)->count(),
+            'listings'       => DB::table('properties')->where('seller_user_id', $user->id)->where('listing_intent', '!=', 'lease')->count(),
+            'leaseListings'  => DB::table('properties')->where('seller_user_id', $user->id)->where('listing_intent', 'lease')->count(),
             'tracker'        => $this->tracker($user),
         ]);
     }

@@ -39,9 +39,33 @@
           <div class="links"><Link href="/sell" class="ui-btn ui-btn-ghost ui-btn-sm">My listings</Link></div>
         </template>
         <template v-else>
-          <p class="c-text">You haven't listed a property. List one to find co-buyers for it.</p>
-          <div class="links"><Link href="/sell/new" class="ui-btn ui-btn-ghost ui-btn-sm">List a property</Link></div>
+          <div class="become">
+            <div>
+              <div class="b-title">Become a seller</div>
+              <p class="c-text">Own a property? List it for sale and we'll find a group of co-buyers for it. Your listing is reviewed by our team before it goes live.</p>
+            </div>
+            <Link href="/sell/new" class="ui-btn ui-btn-primary ui-btn-sm"><i class="bi bi-plus-lg"></i> List a property to sell</Link>
+          </div>
         </template>
+      </section>
+
+      <!-- Leaser (27 Dec 2026) -- same listing form, 'lease' intent (/lease/new) -->
+      <section class="card">
+        <div class="c-head"><i class="bi bi-key"></i> Leaser</div>
+        <template v-if="leaseListings">
+          <p class="c-text">{{ leaseListings }} {{ leaseListings === 1 ? 'property' : 'properties' }} listed for lease.</p>
+          <div class="links">
+            <Link href="/sell" class="ui-btn ui-btn-ghost ui-btn-sm">My listings</Link>
+            <Link href="/lease/new" class="ui-btn ui-btn-ghost ui-btn-sm">List another for lease</Link>
+          </div>
+        </template>
+        <div v-else class="become">
+          <div>
+            <div class="b-title">Become a leaser</div>
+            <p class="c-text">Have a property to rent out? List it for lease and reach tenants and investor groups. Your listing is reviewed by our team before it goes live.</p>
+          </div>
+          <Link href="/lease/new" class="ui-btn ui-btn-primary ui-btn-sm"><i class="bi bi-plus-lg"></i> List a property for lease</Link>
+        </div>
       </section>
 
       <!-- Providers -->
@@ -102,6 +126,7 @@ const props = defineProps({
   providerStatus: { type: Array, default: () => [] },
   adminPanel: Object,
   listings: { type: Number, default: 0 },
+  leaseListings: { type: Number, default: 0 },
   tracker: Array,
 })
 
@@ -123,6 +148,7 @@ const adminQueues = computed(() => {
 function roleIcon(r) {
   if (r === 'Admin') return 'bi-shield-lock'
   if (r === 'Seller') return 'bi-house-up'
+  if (r === 'Leaser') return 'bi-key'
   if (r === 'Buyer') return 'bi-house-heart'
   return 'bi-briefcase'
 }
@@ -156,5 +182,9 @@ function typeName(t) {
 .q.hot { border-left: 3px solid #d97706; }
 .q-num { font-size: 20px; font-weight: 700; color: var(--text); }
 .q-lbl { font-size: 12px; color: var(--text-2); }
+.become { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; padding: 12px 14px; border: 1px dashed var(--primary); border-radius: 12px; background: rgba(15,118,110,.04); }
+.become > div { flex: 1 1 280px; }
+.become .c-text { margin: 2px 0 0; }
+.b-title { font-weight: 700; color: var(--text); font-size: 14px; }
 @media (max-width: 700px) { .q-grid { grid-template-columns: repeat(2, 1fr); } }
 </style>

@@ -541,8 +541,10 @@ class DashboardController extends Controller
         ];
         $roles = [];
         if ($user->role) $roles[] = $roleNames[$user->role] ?? ucwords(str_replace('-', ' ', $user->role));
-        if (DB::table('properties')->where('seller_user_id', $user->id)->exists()
+        // 27 Dec 2026 -- lease listings show as "Leaser"; every other listing intent as "Seller".
+        if (DB::table('properties')->where('seller_user_id', $user->id)->where('listing_intent', '!=', 'lease')->exists()
             || DB::table('groups')->where('seller_user_id', $user->id)->exists()) $roles[] = 'Seller';
+        if (DB::table('properties')->where('seller_user_id', $user->id)->where('listing_intent', 'lease')->exists()) $roles[] = 'Leaser';
         if ($user->is_admin) $roles[] = 'Admin';
         DB::table('resource_providers')->where('user_id', $user->id)->where('status', 'approved')
             ->pluck('provider_type')

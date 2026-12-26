@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 
@@ -19,26 +18,23 @@ use Inertia\Inertia;
  *   1. details   -- name, mobile, city                POST /register/otp
  *   2. verify    -- OTP to that mobile                POST /register/verify (server provider)
  *                                                     POST /auth/firebase   (firebase provider)
- *   3. role      -- "I am joining as" (browser-only step; sent with step 4)
- *   4. password  -- create password, account is made  POST /register/complete (password + role)
+ *   3. password  -- create password, account is made  POST /register/complete
+ *
+ * 27 Dec 2026 -- the "I am joining as" role step was removed (owner): every new account is a
+ * Buyer; becoming a seller / leaser happens later from Dashboard > My roles.
  *
  * No user row is created until step 3, i.e. never for an unverified number. An existing
- * pre-password user (OTP-only era) who signs up again keeps their account and data; they just
- * gain a password and a role.
+ * pre-password user (OTP-only era) who signs up again keeps their account, data and role
+ * (Buyer if they had none); they just gain a password.
  */
 class RegisterController extends Controller
 {
     use RedirectsAfterLogin;
 
-    public static function roleKeys(): array
-    {
-        return collect(config('roles.groups'))->flatMap(fn ($g) => array_keys($g['roles']))->all();
-    }
 
     public function show()
     {
         return Inertia::render('Register', [
-            'roleGroups' => config('roles.groups'),
             'otpProvider' => PhoneVerification::provider(),
         ]);
     }
@@ -88,11 +84,7 @@ class RegisterController extends Controller
     public function complete(Request $request, PhoneVerification $verification, SmsOtpSender $sms)
     {
         $request->validate([
-            'role'     => ['required', Rule::in(self::roleKeys())],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
-        ], [
-            'role.required' => 'Please choose how you will use WeGrowTogetherr.',
-            'role.in'       => 'Please choose how you will use WeGrowTogetherr.',
         ]);
 
         $details = session('register.details');
@@ -109,7 +101,9 @@ class RegisterController extends Controller
         $values = [
             'name'              => $details['name'],
             'city'              => $details['city'],
-            'role'              => $request->role,
+            // 27 Dec 2026 -- owner: no role choice at sign-up; everyone starts as a Buyer.
+            // Selling / leasing is added from Dashboard > My roles (by listing a property).
+            'role'              => ($existing->role ?? null) ?: 'buyer',
             'password'          => Hash::make($request->password),
             'phone_verified_at' => now(),
             'otp'               => null,

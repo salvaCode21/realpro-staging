@@ -46,10 +46,8 @@ trait RedirectsAfterLogin
             session()->forget('pending_guest_property_id');
         }
 
-        // Existing users from before roles existed pick one now (admins are exempt).
-        if (!$row->role && !$row->is_admin) {
-            return redirect()->route('onboarding.role');
-        }
+        // Existing users from before roles existed become Buyers (no role picker since 27 Dec 2026).
+        \App\Http\Controllers\Auth\RoleController::ensureDefault($row);
 
         if (!$row->city) {
             return redirect()->route('profile.setup');
