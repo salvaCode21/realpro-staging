@@ -15,7 +15,13 @@
               <SaveButton class="heart-save" :property-id="property.id" :saved="!!property.is_saved" />
               <span v-if="property.property_sub_type" class="photo-caption">{{ property.property_sub_type }}<span v-if="property.area_sqft"> / {{ property.area_sqft }} sq.ft</span></span>
             </template>
+            <template #empty>
+              <button v-if="property.can_manage_media" type="button" class="add-media" @click="openMediaManager"><i class="bi bi-cloud-arrow-up"></i> Add photos &amp; videos</button>
+              <a v-else-if="property.is_owner" :href="`/sell/${property.id}/stage3`" class="add-media"><i class="bi bi-cloud-arrow-up"></i> Add photos &amp; videos</a>
+            </template>
             <template #actions>
+              <button v-if="property.can_manage_media && property.media.length" type="button" class="chip-manage" @click="openMediaManager"><i class="bi bi-pencil-square"></i> Manage photos &amp; videos</button>
+              <a v-else-if="property.is_owner && property.media.length" :href="`/sell/${property.id}/stage3`" class="chip-manage"><i class="bi bi-pencil-square"></i> Edit photos &amp; videos</a>
               <button type="button" class="chip-visit" @click="showVisitForm = true"><i class="bi bi-calendar-event"></i> Plan a Visit</button>
             </template>
           </PropertyGallery>
@@ -52,7 +58,7 @@
           <div class="title-row">
             <div class="title">{{ property.property_sub_type || property.property_type }} — {{ property.bhk_type }}</div>
             <div class="icon-row">
-              <span>Share ↗</span>
+              <button type="button" class="link-btn" @click="share"><i class="bi bi-share"></i> Share</button>
               <span><i class="bi bi-cart-plus"></i> Add to cart</span>
               <SaveButton variant="label" :property-id="property.id" :saved="!!property.is_saved" />
             </div>
@@ -93,10 +99,23 @@
         </div>
       </div>
 
-      <!-- Tab bar -->
-      <div class="tab-bar">
-        <button v-for="t in tabs" :key="t.key" :class="['tab-btn', { active: tab === t.key }]" @click="pickTab(t.key)">{{ t.label }}</button>
+      <!-- Key figures (all from the same server data shown elsewhere on this page) -->
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="kpi-top"><span class="kpi-lbl">Stake sold</span><span class="kpi-val">{{ pctText(property.total_bid_pct) }}</span></div>
+          <div class="meter"><span :style="{ width: barW(property.total_bid_pct) }"></span></div>
+        </div>
+        <div class="kpi"><span class="kpi-lbl">Group members</span><span class="kpi-val"><i class="bi bi-people"></i> {{ property.member_count || 0 }}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Gross yield</span><span class="kpi-val">{{ property.gross_yield_pct ? property.gross_yield_pct + '%' : '—' }}</span></div>
+        <div class="kpi"><span class="kpi-lbl">One chip</span><span class="kpi-val">{{ property.financials.single_chip_value ? '₹' + fmtInr(property.financials.single_chip_value) : '—' }}</span></div>
       </div>
+
+      <!-- Tab bar -->
+      <div class="tab-bar" role="tablist">
+        <button v-for="t in tabs" :key="t.key" role="tab" :aria-selected="tab === t.key" :class="['tab-btn', { active: tab === t.key }]" @click="pickTab(t.key)"><i :class="['bi', t.icon]"></i> {{ t.label }}</button>
+      </div>
+      <Transition name="fade" mode="out-in">
+      <div :key="tab">
 
       <!-- SUMMARY -->
       <div v-if="tab === 'summary'" class="panel">
@@ -112,7 +131,11 @@
             <div class="disclaimer">Disclaimer: lease details per Agreement; no guarantee by WeGrowTogetherr.</div>
           </div>
           <div class="box">
-            <div class="map-box">[EMBEDDED MAP]</div>
+            <div class="map-box">
+              <iframe v-if="mapQuery" :src="`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=14&output=embed`" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map"></iframe>
+              <span v-else>Location not provided</span>
+            </div>
+            <a v-if="mapQuery" :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`" target="_blank" rel="noopener" class="small-link"><i class="bi bi-box-arrow-up-right"></i> Open in Google Maps</a>
             <div class="lines">
               <template v-if="property.distance_from_main_road_km"><i class="bi bi-geo-alt"></i> {{ property.distance_from_main_road_km }}km from main road ({{ property.on_road }})<br></template>
               <template v-if="property.admin_rating"><span class="stars"><i v-for="n in 5" :key="n" :class="['bi', n <= Math.round(property.admin_rating) ? 'bi-star-fill' : 'bi-star']"></i></span> Ratings<br></template>
@@ -143,16 +166,31 @@
               <div class="pm-text">From repairs and maintenance to communicating with tenants, our preferred property management teams protect your assets.</div>
             </div>
           </div>
-          <div class="chip-row">
-            <span class="chip">% Sold Out {{ property.buy_process.sold_out_pct }}%</span>
-            <span class="chip">Proposals Received {{ property.buy_process.proposals_pct }}%</span>
-            <span class="chip">Reserve List {{ property.buy_process.reserve_pct }}%</span>
+          <div class="bp-meters">
+            <div v-for="m in bpMeters" :key="m.label" class="bp-m">
+              <div class="bp-top"><span>{{ m.label }}</span><strong>{{ pctText(m.v) }}</strong></div>
+              <div :class="['meter', m.cls]"><span :style="{ width: barW(m.v) }"></span></div>
+            </div>
           </div>
         </div>
       </div>
 
       <!-- FINANCIALS -->
       <div v-if="tab === 'financials'" class="panel">
+        <div v-if="calcReady" class="box calc">
+          <div class="calc-head">
+            <div><div class="box-label">WHAT IF I BUY…</div><div class="muted sm">Move the slider to see your share of this property's figures.</div></div>
+            <div class="calc-pct"><input v-model.number="calcPct" type="number" min="0.5" max="100" step="0.5" class="input pct-in" aria-label="Stake percent" /> %</div>
+          </div>
+          <input v-model.number="calcPct" type="range" min="0.5" :max="calcMax" step="0.5" class="slider live" aria-label="Stake percent slider" />
+          <div class="calc-grid">
+            <div><span class="kpi-lbl">You invest</span><span class="kpi-val">₹{{ fmtInr(calc.invest) }}</span></div>
+            <div><span class="kpi-lbl">Monthly net cashflow</span><span :class="['kpi-val', { neg: calc.monthly < 0 }]">₹{{ fmtInr(calc.monthly) }}</span></div>
+            <div><span class="kpi-lbl">Appreciation gain (yr 5)</span><span class="kpi-val">₹{{ fmtInr(calc.gain5) }}</span></div>
+            <div><span class="kpi-lbl">Cum. net cashflow (20yr)</span><span :class="['kpi-val', { neg: calc.cum20 < 0 }]">₹{{ fmtInr(calc.cum20) }}</span></div>
+          </div>
+          <button class="btn-primary" @click="investWithCalc"><i class="bi bi-coin"></i> Express interest for {{ calcPct }}%</button>
+        </div>
         <div class="box">
           <div class="stat-grid">
             <div class="stat-box">
@@ -216,7 +254,10 @@
         </div>
         <div class="box">
           <a href="#" class="grid-link" @click.prevent>PROPERTY AMENITIES</a>
-          <div class="lines">{{ property.amenities.length ? property.amenities.join(' · ') : 'None listed' }}</div>
+          <div v-if="property.amenities.length" class="amen">
+            <span v-for="a in property.amenities" :key="a" class="amen-chip"><i class="bi bi-check2-circle"></i> {{ a }}</span>
+          </div>
+          <div v-else class="lines">None listed</div>
         </div>
         <div class="box">
           <a href="#" class="grid-link" @click.prevent>WRITE THE DETAILS OF SUPERIORITY OF THE PROPERTY</a>
@@ -281,10 +322,11 @@
         </div>
 
         <div class="box">
-          <div class="chip-row">
-            <span class="chip">% Sold Out {{ property.buy_process.sold_out_pct }}%</span>
-            <span class="chip">Proposals Received {{ property.buy_process.proposals_pct }}%</span>
-            <span class="chip">Reserve List {{ property.buy_process.reserve_pct }}%</span>
+          <div class="bp-meters">
+            <div v-for="m in bpMeters" :key="m.label" class="bp-m">
+              <div class="bp-top"><span>{{ m.label }}</span><strong>{{ pctText(m.v) }}</strong></div>
+              <div :class="['meter', m.cls]"><span :style="{ width: barW(m.v) }"></span></div>
+            </div>
           </div>
           <div class="lines">
             &gt; {{ property.buy_process.total_members }} Group members &nbsp;&nbsp; &gt; {{ property.buy_process.total_committed_pct }}% of total share interest committed<br>
@@ -307,7 +349,11 @@
       <div v-if="tab === 'neighbourhood'" class="panel">
         <div class="box">
           <div class="nb-grid">
-            <div class="map-box">[EMBEDDED MAP]</div>
+            <div class="map-box">
+              <iframe v-if="mapQuery" :src="`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=14&output=embed`" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map"></iframe>
+              <span v-else>Location not provided</span>
+            </div>
+            <a v-if="mapQuery" :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`" target="_blank" rel="noopener" class="small-link"><i class="bi bi-box-arrow-up-right"></i> Open in Google Maps</a>
             <div class="lines" v-if="property.neighbourhood.length">
               <div v-for="n in property.neighbourhood" :key="n.id" class="nb-row">{{ n.category }}: {{ n.name }} — {{ n.distance_km }}km / {{ n.time_minutes }}min</div>
             </div>
@@ -359,33 +405,70 @@
           </div>
         </template>
       </div>
+      </div>
+      </Transition>
+
+      <!-- Phone: quick actions always in reach -->
+      <div class="mobile-bar">
+        <button class="btn-ghost" @click="showVisitForm = true; scrollTop()"><i class="bi bi-calendar-event"></i> Visit</button>
+        <button class="btn-primary" @click="pickTab('buy'); showInterestForm = true"><i class="bi bi-coin"></i> Buy Chips</button>
+      </div>
+
+      <!-- Media manager (staff with listing access) -- same endpoints/limits as the admin listing page -->
+      <Teleport to="body">
+        <div v-if="mediaOpen" class="mm-back" @click.self="closeMediaManager">
+          <div class="mm" role="dialog" aria-modal="true" aria-label="Photos and videos">
+            <div class="mm-head">
+              <div><div class="mm-title">Photos &amp; videos</div><div class="mm-sub">Drag to reorder. The first photo is the cover everywhere.</div></div>
+              <button class="mm-x" aria-label="Close" @click="closeMediaManager"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="mm-body">
+              <MediaUploader v-model="mediaDraft" :upload-url="`/admin/property-listings/${property.id}/media/upload`" @busy="b => (mediaUploading = b)" />
+            </div>
+            <div class="mm-foot">
+              <span v-if="mediaErr" class="form-error">{{ mediaErr }}</span>
+              <span v-else-if="mediaUploading" class="muted">Waiting for uploads to finish…</span>
+              <span class="grow"></span>
+              <button class="btn-ghost" @click="closeMediaManager">Cancel</button>
+              <button class="btn-primary" :disabled="mediaSaving || mediaUploading" @click="saveMedia">{{ mediaSaving ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
+        </div>
+      </Teleport>
+      <div v-if="toast" class="toast">{{ toast }}</div>
 
     </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import SaveButton from '@/Components/SaveButton.vue'
 import PropertyGallery from '@/Components/Media/PropertyGallery.vue'
+import MediaUploader from '@/Components/Media/MediaUploader.vue'
 
 const props = defineProps({ property: Object })
 const page = usePage()
 
 const TABS = [
-  { key: 'summary', label: 'Summary' },
-  { key: 'financials', label: 'Financials' },
-  { key: 'analysis', label: 'Analysis' },
-  { key: 'buy', label: 'Buy Process' },
-  { key: 'neighbourhood', label: 'Neighbourhood' },
-  { key: 'loans', label: 'Loans' },
-  { key: 'similar', label: 'Similar Listings' },
+  { key: 'summary', label: 'Summary', icon: 'bi-grid-1x2' },
+  { key: 'financials', label: 'Financials', icon: 'bi-graph-up-arrow' },
+  { key: 'analysis', label: 'Analysis', icon: 'bi-clipboard-data' },
+  { key: 'buy', label: 'Buy Process', icon: 'bi-bag-check' },
+  { key: 'neighbourhood', label: 'Neighbourhood', icon: 'bi-geo-alt' },
+  { key: 'loans', label: 'Loans', icon: 'bi-bank' },
+  { key: 'similar', label: 'Similar Listings', icon: 'bi-collection' },
 ]
 const tabs = TABS
-const tab = ref('summary')
-function pickTab(key) { tab.value = key }
+// The open tab is kept in the address (#financials) so it survives refresh and can be shared.
+const hashTab = typeof window !== 'undefined' ? window.location.hash.slice(1) : ''
+const tab = ref(TABS.some(t => t.key === hashTab) ? hashTab : 'summary')
+function pickTab(key) {
+  tab.value = key
+  if (typeof window !== 'undefined') history.replaceState(history.state, '', '#' + key)
+}
 
 // Want to Invest -- real property_interests flow (PropertyInterestController::store)
 const showInterestForm = ref(false)
@@ -435,6 +518,99 @@ const sliderRows = computed(() => {
     { label: 'Closing Costs', value: f.closing_costs_investor, pct: Math.round(f.closing_costs_investor / max * 100) },
   ]
 })
+
+// Display helpers for the key figures / buy-process meters (bars capped at 100%).
+const pctText = v => (v === null || v === undefined || v === '') ? '0%' : `${Number(v)}%`
+const barW = v => `${Math.max(0, Math.min(100, Number(v) || 0))}%`
+const bpMeters = computed(() => [
+  { label: 'Sold out', v: props.property.buy_process.sold_out_pct, cls: 'ok' },
+  { label: 'Proposals received', v: props.property.buy_process.proposals_pct, cls: 'info' },
+  { label: 'Reserve list', v: props.property.buy_process.reserve_pct, cls: 'warn' },
+])
+
+// "What if I buy X%" -- the server's financials are one chip's share of the property; every
+// figure in that model scales linearly with the share, so this only rescales them.
+const priceInr = computed(() => Number(props.property.financials.property_price_inr) || 0)  // same price the server model uses
+const calcReady = computed(() => priceInr.value > 0 && Number(props.property.financials.immediate_investment) > 0)
+const calcMax = computed(() => {
+  const left = 100 - (Number(props.property.total_bid_pct) || 0)
+  return left >= 1 ? Math.floor(left * 2) / 2 : 100
+})
+const calcPct = ref(props.property.existing_interest?.requested_stake_pct ? Number(props.property.existing_interest.requested_stake_pct) : 5)
+const calc = computed(() => {
+  const f = props.property.financials
+  const pct = Math.max(0, Number(calcPct.value) || 0)
+  const k = (priceInr.value * pct / 100) / Number(f.immediate_investment)
+  return {
+    invest: f.immediate_investment * k,
+    monthly: f.monthly_net_cashflow * k,
+    gain5: (f.projection?.[5]?.appreciation_gain || 0) * k,
+    cum20: f.cum_net_cashflow_20yr * k,
+  }
+})
+function investWithCalc() {
+  if (props.property.existing_interest?.status !== 'approved') interestPct.value = calcPct.value
+  pickTab('buy')
+  showInterestForm.value = true
+}
+
+// Map -- address search on Google Maps (no coordinates are stored for listings).
+const mapQuery = computed(() => [props.property.property_address, props.property.city].filter(Boolean).join(', '))
+
+// Share -- the phone's share sheet when available, otherwise copy the link.
+const toast = ref('')
+let toastT
+function flashToast(m) { toast.value = m; clearTimeout(toastT); toastT = setTimeout(() => (toast.value = ''), 2200) }
+async function share() {
+  const url = window.location.href.split('#')[0]
+  const title = `${props.property.property_sub_type || props.property.property_type} — ₹${props.property.expected_price_lacs}L, ${props.property.city}`
+  try {
+    if (navigator.share) { await navigator.share({ title, url }); return }
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(url) } else { copyFallback(url) }
+    flashToast('Link copied')
+  } catch (e) {
+    if (e?.name === 'AbortError') return
+    try { copyFallback(url); flashToast('Link copied') } catch { flashToast('Could not share — copy the address bar link') }
+  }
+}
+function copyFallback(text) {
+  const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0'
+  document.body.appendChild(t); t.select()
+  const ok = document.execCommand('copy'); t.remove()
+  if (!ok) throw new Error('copy failed')
+}
+function scrollTop() { window.scrollTo({ top: 0, behavior: 'smooth' }) }
+
+// Media manager -- staff only; same save as Admin/PropertyListingDetail (replace ordered list).
+const mediaOpen = ref(false)
+const mediaDraft = ref([])
+const mediaUploading = ref(false)
+const mediaSaving = ref(false)
+const mediaErr = ref('')
+const asList = list => (list || []).map(m => ({ media_type: m.media_type, url: m.url }))
+function openMediaManager() { mediaDraft.value = asList(props.property.media); mediaErr.value = ''; mediaOpen.value = true }
+function closeMediaManager() {
+  if (mediaSaving.value) return
+  if (JSON.stringify(mediaDraft.value) !== JSON.stringify(asList(props.property.media)) && !confirm('Discard your changes to photos & videos?')) return
+  mediaOpen.value = false
+}
+const xsrf = () => decodeURIComponent((document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/) || [])[1] || '')
+async function saveMedia() {
+  mediaSaving.value = true; mediaErr.value = ''
+  try {
+    const res = await fetch(`/admin/property-listings/${props.property.id}/media`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ media: mediaDraft.value }),
+    })
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.message || `Save failed (${res.status})`) }
+    router.reload({ only: ['property'], onSuccess: () => { mediaOpen.value = false; flashToast('Photos & videos saved') } })
+  } catch (e) { mediaErr.value = e.message } finally { mediaSaving.value = false }
+}
+const onKey = e => { if (e.key === 'Escape' && mediaOpen.value) closeMediaManager() }
+const onHash = () => { const k = window.location.hash.slice(1); if (TABS.some(t => t.key === k)) tab.value = k }
+onMounted(() => { window.addEventListener('keydown', onKey); window.addEventListener('hashchange', onHash) })
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onHash); clearTimeout(toastT) })
 
 // Similar Listings paging -- 3 at a time, client-side (small result set, already capped server-side)
 const similarPage = ref(0)
@@ -502,7 +678,10 @@ function fmtLacs(n) {
 .grid-link { display:block; color:var(--primary-text); font-size:12px; font-weight:700; letter-spacing:.05em; text-decoration:underline; margin-bottom:2px; cursor:pointer; }
 .lbl { color:var(--muted); font-size:12px; }
 
-.tab-bar { display:flex; gap:5px; overflow-x:auto; margin:12px 0; padding-bottom:3px; }
+.tab-bar { display:flex; gap:5px; overflow-x:auto; margin:12px 0; padding:6px 0 5px; position:sticky; top:var(--header-h, 60px); z-index:5; background:var(--bg); scrollbar-width:none; }
+.tab-bar::-webkit-scrollbar { display:none; }
+.tab-btn .bi { margin-right:3px; }
+.tab-btn:hover:not(.active) { border-color:var(--primary); color:var(--primary-text); }
 .tab-btn { white-space:nowrap; font-size:12px; font-weight:700; padding:6px 12px; border-radius:7px; cursor:pointer; border:1px solid var(--border); background:var(--surface); color:var(--text-2); }
 .tab-btn.active { border-color:var(--primary); background:rgba(15,118,110,0.1); color:var(--primary-text); }
 
@@ -514,9 +693,10 @@ function fmtLacs(n) {
 .lines.muted { color:var(--muted); }
 .sub-lines { font-size:12px; color:var(--muted); margin-top:6px; }
 .disclaimer { font-size:12px; color:var(--danger); margin-top:5px; line-height:1.4; }
-.map-box { height:78px; background:var(--bg); border:1px solid var(--border); border-radius:7px; margin-bottom:7px; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--subtle); }
+.map-box { height:150px; overflow:hidden; background:var(--bg); border:1px solid var(--border); border-radius:7px; margin-bottom:7px; display:flex; align-items:center; justify-content:center; font-size:12px; color:var(--subtle); }
 
 .summary-grid { display:grid; grid-template-columns:1fr 1.1fr 0.9fr; gap:10px; }
+@media (max-width: 760px) { .summary-grid { grid-template-columns:1fr; } }
 .kv-list .kv { display:flex; justify-content:space-between; font-size:12px; color:var(--text-2); padding:2px 0; }
 .kv-list .kv.total { border-top:1px solid var(--border); margin-top:4px; padding-top:5px; font-weight:700; color:var(--primary-text); }
 .kv .neg { color:var(--danger); }
@@ -586,4 +766,67 @@ function fmtLacs(n) {
 .btn-primary:disabled { opacity:.5; cursor:default; }
 .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text-2); border-radius:7px; padding:8px 12px; font-size:12px; cursor:pointer; }
 .btn-outline { background:transparent; border:1px solid var(--primary); color:var(--primary-text); border-radius:7px; padding:8px 12px; font-size:12px; font-weight:700; cursor:pointer; }
+
+/* 26 Dec 2026 -- interactive detail page */
+.map-box iframe { width:100%; height:100%; border:0; }
+.link-btn { background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; }
+.link-btn:hover { color:var(--primary-text); }
+.add-media { margin-top:8px; display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; padding:8px 14px; border-radius:8px; border:0; background:var(--primary); color:#fff; cursor:pointer; text-decoration:none; position:relative; z-index:3; }
+.add-media:hover { filter:brightness(1.08); }
+.chip-manage { flex-basis:100%; justify-content:center; display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; padding:7px 12px; border-radius:8px; border:1px dashed var(--primary); background:transparent; color:var(--primary-text); cursor:pointer; text-decoration:none; }
+.chip-manage:hover { background:rgba(15,118,110,0.08); }
+
+.kpi-strip { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin:10px 0 2px; }
+@media (max-width: 760px) { .kpi-strip { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:9px 11px; display:flex; flex-direction:column; gap:4px; transition:transform .15s, box-shadow .15s; }
+.kpi:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(15,23,42,.06); }
+.kpi-top { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+.kpi-lbl { font-size:11px; font-weight:700; color:var(--subtle); text-transform:uppercase; letter-spacing:.03em; }
+.kpi-val { font-size:16px; font-weight:800; color:var(--text); }
+.kpi-val.neg { color:#b91c1c; }
+.meter { height:7px; border-radius:99px; background:var(--bg); border:1px solid var(--border); overflow:hidden; }
+.meter > span { display:block; height:100%; border-radius:99px; background:var(--primary); animation:grow .7s ease-out; }
+.meter.info > span { background:#2563eb; }
+.meter.warn > span { background:#d97706; }
+@keyframes grow { from { width:0 !important; } }
+.bp-meters { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin:9px 0; }
+@media (max-width: 600px) { .bp-meters { grid-template-columns:1fr; } }
+.bp-top { display:flex; justify-content:space-between; font-size:12px; color:var(--text-2); margin-bottom:4px; }
+
+.fade-enter-active, .fade-leave-active { transition:opacity .15s, transform .15s; }
+.fade-enter-from { opacity:0; transform:translateY(4px); }
+.fade-leave-to { opacity:0; }
+
+.amen { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.amen-chip { font-size:12px; padding:4px 9px; border-radius:99px; background:rgba(15,118,110,0.08); color:var(--primary-text); text-transform:capitalize; }
+
+.calc { border-color:var(--primary); }
+.calc-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+.calc-pct { display:flex; align-items:center; gap:4px; font-weight:800; }
+.pct-in { width:80px; margin:0; text-align:right; }
+.slider.live { margin:10px 0; cursor:pointer; }
+.calc-grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+@media (max-width: 760px) { .calc-grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.calc-grid > div { display:flex; flex-direction:column; gap:3px; background:var(--bg); border-radius:8px; padding:8px 10px; }
+.sm { font-size:12px; }
+
+.mobile-bar { display:none; }
+@media (max-width: 760px) {
+  .screen { padding-bottom:84px; }
+  .mobile-bar { display:flex; gap:8px; position:fixed; left:0; right:0; bottom:0; z-index:50; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--border); box-shadow:0 -4px 16px rgba(15,23,42,.08); }
+  .mobile-bar > button { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  /* keep the site's floating back-to-top button above the action bar on this page */
+  :global(body:has(.mobile-bar) .to-top) { bottom: 84px !important; }
+}
+
+.mm-back { position:fixed; inset:0; z-index:1100; background:rgba(8,12,20,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+.mm { width:min(920px, 100%); max-height:calc(100vh - 32px); display:flex; flex-direction:column; background:var(--surface); color:var(--text); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+.mm-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:14px 16px; border-bottom:1px solid var(--border); }
+.mm-title { font-size:16px; font-weight:800; }
+.mm-sub { font-size:12px; color:var(--subtle); }
+.mm-x { border:0; background:none; font-size:18px; cursor:pointer; color:var(--text-2); }
+.mm-body { padding:14px 16px; overflow:auto; }
+.mm-foot { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
+.mm-foot .grow { flex:1; }
+.toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); z-index:1300; background:#0f172a; color:#fff; font-size:13px; padding:8px 14px; border-radius:8px; }
 </style>

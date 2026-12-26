@@ -150,6 +150,10 @@ class PropertyController extends Controller
             ->where('user_id', $user->id)
             ->whereIn('status', ['pending', 'approved'])
             ->first() : null;
+        // 26 Dec 2026 -- who may add photos/videos from this page: staff with manage_listings
+        // (same admin media endpoints) or the listing's own seller (sent to their Stage 3 form).
+        $detail['can_manage_media'] = $user && $user->is_admin && \App\Services\AdminAccess::can($user, 'manage_listings');
+        $detail['is_owner'] = $user && $property->seller_user_id && $property->seller_user_id === $user->id;
         $detail['is_saved'] = $user ? DB::table('saved_properties')->where('user_id', $user->id)->where('property_id', $id)->exists() : false;
         $detail['my_visit_requests'] = $user ? DB::table('property_visit_requests')
             ->where('property_id', $id)

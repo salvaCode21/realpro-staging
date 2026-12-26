@@ -8,7 +8,7 @@
         <div v-else class="hero-ph"><i class="bi bi-badge-3d"></i></div>
         <span v-if="kindOf(items[cur]) !== 'image'" class="hero-play"><i class="bi bi-play-circle-fill"></i></span>
       </template>
-      <div v-else class="hero-ph"><i class="bi bi-image"></i><span>Photos coming soon</span></div>
+      <div v-else class="hero-ph"><i class="bi bi-image"></i><span>Photos coming soon</span><slot name="empty"></slot></div>
 
       <slot name="overlay"></slot>
 
